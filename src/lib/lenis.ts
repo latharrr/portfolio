@@ -2,7 +2,6 @@ import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { advance } from '@react-three/fiber'
 import { stations } from '../data/content'
 import { useStore } from '../store/useStore'
 
@@ -15,11 +14,8 @@ lenis.on('scroll', (l: Lenis) => {
   useStore.getState().setProgress(l.limit ? l.progress : 0)
 })
 
-// One clock for everything: GSAP ticker drives Lenis, then renders the R3F canvas (frameloop="never").
-const tick = (t: number) => {
-  lenis.raf(t * 1000)
-  advance(t * 1000)
-}
+// One clock: the GSAP ticker drives Lenis here; Experience adds the R3F render after it.
+const tick = (t: number) => lenis.raf(t * 1000)
 gsap.ticker.add(tick)
 gsap.ticker.lagSmoothing(0)
 
