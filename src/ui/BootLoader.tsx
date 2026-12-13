@@ -29,6 +29,18 @@ function markSeen() {
   }
 }
 
+const ist = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+
+// Live local time, top-right: its own component so the 1 s tick doesn't re-render the loader.
+function Clock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  return <p className="boot-clock">{boot.place} · <time>{ist.format(now)}</time></p>
+}
+
 export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>; onDone: () => void }) {
   const [short] = useState(seenThisSession)
   const [reduced] = useState(prefersReducedMotion)
@@ -91,7 +103,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
         return [r.left + r.width / 2, r.top + r.height / 2, r.height]
       }
       const s = heroAnchor.h ? heroAnchor.h / centre(cells[0])[2] : 1
-      tl.to(root.current!.querySelectorAll('.boot-enter, .boot-hint, .boot-term'), { opacity: 0, duration: 0.25 }, 0)
+      tl.to(root.current!.querySelectorAll('.boot-enter, .boot-hint, .boot-term, .boot-clock'), { opacity: 0, duration: 0.25 }, 0)
       tl.to(cells, { x: (_, el) => heroAnchor.x - centre(el)[0], y: (_, el) => heroAnchor.y - centre(el)[1], scale: s, duration: 0.95, ease: 'expo.inOut' }, 0.05)
       tl.to(cells, { opacity: 0, duration: 0.5, ease: 'power1.in' }, 0.4) // thin out before they pile up on the "?"
       tl.to(bg.current, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.7, ease: 'expo.inOut' }, 0.3)
@@ -128,6 +140,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   return (
     <div ref={root} className="boot" role="dialog" aria-modal="true" aria-label="Loading portfolio" onClick={() => (ready ? dismiss(true) : fastForward())}>
       <div ref={bg} className="boot-bg" />
+      <Clock />
       <div className="boot-center">
         <p className="boot-name" aria-label={boot.name}>
           {/* each cell keeps the real letter's width so fallback glyphs can't make the name jump */}
