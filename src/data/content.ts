@@ -3,12 +3,13 @@ export const LINE_LENGTH_M = 290
 export const SCROLL_VH = 900
 
 export const stations = [
-  { id: 'home', n: '01', label: 'HOME', floor: 'THE QUESTION', start: 0 },
-  { id: 'about', n: '02', label: 'ABOUT', floor: 'ABOUT', start: 0.1 },
-  { id: 'stack', n: '03', label: 'STACK', floor: 'STACK', start: 0.22 },
-  { id: 'experience', n: '04', label: 'EXPERIENCE', floor: 'EXPERIENCE', start: 0.38 },
-  { id: 'work', n: '05', label: 'WORK', floor: 'WORK', start: 0.55 },
-  { id: 'contact', n: '06', label: 'CONTACT', floor: 'SHIPPED', start: 0.82 },
+  // color: the zone's light (strips, haze, fog tint, progress bar)
+  { id: 'home', n: '01', label: 'HOME', floor: 'THE QUESTION', start: 0, color: '#7cff4f' },
+  { id: 'about', n: '02', label: 'ABOUT', floor: 'ABOUT', start: 0.1, color: '#ffb86b' },
+  { id: 'stack', n: '03', label: 'STACK', floor: 'STACK', start: 0.22, color: '#5fd4ff' },
+  { id: 'experience', n: '04', label: 'EXPERIENCE', floor: 'EXPERIENCE', start: 0.38, color: '#8b6bff' },
+  { id: 'work', n: '05', label: 'WORK', floor: 'WORK', start: 0.55, color: '#e8e8e8' },
+  { id: 'contact', n: '06', label: 'CONTACT', floor: 'SHIPPED', start: 0.82, color: '#ffb86b' },
 ] as const
 
 export const hero = {
@@ -24,3 +25,9 @@ export const boot = {
   enter: 'ENTER →',
   hint: 'sound recommended',
 }
+
+// WORK wall placeholders (names only; media and case copy come later)
+export const projects = [
+  'Picapool internal suite', 'ProofMart', 'Saathi', 'SangSafar', 'Gapl', 'LinkedIn post automation',
+  'Meridian', 'Second Crack', 'Spraykart', "Tulip's Oven", 'Sunstar Sales', 'Shopsuhi',
+]

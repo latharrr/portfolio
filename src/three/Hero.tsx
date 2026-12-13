@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Center, Float, Text3D } from '@react-three/drei'
 import { easing } from 'maath'
 import * as THREE from 'three'
+import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
 import { LINE_LENGTH_M } from '../data/content'
 import { handoff, heroAnchor } from '../lib/handoff'
 import { PATH, rig } from './CameraRig'
@@ -12,6 +13,7 @@ const PARK = 0.06 // …until here; then it stays put and the camera flies throu
 const Q_HEIGHT = 2.1 // m, Sora 800 "?" at size 3
 const CUBE = 2.4
 const N = 4000
+const ON_Q = 0.7 // share of points that hug the "?" surface; the rest is sparse dust
 const TILT = THREE.MathUtils.degToRad(6)
 const ss = THREE.MathUtils.smoothstep // (x, min, max)
 
@@ -52,22 +54,22 @@ const qMat = new THREE.ShaderMaterial({
     }`,
 })
 
-// 4k points in one draw call: a warm floor haze that tweens, particle by particle, onto the edges of a cube.
+// 4k points in one draw call: 70% cling to the "?" surface, 30% drift as dust; all tween, particle by particle, onto the cube's edges.
 const ptsMat = new THREE.ShaderMaterial({
   uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uAlpha: { value: 0 }, uSize: { value: 60 } },
   vertexShader: /* glsl */ `
     uniform float uTime, uMorph, uAlpha, uSize;
-    attribute vec3 aCube; attribute float aRand;
+    attribute vec3 aCube; attribute float aRand, aDust;
     varying float vA, vK;
     void main() {
       // cheap curl-like drift: each axis pushed by a sine of the other two
       vec3 p = position;
       vec3 drift = vec3(sin(uTime * 0.31 + p.y * 1.3 + aRand * 6.28), sin(uTime * 0.23 + p.z * 1.1 + aRand * 3.1),
-                        cos(uTime * 0.19 + p.x * 1.2 + aRand * 4.7)) * 0.35;
+                        cos(uTime * 0.19 + p.x * 1.2 + aRand * 4.7)) * mix(0.025, 0.35, aDust);
       float k = smoothstep(aRand * 0.5, aRand * 0.5 + 0.5, uMorph);
       vec4 mv = modelViewMatrix * vec4(mix(p + drift, aCube, k), 1.0);
       gl_PointSize = uSize * mix(0.035, 0.05, k) * (0.6 + aRand) / -mv.z;
-      vA = uAlpha * mix(0.45, 1.0, k) * (0.4 + 0.6 * aRand) * smoothstep(1.0, 4.0, -mv.z);
+      vA = uAlpha * mix(mix(0.6, 0.3, aDust), 1.0, k) * (0.4 + 0.6 * aRand) * smoothstep(1.0, 4.0, -mv.z);
       vK = k;
       gl_Position = projectionMatrix * mv;
     }`,
@@ -88,9 +90,11 @@ function particles() {
   const start = new Float32Array(N * 3)
   const cube = new Float32Array(N * 3)
   const rand = new Float32Array(N)
+  const dust = new Float32Array(N)
   const h = CUBE / 2
   for (let i = 0; i < N; i++) {
     rand[i] = Math.random()
+    dust[i] = i >= N * ON_Q ? 1 : 0 // surface points get their start on the "?" once its geometry exists (Hero)
     const r = Math.sqrt(Math.random()) * 5
     const th = Math.random() * Math.PI * 2
     start.set([Math.cos(th) * r, -2.3 + Math.random() ** 2 * 4.2, Math.sin(th) * r * 0.6], i * 3)
@@ -106,6 +110,7 @@ function particles() {
   g.setAttribute('position', new THREE.BufferAttribute(start, 3))
   g.setAttribute('aCube', new THREE.BufferAttribute(cube, 3))
   g.setAttribute('aRand', new THREE.BufferAttribute(rand, 1))
+  g.setAttribute('aDust', new THREE.BufferAttribute(dust, 1))
   return g
 }
 const ptsGeo = particles()
@@ -122,6 +127,21 @@ export function Hero() {
   const tilt = useRef<THREE.Group>(null!)
   const q = useRef<THREE.Group>(null!)
   const cube = useRef<THREE.Group>(null!)
+  const glyph = useRef<THREE.Mesh>(null!)
+
+  // Seed the surface points on the "?" mesh, in root space (Center shifts it by its bbox centre).
+  useLayoutEffect(() => {
+    const geo = glyph.current.geometry
+    geo.computeBoundingBox()
+    const c = geo.boundingBox!.getCenter(new THREE.Vector3())
+    const sampler = new MeshSurfaceSampler(glyph.current).build()
+    const pos = ptsGeo.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < N * ON_Q; i++) {
+      sampler.sample(v)
+      pos.setXYZ(i, v.x - c.x, v.y - c.y, v.z - c.z)
+    }
+    pos.needsUpdate = true
+  }, [])
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -154,7 +174,8 @@ export function Hero() {
     ptsMat.uniforms.uAlpha.value = handoff.intro
     // world-size points: px per metre at 1 m
     ptsMat.uniforms.uSize.value = (size.height * Math.min(devicePixelRatio, 1.5)) / (2 * Math.tan(THREE.MathUtils.degToRad(25)))
-    cube.current.rotation.set(0.35 * morph, 0.6 * morph, 0)
+    // follow the "?"'s mouse tilt while the points still sit on it, then turn into the cube's pose
+    cube.current.rotation.set(0.35 * morph + tilt.current.rotation.x * (1 - morph), 0.6 * morph + tilt.current.rotation.y * (1 - morph), 0)
 
     const dist = camera.position.distanceTo(root.current.position)
     edgesMat.opacity = ss(morph, 0.8, 1) * ss(dist, 1.5, 5)
@@ -172,7 +193,7 @@ export function Hero() {
         <Float speed={1.2} rotationIntensity={0.2} floatIntensity={0.4}>
           <group ref={q}>
             <Center>
-              <Text3D font="/fonts/sora-800-q.typeface.json" size={3} height={0.5} bevelEnabled bevelSize={0.04} bevelThickness={0.04} curveSegments={16} material={qMat}>
+              <Text3D ref={glyph} font="/fonts/sora-800-q.typeface.json" size={3} height={0.5} bevelEnabled bevelSize={0.04} bevelThickness={0.04} curveSegments={16} material={qMat}>
                 ?
               </Text3D>
             </Center>
