@@ -6,6 +6,7 @@ export const stationAt = (p: number) => stations.findLastIndex((s) => p >= s.sta
 type State = {
   progress: number
   sceneReady: boolean
+  entered: boolean // boot loader gone: hero copy reveals
   loadProgress: number // drei useProgress, mirrored by the 3D chunk
   loading: boolean
   activeStation: number
@@ -19,6 +20,7 @@ type State = {
 export const useStore = create<State>((set) => ({
   progress: 0,
   sceneReady: false,
+  entered: false,
   loadProgress: 0,
   loading: false,
   activeStation: 0,

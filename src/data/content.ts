@@ -11,6 +11,11 @@ export const stations = [
   { id: 'contact', n: '06', label: 'CONTACT', floor: 'SHIPPED', start: 0.82 },
 ] as const
 
+export const hero = {
+  title: 'From product question to shipped software.',
+  sub: "FOUNDER'S OFFICE · PRODUCT · GROWTH · AI AUTOMATION — DELHI NCR",
+}
+
 export const boot = {
   prompt: 'deepanshu@delhi:~$ ./ship --portfolio',
   name: 'DEEPANSHU LATHAR',
