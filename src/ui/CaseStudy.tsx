@@ -1,0 +1,303 @@
+import { useEffect, useRef, useState } from 'react'
+import gsap from 'gsap'
+import * as THREE from 'three'
+import { catLine, media, projects, type Project } from '../data/projects'
+import { isMobile, webgl } from '../lib/device'
+import { closeCase, showCase } from '../lib/route'
+import { useStore } from '../store/useStore'
+
+const N = projects.length
+const idx = (slug: string) => projects.findIndex((p) => p.slug === slug)
+const pad = (n: number) => String(n).padStart(3, '0')
+const still = (p: Project) => media(p.slug, p.device === 'phone' ? '01.avif' : 'poster.avif')
+
+// uDisp: soft value noise drawn in a canvas (a coarse random grid upscaled with smoothing, plus one finer octave)
+function noise() {
+  const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 })
+  const g = c.getContext('2d')!
+  g.imageSmoothingEnabled = true
+  g.imageSmoothingQuality = 'high'
+  for (const [n, a] of [[8, 1], [32, 0.35]] as const) {
+    const s = Object.assign(document.createElement('canvas'), { width: n, height: n })
+    const sg = s.getContext('2d')!
+    const img = sg.createImageData(n, n)
+    for (let i = 0; i < n * n; i++) img.data.set([255 * Math.random(), 0, 0, 255].map(Math.round), i * 4)
+    sg.putImageData(img, 0, 0)
+    g.globalAlpha = a
+    g.drawImage(s, 0, 0, 256, 256)
+  }
+  return new THREE.CanvasTexture(c)
+}
+
+const frag = /* glsl */ `
+  uniform sampler2D uTex0; uniform sampler2D uTex1; uniform sampler2D uDisp;
+  uniform float uProgress; uniform float uStrength; uniform float uRgbShift;
+  uniform vec4 uC0; uniform vec4 uC1; // cover fit per texture: uv scale.xy, offset.zw
+  varying vec2 vUv;
+  void main() {
+    float d = texture2D(uDisp, vUv).r;
+    d = mix(d, d * (sin(vUv.y * 10.0 + uProgress * 6.28) * 0.5 + 0.5), 0.5);
+    vec2 a = (vUv + d * uStrength * uProgress) * uC0.xy + uC0.zw;
+    vec2 b = (vUv - d * uStrength * (1.0 - uProgress)) * uC1.xy + uC1.zw;
+    vec4 t0 = vec4(texture2D(uTex0, a + vec2(uRgbShift, 0.0)).r, texture2D(uTex0, a).g, texture2D(uTex0, a - vec2(uRgbShift, 0.0)).b, 1.0);
+    gl_FragColor = mix(t0, texture2D(uTex1, b), smoothstep(0.0, 1.0, uProgress));
+    #include <colorspace_fragment>
+  }`
+
+// cover-fit a texture of aspect ta into a canvas of aspect ca
+const cover = (v: THREE.Vector4, ta: number, ca: number) => {
+  const sx = ca > ta ? 1 : ca / ta
+  const sy = ca > ta ? ta / ca : 1
+  return v.set(sx, sy, 0.5 - sx / 2, 0.5 - sy / 2)
+}
+
+function Slider({ slug }: { slug: string }) {
+  const screen = useRef<HTMLDivElement>(null)
+  const video = useRef<HTMLVideoElement>(null)
+  const p = projects[idx(slug)]
+
+  useEffect(() => {
+    const host = screen.current!
+    const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false })
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+    host.prepend(renderer.domElement)
+    const disp = noise()
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTex0: { value: null }, uTex1: { value: null }, uDisp: { value: disp },
+        uProgress: { value: 0 }, uStrength: { value: 0.35 }, uRgbShift: { value: 0 },
+        uC0: { value: new THREE.Vector4(1, 1, 0, 0) }, uC1: { value: new THREE.Vector4(1, 1, 0, 0) },
+      },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: frag,
+    })
+    const scene = new THREE.Scene().add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat))
+    const cam = new THREE.Camera()
+    const u = mat.uniforms
+    const loader = new THREE.TextureLoader()
+    const cache = new Map<string, Promise<THREE.Texture>>()
+    const tex = (s: string) => {
+      if (!cache.has(s))
+        cache.set(s, loader.loadAsync(still(projects[idx(s)])).then((t) => ((t.colorSpace = THREE.SRGBColorSpace), t)))
+      return cache.get(s)!
+    }
+    const aspect = (t: THREE.Texture | null) => (t ? (t.image as HTMLImageElement).width / (t.image as HTMLImageElement).height : 1)
+    let dirty = true
+    let shown = ''
+    let want = ''
+    let tw: gsap.core.Tween | null = null
+    const fit = () => {
+      const { clientWidth: w, clientHeight: h } = host
+      if (!w || !h) return
+      renderer.setSize(w, h, false)
+      cover(u.uC0.value, aspect(u.uTex0.value), w / h)
+      cover(u.uC1.value, aspect(u.uTex1.value), w / h)
+      dirty = true
+    }
+    const ro = new ResizeObserver(fit)
+    ro.observe(host)
+    const render = () => dirty && u.uTex0.value && (renderer.render(scene, cam), (dirty = false))
+    gsap.ticker.add(render)
+
+    const vid = video.current!
+    const idle = (s: string) => {
+      const q = projects[idx(s)]
+      if (q.device !== 'laptop') return vid.removeAttribute('src')
+      vid.src = media(s, 'loop.mp4')
+      vid.play().catch(() => {})
+    }
+    // go to the slug in the store: first one cuts in, every later one runs the displacement transition (1.1 s, expo.inOut)
+    const go = async (s: string) => {
+      want = s
+      const t = await tex(s)
+      if (want !== s || shown === s || tw) return
+      delete vid.dataset.on
+      if (!shown) {
+        u.uTex0.value = t
+        shown = s
+        fit()
+        return idle(s)
+      }
+      u.uTex1.value = t
+      fit()
+      tw = gsap.fromTo(u.uProgress, { value: 0 }, {
+        value: 1, duration: 1.1, ease: 'expo.inOut',
+        onUpdate: () => ((u.uRgbShift.value = 0.012 * Math.sin(Math.PI * u.uProgress.value)), (dirty = true)),
+        onComplete: () => {
+          u.uTex0.value = t
+          u.uC0.value.copy(u.uC1.value)
+          u.uProgress.value = u.uRgbShift.value = 0
+          shown = s
+          tw = null
+          dirty = true
+          if (want !== s) go(want) // the reader skipped ahead during the transition
+          else idle(s)
+        },
+      })
+    }
+    const unsub = useStore.subscribe((st) => st.caseSlug && st.caseSlug !== want && go(st.caseSlug))
+    go(useStore.getState().caseSlug!)
+    ;(window as unknown as { __case?: unknown }).__case = { u, tween: () => tw, render: () => ((dirty = true), render()) }
+    return () => {
+      unsub()
+      ro.disconnect()
+      gsap.ticker.remove(render)
+      tw?.kill()
+      vid.pause()
+      vid.removeAttribute('src')
+      vid.load()
+      cache.forEach((t) => t.then((x) => x.dispose()))
+      disp.dispose()
+      mat.dispose()
+      renderer.dispose()
+      renderer.forceContextLoss()
+      renderer.domElement.remove()
+    }
+  }, [])
+
+  return (
+    <div className="device" data-kind={p.device}>
+      <div className="screen" ref={screen}>
+        <video ref={video} muted loop playsInline onPlaying={(e) => (e.currentTarget.dataset.on = '1')} />
+      </div>
+    </div>
+  )
+}
+
+function List() {
+  const img = useRef<HTMLImageElement>(null)
+  const [hot, setHot] = useState<string | null>(null)
+  useEffect(() => {
+    const x = gsap.quickTo(img.current, 'x', { duration: 0.5, ease: 'power3' })
+    const y = gsap.quickTo(img.current, 'y', { duration: 0.5, ease: 'power3' })
+    const move = (e: PointerEvent) => (x(e.clientX), y(e.clientY))
+    addEventListener('pointermove', move)
+    return () => removeEventListener('pointermove', move)
+  }, [])
+  const open = (s: string) => (showCase(s), useStore.getState().setViewMode('slider'))
+  return (
+    <div className="case-list">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Name</th><th>Category</th><th>Year</th><th>Stack</th><th>Links</th></tr>
+        </thead>
+        <tbody>
+          {projects.map((q, i) => (
+            <tr key={q.slug} style={{ '--i': i } as React.CSSProperties} onPointerEnter={() => setHot(q.slug)} onPointerLeave={() => setHot(null)}>
+              <td>{pad(i + 1)}</td>
+              <td><button onClick={() => open(q.slug)}>{q.name}</button></td>
+              <td>{q.cats.join(' · ')}</td>
+              <td>{q.year}</td>
+              <td>{q.stack.join(', ') || '—'}</td>
+              <td>{q.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <img ref={img} className="follow" data-on={hot || undefined} src={hot ? media(hot, 'poster.avif') : undefined} alt="" />
+    </div>
+  )
+}
+
+export default function CaseStudy() {
+  const slug = useStore((s) => s.caseSlug)!
+  const mode = useStore((s) => s.viewMode)
+  const flip = useStore((s) => s.flip)
+  const root = useRef<HTMLDivElement>(null)
+  const close = useRef<HTMLButtonElement>(null)
+  const [on, setOn] = useState(false)
+  const i = idx(slug)
+  const p = projects[i]
+  const step = (d: number) => showCase(projects[(i + d + N) % N].slug)
+
+  useEffect(() => {
+    requestAnimationFrame(() => setOn(true)) // next frame, so the fade-in transition runs
+    close.current?.focus({ preventScroll: true })
+    return () => useStore.setState({ covered: false, flip: false })
+  }, [])
+
+  // wheel, drag, arrows, Esc; a wheel gesture turns one page then locks until the transition is done
+  useEffect(() => {
+    let lock = 0
+    let x0: number | null = null
+    const slider = () => useStore.getState().viewMode === 'slider'
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeCase()
+      else if (slider() && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) step(e.key === 'ArrowRight' ? 1 : -1)
+    }
+    const wheel = (e: WheelEvent) => {
+      if (isMobile || !slider() || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 24 || performance.now() < lock) return
+      lock = performance.now() + 1200
+      step(Math.sign(e.deltaY || e.deltaX))
+    }
+    const down = (e: PointerEvent) => void ((e.target as Element).closest('.stage-case') && (x0 = e.clientX))
+    const up = (e: PointerEvent) => {
+      if (x0 !== null && slider() && Math.abs(e.clientX - x0) > 60) step(e.clientX < x0 ? 1 : -1)
+      x0 = null
+    }
+    const el = root.current!
+    addEventListener('keydown', key)
+    el.addEventListener('wheel', wheel, { passive: true })
+    el.addEventListener('pointerdown', down)
+    addEventListener('pointerup', up)
+    return () => {
+      removeEventListener('keydown', key)
+      el.removeEventListener('wheel', wheel)
+      el.removeEventListener('pointerdown', down)
+      removeEventListener('pointerup', up)
+    }
+  }, [i])
+
+  const line = (s: string) => (s === 'TODO' ? <p className="todo">TODO</p> : <p>{s}</p>)
+  return (
+    <div
+      ref={root}
+      className="case"
+      role="dialog"
+      aria-modal="true"
+      aria-label={p.name}
+      data-lenis-prevent
+      data-on={on || undefined}
+      data-flip={flip || undefined}
+      data-mode={mode}
+      onTransitionEnd={(e) => e.target === root.current && on && useStore.setState({ covered: true })}
+    >
+      <header className="case-top">
+        <span className="case-n">05 / WORK — {pad(i + 1)}/{pad(N)}</span>
+        <div className="case-toggle" role="tablist" aria-label="View">
+          {(['slider', 'list'] as const).map((m) => (
+            <button key={m} role="tab" aria-selected={mode === m} onClick={() => useStore.getState().setViewMode(m)}>{m.toUpperCase()}</button>
+          ))}
+        </div>
+        <button ref={close} className="case-close" aria-label="Close case study" onClick={closeCase}>✕</button>
+      </header>
+      {mode === 'list' ? (
+        <List />
+      ) : (
+        <>
+          <div className="stage-case">{webgl ? <Slider slug={slug} /> : <img className="device-img" src={still(p)} alt="" />}</div>
+          <div className="case-title" key={slug}>
+            <p className="case-tag">{catLine(p)}</p>
+            <h2>{p.name}</h2>
+          </div>
+          <aside className="case-col" key={`c-${slug}`}>
+            <h3>PROBLEM</h3>{line(p.problem)}
+            <h3>WHAT I BUILT</h3>{line(p.built)}
+            <h3>RESULT</h3>{line(p.result)}
+            {p.stack.length > 0 && <ul className="case-chips">{p.stack.map((s) => <li key={s}>{s}</li>)}</ul>}
+            {p.links.length > 0 && (
+              <p className="case-links">{p.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</p>
+            )}
+          </aside>
+          <nav className="pager" aria-label="Projects">
+            {projects.map((q, k) => (
+              <button key={q.slug} aria-label={q.name} aria-current={k === i || undefined} onClick={() => showCase(q.slug)}>
+                {k === i ? pad(k + 1) : null}
+              </button>
+            ))}
+          </nav>
+        </>
+      )}
+    </div>
+  )
+}

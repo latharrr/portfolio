@@ -2,7 +2,7 @@ import { isMobile } from '../lib/device'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { LINE_LENGTH_M, projects, stations } from '../data/content'
+import { LINE_LENGTH_M, stations } from '../data/content'
 import { useStore } from '../store/useStore'
 import { lineAt, rig } from './CameraRig'
 
@@ -200,7 +200,6 @@ export function Corridor() {
       <Portals hall />
       <Walls />
       <StationLines />
-      <HallGrid />
     </group>
   )
 }
@@ -224,76 +223,4 @@ function StationLines() {
       </mesh>
     )
   })
-}
-
-// WORK wall: 4 across × 6 along, tilted 12° side to side, 2.5 cm glowing seams between tiles (6 mm went sub-pixel and crawled).
-const COLS = 4
-const ROWS = 6
-const TILE = [2.2, 1.375] // 16:10
-const GAP = 0.025
-const HUES = ['#5b3bff', '#7cff4f', '#ffb86b', '#5fd4ff', '#8b6bff', '#e8e8e8']
-
-// Placeholder thumbnail: two-colour gradient + grain + the project name in mono. Redrawn once Plex Mono is ready.
-function thumb(name: string, i: number) {
-  const c = document.createElement('canvas')
-  c.width = 512
-  c.height = 320
-  const tex = new THREE.CanvasTexture(c)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 4
-  const draw = () => {
-    const g = c.getContext('2d')!
-    const grad = g.createLinearGradient(0, 0, 512, 320)
-    grad.addColorStop(0, '#0d1018')
-    grad.addColorStop(1, HUES[i % HUES.length])
-    g.fillStyle = grad
-    g.fillRect(0, 0, 512, 320)
-    const img = g.getImageData(0, 0, 512, 320)
-    for (let k = 0; k < img.data.length; k += 4) {
-      const n = (Math.random() - 0.5) * 28
-      img.data[k] += n
-      img.data[k + 1] += n
-      img.data[k + 2] += n
-    }
-    g.putImageData(img, 0, 0)
-    g.fillStyle = 'rgba(232,232,232,0.92)'
-    g.font = '500 26px "IBM Plex Mono", monospace'
-    g.fillText(name.toUpperCase(), 28, 290)
-    g.font = '400 18px "IBM Plex Mono", monospace'
-    g.fillStyle = 'rgba(232,232,232,0.6)'
-    g.fillText(`05.${String(i + 1).padStart(2, '0')}`, 28, 44)
-    tex.needsUpdate = true
-  }
-  draw()
-  void document.fonts.load('500 26px "IBM Plex Mono"').then(draw)
-  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.1, side: THREE.DoubleSide })
-}
-
-function HallGrid() {
-  const { p, yaw } = frame(0.71)
-  const mats = useMemo(() => projects.map(thumb), [])
-  const w = COLS * TILE[0]
-  const d = ROWS * TILE[1]
-  return (
-    <group position={[p.x, 0.9, p.z]} rotation={[0, yaw, 0]}>
-      <group rotation={[0, 0, THREE.MathUtils.degToRad(12)]}>
-        {Array.from({ length: COLS * ROWS }, (_, n) => {
-          const c = n % COLS
-          const r = (n / COLS) | 0
-          // turned 180° so the names read upright from the approach
-          return (
-            <mesh key={n} material={mats[(r * 5 + c * 3) % mats.length]} rotation={[-Math.PI / 2, 0, Math.PI]}
-              position={[(c - (COLS - 1) / 2) * TILE[0], 0, (r - (ROWS - 1) / 2) * TILE[1]]}>
-              <planeGeometry args={[TILE[0] - GAP, TILE[1] - GAP]} />
-            </mesh>
-          )
-        })}
-        {/* the seams: a faint emissive sheet just under the tiles */}
-        <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>
-          <planeGeometry args={[w, d]} />
-          <meshBasicMaterial color="#e8e8e8" toneMapped={false} opacity={0.55} transparent side={THREE.DoubleSide} />
-        </mesh>
-      </group>
-    </group>
-  )
 }

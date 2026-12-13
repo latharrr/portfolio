@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { stack, stations } from '../data/content'
+import type { Category } from '../data/projects'
 
 export const stationAt = (p: number) => stations.findLastIndex((s) => p >= s.start)
 
@@ -14,6 +15,11 @@ type State = {
   viewMode: 'slider' | 'list'
   chip: number // STACK filter, shared by the HTML chips and the 3D tags
   tip: { text: string; x: number; y: number } | null // 3D tag hover tooltip
+  workFilter: 'ALL' | Category // WORK wall filter row
+  cursor: string // forced cursor-ring label (3D tile hover: VIEW)
+  caseSlug: string | null // open case study (lib/route.ts)
+  flip: boolean // the case opened from a wall tile: the overlay waits for the WebGL FLIP
+  covered: boolean // case overlay fully opaque: the 3D frame is skipped
   setProgress: (p: number) => void
   toggleSound: () => void
   setViewMode: (m: State['viewMode']) => void
@@ -30,6 +36,11 @@ export const useStore = create<State>((set) => ({
   viewMode: 'slider',
   chip: stack.defaultChip,
   tip: null,
+  workFilter: 'ALL',
+  cursor: '',
+  caseSlug: null,
+  flip: false,
+  covered: false,
   setProgress: (progress) => set({ progress, activeStation: stationAt(progress) }),
   toggleSound: () => set((s) => ({ sound: !s.sound })),
   setViewMode: (viewMode) => set({ viewMode }),

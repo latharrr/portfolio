@@ -1,0 +1,32 @@
+import { CATEGORIES, ticker } from '../data/projects'
+import { useStore } from '../store/useStore'
+import { hud } from './hud'
+
+const FILTERS = ['ALL', ...CATEGORIES] as const
+
+// WORK chrome over the 3D wall: filter row, corner readouts and the tile hover label (both written by three/Wall.tsx), ticker.
+export function WorkUI() {
+  const tick = useStore((s) => s.entered && s.activeStation >= 4 && !s.caseSlug)
+  const on = useStore((s) => s.entered && s.activeStation === 4 && !s.caseSlug)
+  const filter = useStore((s) => s.workFilter)
+  return (
+    <>
+      <div className="work-filter" role="tablist" aria-label="Filter projects" data-on={on || undefined} style={{ '--c': 'var(--fg)' } as React.CSSProperties}>
+        {FILTERS.map((f) => (
+          <button key={f} role="tab" className="chip" aria-selected={filter === f} tabIndex={on ? 0 : -1} onClick={() => useStore.setState({ workFilter: f })}>
+            {f}
+          </button>
+        ))}
+      </div>
+      <p className="readout tr" data-on={on || undefined} aria-hidden ref={(e) => void (hud.readTop = e)} />
+      <p className="readout bl" data-on={on || undefined} aria-hidden ref={(e) => void (hud.readBottom = e)} />
+      <p className="tile-label" aria-hidden ref={(e) => void (hud.label = e)} />
+      <div className="ticker" data-on={tick || undefined}>
+        <div className="ticker-track">
+          <span>{ticker}&nbsp;</span>
+          <span aria-hidden>{ticker}&nbsp;</span>
+        </div>
+      </div>
+    </>
+  )
+}

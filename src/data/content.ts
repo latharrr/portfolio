@@ -1,6 +1,6 @@
 // All copy, stations and stats live here. Components read, never hardcode.
 export const LINE_LENGTH_M = 290
-export const SCROLL_VH = 900
+export const SCROLL_VH = 1062 // 900 × 1.18: WORK scrolls at 0.6× (lib/lenis.ts toP)
 
 export const stations = [
   // color: the zone's light (strips, haze, fog tint, progress bar)
@@ -25,12 +25,6 @@ export const boot = {
   enter: 'ENTER →',
   hint: 'sound recommended',
 }
-
-// WORK wall placeholders (names only; media and case copy come later)
-export const projects = [
-  'Picapool internal suite', 'ProofMart', 'Saathi', 'SangSafar', 'Gapl', 'LinkedIn post automation',
-  'Meridian', 'Second Crack', 'Spraykart', "Tulip's Oven", 'Sunstar Sales', 'Shopsuhi',
-]
 
 // UI chrome (top bar, meter, bottom bar)
 export const chrome = {
