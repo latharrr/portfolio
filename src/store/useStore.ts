@@ -5,6 +5,9 @@ export const stationAt = (p: number) => stations.findLastIndex((s) => p >= s.sta
 
 type State = {
   progress: number
+  sceneReady: boolean
+  loadProgress: number // drei useProgress, mirrored by the 3D chunk
+  loading: boolean
   activeStation: number
   sound: boolean
   viewMode: 'slider' | 'list'
@@ -15,6 +18,9 @@ type State = {
 
 export const useStore = create<State>((set) => ({
   progress: 0,
+  sceneReady: false,
+  loadProgress: 0,
+  loading: false,
   activeStation: 0,
   sound: false,
   viewMode: 'slider',
