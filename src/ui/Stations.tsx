@@ -1,0 +1,174 @@
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import gsap from 'gsap'
+import { SplitText } from 'gsap/SplitText'
+import { LINE_LENGTH_M, about, expFocus, experience, stack, stations } from '../data/content'
+import { useStore } from '../store/useStore'
+import { scrollToStation } from '../lib/lenis'
+import { isMobile } from '../lib/device'
+import { prefersReducedMotion } from '../lib/useReducedMotion'
+import { useScramble } from './Scramble'
+
+gsap.registerPlugin(SplitText)
+const reduced = prefersReducedMotion()
+const fmt = (n: number) => n.toLocaleString('en-US')
+const color = (i: number) => ({ '--c': stations[i].color }) as React.CSSProperties
+// Tabbing into a station that isn't on screen walks the camera there first.
+const focusWalk = (i: number) => () => useStore.getState().activeStation !== i && scrollToStation(i)
+
+// [data-reveal] boxes clip in from the top while [data-split] lines rise (stagger 0.05, expo.out 0.9 s);
+// they blur and fade as the station passes. Panels on desktop, one bottom sheet per station on mobile.
+function useReveal(root: RefObject<HTMLElement | null>, on: boolean, onFirst?: () => void) {
+  const seen = useRef(false)
+  useLayoutEffect(() => {
+    const boxes = root.current!.querySelectorAll<HTMLElement>('[data-reveal]')
+    gsap.killTweensOf(boxes)
+    if (!on) return void gsap.to(boxes, { opacity: 0, filter: 'blur(12px)', duration: reduced ? 0 : 0.6, ease: 'power2.in' })
+    if (!seen.current) (seen.current = true), onFirst?.()
+    gsap.set(boxes, { opacity: 1, filter: 'none', clipPath: 'none' })
+    if (reduced) return
+    const split = SplitText.create(root.current!.querySelectorAll('[data-split]'), { type: 'lines', mask: 'lines', aria: 'none' })
+    const tl = gsap.timeline()
+    tl.fromTo(boxes, { clipPath: 'inset(0% 0% 100% 0% round 20px)' }, { clipPath: 'inset(0% 0% 0% 0% round 20px)', duration: 0.9, ease: 'expo.out' })
+    tl.from(split.lines, { yPercent: 110, stagger: 0.05, duration: 0.9, ease: 'expo.out', clearProps: 'transform' }, 0.1)
+    tl.set(boxes, { clipPath: 'none' })
+    return () => (tl.kill(), split.revert())
+  }, [on])
+}
+// Desktop: each panel reveals on its own. Mobile: the sheet that holds them does.
+const R = { 'data-reveal': '' }
+const panelR = isMobile ? {} : R
+const sheetR = isMobile ? R : {}
+
+function Kicker({ i }: { i: number }) {
+  return <p className="kicker" aria-hidden>{stations[i].n} — {stations[i].label}</p>
+}
+
+function About({ on }: { on: boolean }) {
+  const root = useRef<HTMLElement>(null)
+  const nums = useRef<HTMLElement[]>([])
+  // Count up once, on the first visit.
+  useReveal(root, on, () => {
+    if (reduced) return
+    nums.current.forEach((el, i) => {
+      const o = { v: 0 }
+      gsap.to(o, { v: about.stats[i].value, duration: 1.2, ease: 'power3.out', onUpdate: () => void (el.textContent = fmt(Math.round(o.v))) })
+    })
+  })
+  return (
+    <section id="about" ref={root} className="station" data-on={on || undefined} style={color(1)} aria-labelledby="about-h" onFocus={focusWalk(1)}>
+      <div className="sheet" {...sheetR}>
+        <div className="panel r" {...panelR}>
+          <Kicker i={1} />
+          <h2 id="about-h">
+            <span className="ln" data-split>{about.title[0]}</span>
+            <span className="ln dim" data-split>{about.title[1]}</span>
+          </h2>
+          <p className="body" data-split>{about.body}</p>
+          <ul className="stats">
+            {about.stats.map((s, i) => (
+              <li key={s.label}>
+                <b><span ref={(el) => void (el && (nums.current[i] = el))}>{fmt(s.value)}</span>{s.plus && '+'}</b>
+                <span>{s.label}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="worked" data-split>{about.worked}</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+// Chips are a tablist: arrows / Home / End move focus and select (roving tabindex); lenis.ts skips keys handled here.
+function Stack({ on }: { on: boolean }) {
+  const root = useRef<HTMLElement>(null)
+  const tabs = useRef<(HTMLButtonElement | null)[]>([])
+  const chip = useStore((s) => s.chip)
+  const c = stack.chips[chip]
+  const title = useScramble(c.label, reduced ? 'static' : 'in', 420, 18, chip)
+  useReveal(root, on)
+  const onKey = (e: React.KeyboardEvent) => {
+    const n = stack.chips.length
+    const to = ({ ArrowRight: chip + 1, ArrowLeft: chip - 1, Home: 0, End: n - 1 } as Record<string, number>)[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    const i = (to + n) % n
+    useStore.setState({ chip: i })
+    tabs.current[i]?.focus()
+  }
+  return (
+    <section id="stack" ref={root} className="station" data-on={on || undefined} style={color(2)} aria-labelledby="stack-h" onFocus={focusWalk(2)}>
+      <div className="sheet" {...sheetR}>
+        <div className="panel l" {...panelR}>
+          <Kicker i={2} />
+          <h2 id="stack-h"><span className="ln" data-split>{stack.title}</span></h2>
+          <div className="chips" role="tablist" aria-label="What I ship" onKeyDown={onKey}>
+            {stack.chips.map((k, i) => (
+              <button key={k.id} ref={(el) => void (tabs.current[i] = el)} id={`chip-${k.id}`} className="chip" role="tab"
+                aria-selected={i === chip} aria-controls="stack-panel" tabIndex={i === chip ? 0 : -1}
+                onClick={() => useStore.setState({ chip: i })}>
+                {k.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="panel r detail" id="stack-panel" role="tabpanel" aria-labelledby={`chip-${c.id}`} {...panelR}>
+          <h3><span className="sr-only">{c.label}</span><span aria-hidden>{title}</span></h3>
+          <p className="body swap" key={chip}>{c.body}</p>
+          <ul className="tags" aria-label="Tools">
+            {stack.tags.map((t) => (
+              <li key={t.name} data-hot={t.chips.includes(c.id) || undefined}>
+                {t.name}<span className="vh"> — used in {t.usedIn.join(', ')}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="hint-line">{stack.hint}</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+// Desktop: the 3D cards carry this; the list stays for screen readers. Mobile: a sheet showing the card in focus.
+function Experience({ on }: { on: boolean }) {
+  const root = useRef<HTMLElement>(null)
+  const [cur, setCur] = useState(0)
+  useReveal(root, on)
+  useEffect(() => (isMobile ? useStore.subscribe((s) => setCur(expFocus(s.progress * LINE_LENGTH_M))) : undefined), [])
+  return (
+    <section id="experience" ref={root} className="station exp" data-on={on || undefined} style={color(3)} aria-labelledby="exp-h" onFocus={focusWalk(3)}>
+      <div className="sheet" {...sheetR}>
+        <Kicker i={3} />
+        <h2 id="exp-h" className="vh">Experience</h2>
+        <ol>
+          {experience.map((e, i) => (
+            <li key={e.id} data-current={i === cur || undefined}>
+              <h3>{e.org}</h3>
+              <p className="meta">{[e.role, e.when, e.place].filter(Boolean).join(' · ')}</p>
+              <p className="body">{e.body}</p>
+              {e.link && <a href={e.link.href} target="_blank" rel="noreferrer">{e.link.label} ↗</a>}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  )
+}
+
+// Follows the pointer over a 3D tag (set from the 3D chunk). Screen readers get the same text in the tag list.
+function Tip() {
+  const tip = useStore((s) => s.tip)
+  return tip && <div className="tip" style={{ left: tip.x, top: tip.y }} aria-hidden>{tip.text}</div>
+}
+
+export function Stations() {
+  const a = useStore((s) => (s.entered ? s.activeStation : -1))
+  return (
+    <div className="stations">
+      <About on={a === 1} />
+      <Stack on={a === 2} />
+      <Experience on={a === 3} />
+      <Tip />
+    </div>
+  )
+}

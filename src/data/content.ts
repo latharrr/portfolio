@@ -45,3 +45,80 @@ export const chrome = {
   year: '© 2026',
   skip: 'Skip to work →',
 }
+
+// ---------- Step 6: station content ----------
+export const about = {
+  title: ['Not just a developer —', 'an operator who builds.'],
+  body: "Founder's-office generalist. I find the product question, build the tool, and keep shipping until people use it.",
+  stats: [
+    { value: 29, plus: false, label: 'products shipped' },
+    { value: 15, plus: true, label: 'internal tools in 8 weeks' },
+    { value: 3000, plus: true, label: 'users acquired in 2 months' },
+    { value: 1000, plus: true, label: 'submissions in 72 hours' },
+  ],
+  worked: 'WORKED WITH — PICAPOOL · UNILYF · LPU · FREELANCE CLIENTS',
+}
+
+// Chips filter the STACK tag cloud. `chips` on a tag = ids it lights up for.
+export const stack = {
+  title: 'How I ship / results.',
+  chips: [
+    { id: 'product', label: 'PRODUCT', body: 'From fuzzy problem to working MVP: specs, flows, analytics, iteration.' },
+    { id: 'growth', label: 'GROWTH', body: 'Campus GTM, attribution, referral loops and launch campaigns that move numbers.' },
+    { id: 'tools', label: 'INTERNAL TOOLS', body: 'CRMs, dashboards and ops systems teams actually use.' },
+    { id: 'ai', label: 'AI AUTOMATION', body: 'Agents, RAG bots and n8n workflows that replace manual work.' },
+    { id: 'web', label: 'WEB & 3D', body: 'Shopify stores, scroll-driven 3D sites, high-performance frontends.' },
+  ],
+  defaultChip: 3, // AI AUTOMATION
+  hint: 'Keep walking — select a chip to see where each tool shipped.',
+  // usedIn is a first draft from the project list: check and correct before launch
+  tags: [
+    { name: 'Next.js', chips: ['product', 'tools', 'web'], usedIn: ['Saathi', '143.lat', 'Picapool internal suite'] },
+    { name: 'React', chips: ['tools', 'web'], usedIn: ['Picapool internal suite', 'Gapl', 'this portfolio'] },
+    { name: 'TypeScript', chips: ['product', 'tools', 'web'], usedIn: ['Saathi', 'RushMeal', 'this portfolio'] },
+    { name: 'Node.js', chips: ['tools', 'ai'], usedIn: ['Saathi', 'Oven Xpress AI', 'RushMeal'] },
+    { name: 'Python', chips: ['ai'], usedIn: ['Reddit post drafter', 'internal scripts'] },
+    { name: 'Supabase', chips: ['product', 'tools'], usedIn: ['yourprofessionals CMS'] },
+    { name: 'PostgreSQL', chips: ['tools'], usedIn: ['Saathi', 'yourprofessionals CMS'] },
+    { name: 'Vercel', chips: ['web'], usedIn: ['143.lat', "Tulip's Oven", 'Picapool Intent Hub'] },
+    { name: 'n8n', chips: ['ai', 'tools'], usedIn: ['Picapool internal suite'] },
+    { name: 'WhatsApp Business API', chips: ['ai', 'tools', 'growth'], usedIn: ['Picapool CRM', 'Saathi', 'RushMeal', 'Oven Xpress AI'] },
+    { name: 'Telegram Bot API', chips: ['ai'], usedIn: ['ops alert bots'] },
+    { name: 'OpenAI / Claude / Groq APIs', chips: ['ai', 'product'], usedIn: ['Saathi', 'Oven Xpress AI', 'Picapool AI analytics'] },
+    { name: 'RAG', chips: ['ai'], usedIn: ['Saathi'] },
+    { name: 'Shopify / Liquid', chips: ['web', 'growth'], usedIn: ['Spraykart', 'Shopsuhi'] },
+    { name: 'Three.js / R3F', chips: ['web'], usedIn: ['this portfolio', '143.lat'] },
+    { name: 'GSAP', chips: ['web'], usedIn: ['143.lat', "Tulip's Oven", 'this portfolio'] },
+    { name: 'Figma', chips: ['product', 'web'], usedIn: ['Picapool internal suite', 'ProofMart'] },
+    { name: 'Google Analytics / Mixpanel', chips: ['growth', 'product'], usedIn: ['Picapool attribution'] },
+    { name: 'SEO', chips: ['growth', 'web'], usedIn: ['LPU admissions', "Tulip's Oven", 'yourprofessionals'] },
+    { name: 'Prompt engineering', chips: ['ai', 'product'], usedIn: ['Saathi', 'Oven Xpress AI'] },
+  ],
+}
+
+// EXPERIENCE cards, in walking order. ghost = the big word at the card's foot.
+type Exp = { id: string; org: string; role: string; when: string; place: string; ghost: string; initials: string; body: string
+  link?: { label: string; href: string }
+  logo?: string } // logo: '/logos/<id>.svg' once the file exists in public/logos; until then the card shows the initials
+export const experience: Exp[] = [
+  { id: 'picapool', org: 'PICAPOOL', role: "Founder's Office", when: 'Jul 2025 – Jul 2026', place: 'Delhi', ghost: '2026', initials: 'PP',
+    body: 'Shipped 15+ production internal tools in 8 weeks — CRM with role-based access, WhatsApp API dashboard, attribution, AI analytics engine.' },
+  { id: 'unilyf', org: 'UNILYF (UK)', role: "Growth & Marketing, Founder's Office", when: 'Jan – May 2026', place: '', ghost: '2026', initials: 'UL',
+    body: 'Led a team of 6. Validated demand with 200+ beta users and built a 100+ member pre-launch community.' },
+  { id: 'lpu-admissions', org: 'LPU ADMISSIONS', role: 'Intern, SEO content', when: 'Jan 2026 – now', place: '', ghost: 'NOW', initials: 'LA',
+    body: 'SEO-optimised admissions content.' },
+  { id: 'lpu-orgs', org: 'LPU STUDENT ORGANISATIONS', role: 'HR Coordinator', when: 'Mar 2025 – now', place: '', ghost: 'NOW', initials: 'SO',
+    body: 'Promoted from Event Coordinator in 4 months.' },
+  { id: 'freelance', org: 'FREELANCE', role: 'Websites, Shopify, automation', when: 'ongoing', place: '', ghost: 'NOW', initials: 'FL',
+    body: 'Client builds for D2C brands, local businesses and startups.', link: { label: '143.lat', href: 'https://143.lat' } },
+  { id: 'help-trust', org: 'THE HELP CHARITABLE TRUST', role: 'Project Officer (volunteer)', when: 'Jun – Jul 2025', place: '', ghost: '2025', initials: 'HT',
+    body: 'Community survey fieldwork and cyber-safety sessions for children.' },
+]
+// Where card i stands on the line, in metres (shared by the 3D cards and the mobile sheet).
+export const expCardM = (i: number) => stations[3].start * LINE_LENGTH_M + 9 + i * 7.5
+// The card in focus: the one nearest 6 m ahead of the camera (reading distance), never one already beside the lens.
+// Past the last card it stays on the last one (the mobile sheet keeps showing it).
+export const expFocus = (camM: number) => {
+  const ahead = experience.map((_, i) => i).filter((i) => expCardM(i) - camM > 4.5)
+  return ahead.reduce((b, i) => (Math.abs(expCardM(i) - camM - 7) < Math.abs(expCardM(b) - camM - 7) ? i : b), ahead[0] ?? experience.length - 1)
+}
