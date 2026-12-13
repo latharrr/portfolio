@@ -18,9 +18,10 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); }
 .boot {
   position: fixed; inset: 0; z-index: 10;
   display: grid; place-items: center;
-  background: var(--bg);
-  clip-path: inset(0% 0% 0% 0%);
 }
+/* the background takes the wipe; the name sits outside it so it can fly onto the 3D "?" */
+.boot-bg { position: absolute; inset: 0; background: var(--bg); clip-path: inset(0% 0% 0% 0%); }
+.boot-center, .boot-term { position: relative; z-index: 1; }
 .boot p { margin: 0; }
 .boot-center { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .boot-name {
@@ -40,7 +41,7 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); }
 .boot-enter:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .boot-hint { font: 400 10px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.55; }
 .boot-term {
-  position: absolute; left: 24px; bottom: 40px;
+  position: absolute !important; left: 24px; bottom: 40px;
   font: 400 12px/1.75 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
 }
 .boot-term .ok { color: var(--accent); }
@@ -48,3 +49,8 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); }
 .boot-caret { display: inline-block; width: 0.6em; height: 1em; margin-left: 2px; vertical-align: -0.15em; background: var(--fg); animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .boot-caret { animation: none; } }
+
+/* Hero copy: bottom-left, narrow, max 2 lines each */
+.hero-copy { position: fixed; left: 40px; bottom: 56px; z-index: 2; pointer-events: none; }
+.hero-copy h1 { margin: 0 0 18px; max-width: 14em; font: 700 clamp(28px, 3vw, 44px)/1.06 var(--display); letter-spacing: -0.03em; }
+.hero-copy p { margin: 0; max-width: 44ch; font: 400 12px/1.6 var(--mono); letter-spacing: 0.08em; opacity: 0.7; }

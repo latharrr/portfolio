@@ -3,6 +3,7 @@ import gsap from 'gsap'
 import { boot } from '../data/content'
 import { useStore } from '../store/useStore'
 import { enterSite } from '../lib/lenis'
+import { handoff, heroAnchor } from '../lib/handoff'
 import { primeAudio } from '../lib/audio'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
 import { useScramble } from './Scramble'
@@ -38,9 +39,11 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   const skipRef = useRef(short)
   const leavingRef = useRef(false)
   const root = useRef<HTMLDivElement>(null)
+  const bg = useRef<HTMLDivElement>(null)
   const enterBtn = useRef<HTMLButtonElement>(null)
 
-  const name = useScramble(boot.name, short || reduced ? 'static' : leaving ? 'out' : 'in')
+  // on exit the glyphs vanish over ~1 s, the length of the flight into the "?"
+  const name = useScramble(boot.name, short || reduced ? 'static' : leaving ? 'out' : 'in', 900, leaving ? 55 : 25)
   const typed = skip ? boot.prompt.length : Math.min(boot.prompt.length, Math.floor(el / TYPE_MS))
   const lines = skip ? boot.log.length : el < TYPED_MS ? 0 : Math.min(boot.log.length, Math.floor((el - TYPED_MS) / LINE_MS) + 1)
   const ready = pct >= 100 && lines === boot.log.length
@@ -71,15 +74,30 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
     if (gesture) primeAudio()
     markSeen()
     const fade = reduced || short
+    const enter = () => useStore.setState({ entered: true })
     const tl = gsap.timeline({ onComplete: () => (enterSite(), onDone()) })
     if (fade) {
+      handoff.intro = 1
       tl.set(stage.current, { scale: 1 })
       tl.to(root.current, { opacity: 0, duration: short ? 0.1 : 0.5, ease: 'power2.out' }, 0)
       tl.to(stage.current, { opacity: 1, duration: short ? 0.1 : 0.5 }, 0)
+      tl.call(enter, [], 0)
     } else {
-      // name scrambles out, then the wipe; the scene fades + settles from 1.04 under it
-      tl.to(root.current, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.7, ease: 'expo.inOut' }, 0.35)
-      tl.to(stage.current, { opacity: 1, scale: 1, duration: 0.8, ease: 'expo.out' }, 0.45)
+      // One shot: the name's letters fly onto the 3D "?" (FLIP to its screen box) while scrambling out,
+      // the background wipes up, and the "?" dissolves in where they land.
+      const cells = root.current!.querySelectorAll<HTMLElement>('.boot-name .cell')
+      const centre = (el: Element) => {
+        const r = el.getBoundingClientRect()
+        return [r.left + r.width / 2, r.top + r.height / 2, r.height]
+      }
+      const s = heroAnchor.h ? heroAnchor.h / centre(cells[0])[2] : 1
+      tl.to(root.current!.querySelectorAll('.boot-enter, .boot-hint, .boot-term'), { opacity: 0, duration: 0.25 }, 0)
+      tl.to(cells, { x: (_, el) => heroAnchor.x - centre(el)[0], y: (_, el) => heroAnchor.y - centre(el)[1], scale: s, duration: 0.95, ease: 'expo.inOut' }, 0.05)
+      tl.to(cells, { opacity: 0, duration: 0.5, ease: 'power1.in' }, 0.4) // thin out before they pile up on the "?"
+      tl.to(bg.current, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.7, ease: 'expo.inOut' }, 0.3)
+      tl.to(stage.current, { opacity: 1, scale: 1, duration: 0.8, ease: 'expo.out' }, 0.4)
+      tl.to(handoff, { intro: 1, duration: 1, ease: 'power2.out' }, 0.7)
+      tl.call(enter, [], 0.8)
     }
   }
 
@@ -109,6 +127,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
 
   return (
     <div ref={root} className="boot" role="dialog" aria-modal="true" aria-label="Loading portfolio" onClick={() => (ready ? dismiss(true) : fastForward())}>
+      <div ref={bg} className="boot-bg" />
       <div className="boot-center">
         <p className="boot-name" aria-label={boot.name}>
           {/* each cell keeps the real letter's width so fallback glyphs can't make the name jump */}

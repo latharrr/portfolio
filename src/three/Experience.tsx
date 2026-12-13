@@ -4,15 +4,15 @@ import { Environment, Lightformer, PerformanceMonitor, useProgress } from '@reac
 import gsap from 'gsap'
 import { useStore } from '../store/useStore'
 import { CameraRig } from './CameraRig'
-import { Corridor, frame } from './Corridor'
+import { Corridor } from './Corridor'
 import { Effects } from './Effects'
 import { Floor } from './Floor'
 import { FloorLabels } from './FloorLabels'
+import { Hero } from './Hero'
 import { ShippedCrate } from './ShippedCrate'
 
 // Render on the GSAP ticker, after Lenis (lib/lenis.ts) has moved the scroll. Pauses with rAF when the tab is hidden.
 const render = (t: number) => advance(t * 1000)
-const hero = frame(0.04).p
 const BG = '#07090d'
 
 // Mirror real asset loading into the store so the boot loader (main chunk) never imports drei/three.
@@ -51,13 +51,10 @@ export default function Experience() {
         </Environment>
         <Floor low={low} />
         <FloorLabels />
+        <Hero />
       </Suspense>
       <CameraRig />
       <Corridor />
-      <mesh position={[hero.x, 2.6, hero.z]}>
-        <icosahedronGeometry args={[1.2, 1]} />
-        <meshBasicMaterial color="#7cff4f" wireframe />
-      </mesh>
       <ShippedCrate />
       <Effects low={low} />
     </Canvas>
