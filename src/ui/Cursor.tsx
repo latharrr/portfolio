@@ -1,0 +1,44 @@
+import { useEffect, useRef, useState } from 'react'
+import gsap from 'gsap'
+import { finePointer, isMobile } from '../lib/device'
+import { prefersReducedMotion } from '../lib/useReducedMotion'
+
+export const cursorOn = finePointer && !isMobile && !prefersReducedMotion()
+
+// 8 px dot on the pointer, 36 px ring easing after it; over links/buttons the ring grows and shows data-cursor.
+export function Cursor() {
+  const dot = useRef<HTMLDivElement>(null)
+  const ring = useRef<HTMLDivElement>(null)
+  const [label, setLabel] = useState('')
+  useEffect(() => {
+    document.documentElement.classList.add('has-cursor')
+    const to = { x: -100, y: -100 }
+    const at = { ...to }
+    const move = (e: PointerEvent) => {
+      to.x = e.clientX
+      to.y = e.clientY
+      dot.current!.style.transform = `translate3d(${to.x}px, ${to.y}px, 0)`
+      const hit = (e.target as Element).closest?.('a, button, [data-cursor]')
+      ring.current!.classList.toggle('hot', !!hit)
+      setLabel(hit?.getAttribute('data-cursor') ?? '')
+    }
+    const tick = () => {
+      at.x += (to.x - at.x) * 0.15
+      at.y += (to.y - at.y) * 0.15
+      ring.current!.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`
+    }
+    addEventListener('pointermove', move)
+    gsap.ticker.add(tick)
+    return () => {
+      document.documentElement.classList.remove('has-cursor')
+      removeEventListener('pointermove', move)
+      gsap.ticker.remove(tick)
+    }
+  }, [])
+  return (
+    <div className="cursor" aria-hidden>
+      <div className="cursor-ring" ref={ring}><i /><span>{label}</span></div>
+      <div className="cursor-dot" ref={dot}><i /></div>
+    </div>
+  )
+}

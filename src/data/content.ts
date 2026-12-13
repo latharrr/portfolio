@@ -31,3 +31,17 @@ export const projects = [
   'Picapool internal suite', 'ProofMart', 'Saathi', 'SangSafar', 'Gapl', 'LinkedIn post automation',
   'Meridian', 'Second Crack', 'Spraykart', "Tulip's Oven", 'Sunstar Sales', 'Shopsuhi',
 ]
+
+// UI chrome (top bar, meter, bottom bar)
+export const chrome = {
+  name: 'Deepanshu Lathar',
+  status: 'Open to roles',
+  soundOn: 'Sound on',
+  soundOff: 'Sound off',
+  menu: 'MENU',
+  close: 'CLOSE',
+  place: 'DELHI, IN',
+  hint: 'SCROLL TO WALK',
+  year: '© 2026',
+  skip: 'Skip to work →',
+}

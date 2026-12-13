@@ -21,16 +21,45 @@ const tick = (t: number) => lenis.raf(t * 1000)
 gsap.ticker.add(tick)
 gsap.ticker.lagSmoothing(0)
 
+const fromHash = stations.findIndex((s) => '#' + s.id === location.hash)
 export function enterSite() {
   lenis.resize()
   ScrollTrigger.refresh()
   lenis.start()
+  if (fromHash > 0) scrollToStation(fromHash)
 }
 
+const expoInOut = gsap.parseEase('expo.inOut')
+// +1 px past the line so float rounding can't leave progress a hair short of the station
 export const scrollToStation = (i: number) =>
-  lenis.scrollTo(stations[i].start * lenis.limit, { duration: 1.6 })
+  lenis.scrollTo(i ? Math.ceil(stations[i].start * lenis.limit) + 1 : 0, { duration: 1.8, easing: expoInOut })
+
+// Keyboard walk: arrows/space/page keys step 8% of the line, Home/End jump, 1–6 go to a station.
+function onKey(e: KeyboardEvent) {
+  if (!useStore.getState().entered || e.metaKey || e.ctrlKey || e.altKey) return
+  const t = e.target as HTMLElement
+  if (t.closest('input, textarea, select, [contenteditable]')) return
+  if (e.key === ' ' && t.closest('button')) return
+  const step = 0.08 * lenis.limit
+  const by = { ArrowDown: step, PageDown: step, ArrowUp: -step, PageUp: -step, ' ': e.shiftKey ? -step : step }[e.key]
+  if (by !== undefined) lenis.scrollTo(lenis.targetScroll + by, { duration: 0.9 })
+  else if (e.key === 'Home') scrollToStation(0)
+  else if (e.key === 'End') lenis.scrollTo(lenis.limit, { duration: 1.8, easing: expoInOut })
+  else if (/^[1-6]$/.test(e.key)) scrollToStation(+e.key - 1)
+  else return
+  e.preventDefault()
+}
+addEventListener('keydown', onKey)
+
+// URL hash follows the station (#work); enterSite() walks to a linked one once the loader is gone.
+const unsub = useStore.subscribe((s, prev) => {
+  if (s.entered && s.activeStation !== prev.activeStation)
+    history.replaceState(null, '', s.activeStation ? '#' + stations[s.activeStation].id : location.pathname + location.search)
+})
 
 import.meta.hot?.dispose(() => {
   gsap.ticker.remove(tick)
+  removeEventListener('keydown', onKey)
+  unsub()
   lenis.destroy()
 })
