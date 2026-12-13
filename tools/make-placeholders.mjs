@@ -31,7 +31,7 @@ await pg.evaluate(async (fonts) => {
   const gg = grain.getContext('2d'), gi = gg.createImageData(256, 256)
   for (let k = 0; k < gi.data.length; k += 4) gi.data[k] = gi.data[k + 1] = gi.data[k + 2] = Math.random() * 255, (gi.data[k + 3] = 14)
   gg.putImageData(gi, 0, 0)
-  window.frame = (p, w, h, t, label) => {
+  window.frame = (p, w, h, t, label, named) => {
     const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d')
     const s = Math.min(w, h) / 800, TAU = Math.PI * 2
     g.fillStyle = '#0b0d14'
@@ -66,6 +66,7 @@ await pg.evaluate(async (fonts) => {
     g.fillText(label, w - pad, pad)
     g.textAlign = 'left'
     g.textBaseline = 'alphabetic'
+    if (!named) return c.toDataURL('image/png') // wall poster/loop: the wall draws its own caption (three/Wall.tsx)
     g.fillStyle = '#e8e8e8'
     let size = 132 * s
     g.font = `800 ${size}px Sora`
@@ -76,8 +77,8 @@ await pg.evaluate(async (fonts) => {
 }, fonts)
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR ?? '/tmp', 'ph-'))
-const png = async (p, w, h, t, label, file) => {
-  const url = await pg.evaluate((p, w, h, t, label) => window.frame(p, w, h, t, label), p, w, h, t, label)
+const png = async (p, w, h, t, label, file, named = false) => {
+  const url = await pg.evaluate((p, w, h, t, label, named) => window.frame(p, w, h, t, label, named), p, w, h, t, label, named)
   fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'))
 }
 const ff = (...a) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...a])
@@ -93,7 +94,7 @@ for (const [i, pr] of projects.entries()) {
     if (!want(`${n}.avif`)) continue
     // phone projects get portrait shots for the phone frame
     const [w, h] = p.device === 'phone' ? [720, 1560] : [1280, 800]
-    await png(p, w, h, +n / 3, `SHOT ${n}`, `${tmp}/s.png`)
+    await png(p, w, h, +n / 3, `SHOT ${n}`, `${tmp}/s.png`, true)
     avif(`${tmp}/s.png`, path.join(dir, `${n}.avif`))
   }
   if (want('loop.mp4')) {

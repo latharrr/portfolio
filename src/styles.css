@@ -285,15 +285,16 @@ html.no-webgl .tags { margin-bottom: 16px; }
   font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 0.5s; pointer-events: none;
 }
 .readout[data-on] { opacity: 0.55; }
-.readout.tr { top: calc(var(--gutter) + 56px); right: 64px; }
-.readout.bl { left: var(--gutter); bottom: calc(var(--gutter) + 58px); }
+.readout.tr { top: calc(var(--gutter) + 56px); right: 64px; text-align: right; line-height: 1.6; }
 .tile-label {
-  position: fixed; z-index: 6; top: 0; left: 0; margin: 0; opacity: 0; pointer-events: none; white-space: nowrap;
-  padding: 6px 10px; border-radius: 6px; background: rgba(10, 10, 10, 0.72); font: 500 11px/1 var(--mono); letter-spacing: 0.08em;
+  position: fixed; z-index: 6; top: 0; left: 0; margin: 0; opacity: 0; pointer-events: none; white-space: pre; overflow: hidden; text-overflow: ellipsis;
+  padding: 6px 8px; border-radius: 4px; background: rgba(10, 10, 10, 0.72); font: 500 10px/1.5 var(--mono); letter-spacing: 0.06em;
 }
+.tile-label::first-line { font: 700 13px/1.4 var(--display); letter-spacing: -0.01em; }
+/* sits 8 px above the footer row (11 px type), with its own top rule only */
 .ticker {
-  position: fixed; z-index: 5; left: 0; right: 0; bottom: calc(var(--gutter) + 26px); overflow: hidden; padding: 6px 0;
-  border-block: 1px solid var(--line); font: 500 11px/1 var(--mono); letter-spacing: 0.1em; white-space: nowrap;
+  position: fixed; z-index: 5; left: 0; right: 0; bottom: calc(var(--gutter) + 19px); overflow: hidden; padding: 6px 0;
+  border-top: 1px solid var(--line); font: 500 11px/1 var(--mono); letter-spacing: 0.1em; white-space: nowrap;
   opacity: 0; pointer-events: none; transition: opacity 0.5s;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
@@ -305,7 +306,6 @@ html.no-webgl .tags { margin-bottom: 16px; }
   .work-filter { top: calc(var(--gutter) + 40px); right: var(--gutter); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }
   .work-filter .chip { flex: none; height: 30px; padding: 0 11px; font-size: 10px; }
   .readout.tr { display: none; }
-  .readout.bl { bottom: calc(var(--gutter) + 52px); }
 }
 @media (prefers-reduced-motion: reduce) { .ticker-track { animation-duration: 120s; } }
 

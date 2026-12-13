@@ -137,7 +137,7 @@ function Slider({ slug }: { slug: string }) {
     }
     const unsub = useStore.subscribe((st) => st.caseSlug && st.caseSlug !== want && go(st.caseSlug))
     go(useStore.getState().caseSlug!)
-    ;(window as unknown as { __case?: unknown }).__case = { u, tween: () => tw, render: () => ((dirty = true), render()) }
+    if (location.search.includes('debug')) (window as unknown as { __case?: unknown }).__case = { u, tween: () => tw, render: () => ((dirty = true), render()) }
     return () => {
       unsub()
       ro.disconnect()

@@ -4,7 +4,7 @@ import { hud } from './hud'
 
 const FILTERS = ['ALL', ...CATEGORIES] as const
 
-// WORK chrome over the 3D wall: filter row, corner readouts and the tile hover label (both written by three/Wall.tsx), ticker.
+// WORK chrome over the 3D wall: filter row, the top-right readout and the tile hover label (both written by three/Wall.tsx), ticker.
 export function WorkUI() {
   const tick = useStore((s) => s.entered && s.activeStation >= 4 && !s.caseSlug)
   const on = useStore((s) => s.entered && s.activeStation === 4 && !s.caseSlug)
@@ -19,7 +19,6 @@ export function WorkUI() {
         ))}
       </div>
       <p className="readout tr" data-on={on || undefined} aria-hidden ref={(e) => void (hud.readTop = e)} />
-      <p className="readout bl" data-on={on || undefined} aria-hidden ref={(e) => void (hud.readBottom = e)} />
       <p className="tile-label" aria-hidden ref={(e) => void (hud.label = e)} />
       <div className="ticker" data-on={tick || undefined}>
         <div className="ticker-track">

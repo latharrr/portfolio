@@ -1,3 +1,4 @@
+import { WORK_LAND } from '../data/content'
 import { projects } from '../data/projects'
 import { useStore } from '../store/useStore'
 import { lenis, toP, toS, walk } from './lenis'
@@ -40,7 +41,7 @@ addEventListener('popstate', () => {
 export function enterDeep() {
   if (!deep) return false
   history.replaceState(null, '', '/#work')
-  lenis.scrollTo(Math.round(toS(0.6) * lenis.limit), { immediate: true, force: true })
+  lenis.scrollTo(Math.round(toS(WORK_LAND) * lenis.limit), { immediate: true, force: true })
   walk.p = toP(lenis.progress)
   walk.v = 0
   openCase(deep)

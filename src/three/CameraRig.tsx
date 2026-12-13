@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { easing } from 'maath'
 import * as THREE from 'three'
-import { LINE_LENGTH_M, stations } from '../data/content'
+import { LINE_LENGTH_M, WORK_LAND, stations } from '../data/content'
 import { walk } from '../lib/lenis'
 import { isMobile } from '../lib/device'
 
@@ -128,7 +128,11 @@ const ss = THREE.MathUtils.smoothstep
 const pitchAt = (m: number) => Math.max(...zones.map(([a, b]) => ss(m, a, a + 6) * (1 - ss(m, b - 4, b + 2))))
 // Over the WORK wall, look 20° down so the tiles fill the frame with the far end of the hall at the top.
 const HALL_PITCH = THREE.MathUtils.degToRad(20)
-const hallPitch = (m: number) => ss(m, 164, 176) * (1 - ss(m, 226, 236)) * HALL_PITCH
+// At the WORK landing (nav / key 5) nod 15° further, to 35°: the project block's first rows fill the frame.
+const LAND_M = WORK_LAND * LINE_LENGTH_M
+const LAND_PITCH = THREE.MathUtils.degToRad(15)
+const hallPitch = (m: number) =>
+  ss(m, 164, 176) * (1 - ss(m, 226, 236)) * HALL_PITCH + ss(m, LAND_M - 12, LAND_M - 2) * (1 - ss(m, LAND_M + 3, LAND_M + 15)) * LAND_PITCH
 
 const AHEAD = 6 / LINE_LENGTH_M
 export const look = new THREE.Vector3()

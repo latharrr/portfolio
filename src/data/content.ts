@@ -1,6 +1,8 @@
 // All copy, stations and stats live here. Components read, never hardcode.
 export const LINE_LENGTH_M = 290
-export const SCROLL_VH = 1062 // 900 × 1.18: WORK scrolls at 0.6× (lib/lenis.ts toP)
+export const SCROLL_VH = 981 // 900 × 1.09: WORK scrolls at 0.75× (lib/lenis.ts toP)
+// Nav / key 5 / #work land here, not at the WORK line: the camera stands 3 m short of the project block (three/Wall.tsx).
+export const WORK_LAND = 0.63
 
 export const stations = [
   // color: the zone's light (strips, haze, fog tint, progress bar)
