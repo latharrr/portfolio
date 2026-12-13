@@ -7,6 +7,7 @@ import { CameraRig } from './CameraRig'
 import { Corridor, frame } from './Corridor'
 import { Effects } from './Effects'
 import { Floor } from './Floor'
+import { FloorLabels } from './FloorLabels'
 import { ShippedCrate } from './ShippedCrate'
 
 // Render on the GSAP ticker, after Lenis (lib/lenis.ts) has moved the scroll. Pauses with rAF when the tab is hidden.
@@ -49,6 +50,7 @@ export default function Experience() {
           <Lightformer form="rect" color="#9fb8ff" intensity={4} position={[8, 4, 0]} scale={[4, 4, 1]} rotation={[0, -Math.PI / 2, 0]} />
         </Environment>
         <Floor low={low} />
+        <FloorLabels />
       </Suspense>
       <CameraRig />
       <Corridor />
