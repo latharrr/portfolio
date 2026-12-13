@@ -8,7 +8,7 @@ const GAP = 0.14 // lid lift: the warm light escapes through this
 const BACK = CRATE.clone().addScaledVector(END_DIR, 1.8).setY(S + 1.6)
 const metal = new THREE.MeshStandardMaterial({ color: '#14171f', roughness: 0.4, metalness: 0.85, envMapIntensity: 1.4 })
 const seam = new THREE.MeshBasicMaterial({ color: new THREE.Color('#7cff4f').multiplyScalar(2.2), toneMapped: false })
-const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb86b').multiplyScalar(5), toneMapped: false })
+const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb86b').multiplyScalar(3), toneMapped: false })
 
 // Light shaft rising out of the gap: bright at the lid, gone 1.6 m up, soft where seen edge-on.
 const spill = new THREE.ShaderMaterial({
@@ -23,7 +23,7 @@ const spill = new THREE.ShaderMaterial({
     }`,
   fragmentShader: /* glsl */ `
     uniform vec3 uColor; varying float vA;
-    void main() { gl_FragColor = vec4(uColor * vA * 0.35, 1.0); }`,
+    void main() { gl_FragColor = vec4(uColor * vA * 0.21, 1.0); }`,
   transparent: true,
   depthWrite: false,
   blending: THREE.AdditiveBlending,
@@ -55,7 +55,7 @@ export function ShippedCrate() {
       <mesh position-y={BODY_H + GAP / 2 + 0.8} material={spill}>
         <cylinderGeometry args={[S * 0.85, S * 0.62, 1.6, 32, 1, true]} />
       </mesh>
-      <pointLight position-y={BODY_H + 0.5} color="#ffb86b" intensity={7} distance={6} />
+      <pointLight position-y={BODY_H + 0.5} color="#ffb86b" intensity={4.2} distance={6} />
       <pointLight position={BACK.clone().sub(CRATE).setY(S + 1.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), -CRATE_YAW)} color="#ffb86b" intensity={40} distance={10} />
     </group>
   )

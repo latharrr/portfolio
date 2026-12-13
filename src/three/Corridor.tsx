@@ -1,18 +1,29 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { LINE_LENGTH_M, stations } from '../data/content'
+import { LINE_LENGTH_M, projects, stations } from '../data/content'
 import { useStore } from '../store/useStore'
-import { PATH } from './CameraRig'
+import { PATH, rig } from './CameraRig'
 
 const SPACING_M = 8
 const HALL = [0.55, 0.82] // WORK: the corridor opens into a wide, tall hall
 const inHall = (u: number) => u >= HALL[0] && u <= HALL[1]
 const dims = (u: number) => (inHall(u) ? { w: 11, h: 9 } : { w: 4, h: 6 }) // inner half-width, height
-const WARM = new THREE.Color('#ffb86b').multiplyScalar(2.5)
 const GREEN = new THREE.Color('#7cff4f').multiplyScalar(2.5)
 const ACCENT = new THREE.Color('#7cff4f')
 const toU = (m: number) => m / LINE_LENGTH_M
+
+// Each zone has its own light; it crossfades over 6 m centred on the station line.
+const ZONE = stations.map((s) => new THREE.Color(s.color))
+const BLEND = toU(3)
+const ss = THREE.MathUtils.smoothstep
+export function zoneColor(u: number, out: THREE.Color) {
+  out.copy(ZONE[0])
+  for (let i = 1; i < ZONE.length; i++) out.lerp(ZONE[i], ss(u, stations[i].start - BLEND, stations[i].start + BLEND))
+  return out
+}
+const BG = new THREE.Color('#07090d')
+const tint = new THREE.Color()
 
 // One portal per 8 m, plus one exactly on every station start (those get the green strip).
 const starts: number[] = stations.slice(1).map((s) => s.start)
@@ -82,7 +93,8 @@ function Portals({ hall }: { hall: boolean }) {
       const { p, yaw } = frame(a.u)
       place(body.current, i, p, yaw)
       place(glow.current, i, p, yaw)
-      glow.current.setColorAt(i, a.station ? GREEN : WARM)
+      // station gates stay accent green; the strips in between take their zone's colour
+      glow.current.setColorAt(i, a.station ? GREEN : zoneColor(a.u, tint).multiplyScalar(2.5))
       // fake volumetric cone under every 4th portal
       if (a.i % 4 === 0) place(haze.current, k++, p, yaw, h / 2, w * 0.85, h, w * 0.85)
     })
@@ -164,9 +176,22 @@ function Walls() {
   )
 }
 
+// Fog, background and haze follow the camera's zone, kept subtle so the strips carry the colour.
+function ZoneTint() {
+  useFrame(({ scene }) => {
+    zoneColor(rig.t, tint)
+    hazeMat.uniforms.uColor.value.copy(tint)
+    const fog = scene.fog as THREE.FogExp2
+    fog.color.copy(BG).lerp(tint, 0.008)
+    ;(scene.background as THREE.Color).copy(fog.color)
+  })
+  return null
+}
+
 export function Corridor() {
   return (
     <group>
+      <ZoneTint />
       <Portals hall={false} />
       <Portals hall />
       <Walls />
@@ -197,36 +222,73 @@ function StationLines() {
   })
 }
 
-// Greybox of the WORK wall: 4 across × 6 along, 2.2 m pitch, tilted 12° side to side, under the camera's sweep.
+// WORK wall: 4 across × 6 along, tilted 12° side to side, 6 mm glowing seams between tiles.
 const COLS = 4
 const ROWS = 6
-const PITCH = 2.2
-const PALETTE = ['#4b5563', '#5b3bff', '#7cff4f', '#ffb86b', '#9ca3af', '#38bdf8'].map((c) => new THREE.Color(c))
+const TILE = [2.2, 1.375] // 16:10
+const GAP = 0.006
+const HUES = ['#5b3bff', '#7cff4f', '#ffb86b', '#5fd4ff', '#8b6bff', '#e8e8e8']
+
+// Placeholder thumbnail: two-colour gradient + grain + the project name in mono. Redrawn once Plex Mono is ready.
+function thumb(name: string, i: number) {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 320
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  const draw = () => {
+    const g = c.getContext('2d')!
+    const grad = g.createLinearGradient(0, 0, 512, 320)
+    grad.addColorStop(0, '#0d1018')
+    grad.addColorStop(1, HUES[i % HUES.length])
+    g.fillStyle = grad
+    g.fillRect(0, 0, 512, 320)
+    const img = g.getImageData(0, 0, 512, 320)
+    for (let k = 0; k < img.data.length; k += 4) {
+      const n = (Math.random() - 0.5) * 28
+      img.data[k] += n
+      img.data[k + 1] += n
+      img.data[k + 2] += n
+    }
+    g.putImageData(img, 0, 0)
+    g.fillStyle = 'rgba(232,232,232,0.92)'
+    g.font = '500 26px "IBM Plex Mono", monospace'
+    g.fillText(name.toUpperCase(), 28, 290)
+    g.font = '400 18px "IBM Plex Mono", monospace'
+    g.fillStyle = 'rgba(232,232,232,0.6)'
+    g.fillText(`05.${String(i + 1).padStart(2, '0')}`, 28, 44)
+    tex.needsUpdate = true
+  }
+  draw()
+  void document.fonts.load('500 26px "IBM Plex Mono"').then(draw)
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.1, side: THREE.DoubleSide })
+}
 
 function HallGrid() {
-  const ref = useRef<THREE.InstancedMesh>(null!)
   const { p, yaw } = frame(0.71)
-  useLayoutEffect(() => {
-    for (let r = 0; r < ROWS; r++)
-      for (let c = 0; c < COLS; c++) {
-        const i = r * COLS + c
-        o.position.set((c - (COLS - 1) / 2) * PITCH, 0, (r - (ROWS - 1) / 2) * PITCH)
-        o.rotation.set(-Math.PI / 2, 0, 0)
-        o.scale.set(1, 1, 1)
-        o.updateMatrix()
-        ref.current.setMatrixAt(i, o.matrix)
-        ref.current.setColorAt(i, PALETTE[(r * 7 + c * 3) % PALETTE.length])
-      }
-    ref.current.instanceMatrix.needsUpdate = true
-    ref.current.instanceColor!.needsUpdate = true
-  }, [])
+  const mats = useMemo(() => projects.map(thumb), [])
+  const w = COLS * TILE[0]
+  const d = ROWS * TILE[1]
   return (
     <group position={[p.x, 0.9, p.z]} rotation={[0, yaw, 0]}>
       <group rotation={[0, 0, THREE.MathUtils.degToRad(12)]}>
-        <instancedMesh ref={ref} args={[undefined, undefined, COLS * ROWS]}>
-          <planeGeometry args={[2, 1.25]} />
-          <meshStandardMaterial side={THREE.DoubleSide} roughness={0.6} />
-        </instancedMesh>
+        {Array.from({ length: COLS * ROWS }, (_, n) => {
+          const c = n % COLS
+          const r = (n / COLS) | 0
+          // turned 180° so the names read upright from the approach
+          return (
+            <mesh key={n} material={mats[(r * 5 + c * 3) % mats.length]} rotation={[-Math.PI / 2, 0, Math.PI]}
+              position={[(c - (COLS - 1) / 2) * TILE[0], 0, (r - (ROWS - 1) / 2) * TILE[1]]}>
+              <planeGeometry args={[TILE[0] - GAP, TILE[1] - GAP]} />
+            </mesh>
+          )
+        })}
+        {/* the seams: a faint emissive sheet just under the tiles */}
+        <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>
+          <planeGeometry args={[w, d]} />
+          <meshBasicMaterial color="#e8e8e8" toneMapped={false} opacity={0.55} transparent side={THREE.DoubleSide} />
+        </mesh>
       </group>
     </group>
   )

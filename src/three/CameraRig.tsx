@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { easing } from 'maath'
 import * as THREE from 'three'
-import { LINE_LENGTH_M } from '../data/content'
+import { LINE_LENGTH_M, stations } from '../data/content'
 import { useStore } from '../store/useStore'
 
 // Edit KEYS to reshape the walk: [x, y, f] where f ≈ scroll progress at that point (0..1).
@@ -45,6 +45,18 @@ export const CRATE_YAW = Math.atan2(END_DIR.x, END_DIR.z) + Math.PI / 4
 // Damped scroll position (arc fraction) that the camera actually sits at; other scene parts follow it.
 export const rig = { t: 0 }
 
+// Floor labels (FloorLabels.tsx): first letter 5 m past the station line, one every 4 m.
+export const LABEL_START_M = 5
+export const LABEL_STEP_M = 4
+// Pitch down 8° from 14 m before a station line until the camera passes the label's last letter.
+const PITCH = THREE.MathUtils.degToRad(8)
+const zones = stations.slice(1).map((s) => {
+  const a = s.start * LINE_LENGTH_M
+  return [a - 14, a + LABEL_START_M + LABEL_STEP_M * (s.floor.length - 1)]
+})
+const ss = THREE.MathUtils.smoothstep
+const pitchAt = (m: number) => Math.max(...zones.map(([a, b]) => ss(m, a, a + 6) * (1 - ss(m, b - 4, b + 2))))
+
 const AHEAD = 6 / LINE_LENGTH_M
 const MAX_ROLL = THREE.MathUtils.degToRad(2)
 const look = PATH.getPointAt(AHEAD)
@@ -53,7 +65,7 @@ const t1 = new THREE.Vector3()
 const t2 = new THREE.Vector3()
 
 export function CameraRig() {
-  const s = useRef({ t: 0, roll: 0 })
+  const s = useRef({ t: 0, roll: 0, pitch: 0 })
   useFrame(({ camera }, dt) => {
     const st = s.current
     easing.damp(st, 't', useStore.getState().progress, 0.25, dt)
@@ -68,7 +80,9 @@ export function CameraRig() {
     PATH.getTangentAt(ta, t2)
     const roll = THREE.MathUtils.clamp((t1.z * t2.x - t1.x * t2.z) * 0.25, -MAX_ROLL, MAX_ROLL)
     easing.damp(st, 'roll', roll, 0.25, dt)
+    easing.damp(st, 'pitch', pitchAt(st.t * LINE_LENGTH_M) * PITCH, 0.4, dt)
     camera.lookAt(look)
+    camera.rotateX(-st.pitch)
     camera.rotateZ(st.roll)
   })
   return null
