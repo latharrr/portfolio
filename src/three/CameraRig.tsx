@@ -42,6 +42,9 @@ export const CRATE_SIZE = 1.4
 export const CRATE = END.clone().addScaledVector(END_DIR, 3.8).setY(CRATE_SIZE / 2)
 export const CRATE_YAW = Math.atan2(END_DIR.x, END_DIR.z) + Math.PI / 4
 
+// Damped scroll position (arc fraction) that the camera actually sits at; other scene parts follow it.
+export const rig = { t: 0 }
+
 const AHEAD = 6 / LINE_LENGTH_M
 const MAX_ROLL = THREE.MathUtils.degToRad(2)
 const look = PATH.getPointAt(AHEAD)
@@ -54,6 +57,7 @@ export function CameraRig() {
   useFrame(({ camera }, dt) => {
     const st = s.current
     easing.damp(st, 't', useStore.getState().progress, 0.25, dt)
+    rig.t = st.t
     const ta = Math.min(st.t + AHEAD, 1)
     PATH.getPointAt(st.t, camera.position)
     // Look 6 m ahead on the line; over the last stretch swing the gaze onto the crate.
