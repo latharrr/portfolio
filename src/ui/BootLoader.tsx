@@ -7,6 +7,7 @@ import { handoff, heroAnchor } from '../lib/handoff'
 import { primeAudio } from '../lib/audio'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
 import { useScramble } from './Scramble'
+import { useClock } from './useClock'
 
 const TYPE_MS = 28
 const LINE_MS = 180
@@ -29,16 +30,9 @@ function markSeen() {
   }
 }
 
-const ist = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
-
 // Live local time, top-right: its own component so the 1 s tick doesn't re-render the loader.
 function Clock() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(id)
-  }, [])
-  return <p className="boot-clock">{boot.place} · <time>{ist.format(now)}</time></p>
+  return <p className="boot-clock">{boot.place} · <time>{useClock()}</time></p>
 }
 
 export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>; onDone: () => void }) {
@@ -142,7 +136,8 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
       <div ref={bg} className="boot-bg" />
       <Clock />
       <div className="boot-center">
-        <p className="boot-name" aria-label={boot.name}>
+        <p className="boot-name">
+          <span className="sr-only">{boot.name}</span>
           {/* each cell keeps the real letter's width so fallback glyphs can't make the name jump */}
           <span aria-hidden>
             {[...boot.name].map((c, i) => (
@@ -155,6 +150,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
         <button
           ref={enterBtn}
           className="boot-enter"
+          data-cursor="ENTER"
           style={{ visibility: ready && !skip ? 'visible' : 'hidden' }}
           onClick={(e) => (e.stopPropagation(), dismiss(true))}
         >

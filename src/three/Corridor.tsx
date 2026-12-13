@@ -1,3 +1,4 @@
+import { isMobile } from '../lib/device'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -110,7 +111,7 @@ function Portals({ hall }: { hall: boolean }) {
       <instancedMesh ref={glow} args={[geo[1], undefined, list.length]}>
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
-      <instancedMesh ref={haze} args={[undefined, undefined, list.length]}>
+      <instancedMesh ref={haze} args={[undefined, undefined, list.length]} visible={!isMobile}>
         <coneGeometry args={[1, 1, 32, 1, true]} />
         <primitive object={hazeMat} attach="material" />
       </instancedMesh>

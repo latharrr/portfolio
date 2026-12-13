@@ -1,3 +1,4 @@
+import { isMobile } from '../lib/device'
 import { Suspense, useEffect, useState } from 'react'
 import { Canvas, advance } from '@react-three/fiber'
 import { Environment, Lightformer, PerformanceMonitor, useProgress } from '@react-three/drei'
@@ -32,7 +33,7 @@ export default function Experience() {
     <Canvas
       frameloop="never"
       flat
-      dpr={[1, 1.5]}
+      dpr={[1, isMobile ? 1.25 : 1.5]}
       camera={{ fov: 50, near: 0.1, far: 140, position: [0, 1.7, 0] }}
       onCreated={() => useStore.setState({ sceneReady: true })}
     >
@@ -49,7 +50,7 @@ export default function Experience() {
           <Lightformer form="rect" color="#7cff4f" intensity={6} position={[-8, 3, 0]} scale={[0.3, 6, 1]} rotation={[0, Math.PI / 2, 0]} />
           <Lightformer form="rect" color="#9fb8ff" intensity={4} position={[8, 4, 0]} scale={[4, 4, 1]} rotation={[0, -Math.PI / 2, 0]} />
         </Environment>
-        <Floor low={low} />
+        <Floor low={low || isMobile} />
         <FloorLabels />
         <Hero />
       </Suspense>
