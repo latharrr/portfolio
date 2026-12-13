@@ -1,0 +1,277 @@
+import { useEffect, useMemo } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useTexture } from '@react-three/drei'
+import { easing } from 'maath'
+import gsap from 'gsap'
+import * as THREE from 'three'
+import { LINE_LENGTH_M, stations } from '../data/content'
+import { catLine, media, projects } from '../data/projects'
+import { isMobile } from '../lib/device'
+import { openCase } from '../lib/route'
+import { useStore } from '../store/useStore'
+import { hud } from '../ui/hud'
+import { lineAt, rig } from './CameraRig'
+
+// WORK wall: 16:10 project tiles, 2.4 m wide with 0.3 m gaps, on one plane tilted 12° side to side, under the camera's
+// S-bend through the hall. One InstancedMesh per project (the poster is its material), so the filter is per mesh.
+const TW = 2.4
+const TH = 1.5
+const GAP = 0.3
+const COLS = isMobile ? 2 : 5
+const TILT = THREE.MathUtils.degToRad(12)
+const Y = 1.4
+const [M0, M1] = [171, 234] // line metres: starts past the WORK floor label, ends short of CONTACT
+const v = new THREE.Vector3()
+const z0 = lineAt(M0 / LINE_LENGTH_M, v).z
+const z1 = lineAt(M1 / LINE_LENGTH_M, v).z
+const ROWS = Math.floor((z0 - z1 + GAP) / (TH + GAP))
+const WALL = new THREE.Matrix4().compose(new THREE.Vector3(0, Y, (z0 + z1) / 2), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, TILT)), new THREE.Vector3(1, 1, 1))
+const Q_TILE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, TILT)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)))
+const IN = [stations[4].start + 0.005, stations[5].start + 0.01]
+
+type Tile = { j: number; i: number; r: number; c: number; local: THREE.Vector3; world: THREE.Vector3 }
+const tiles: Tile[] = []
+const byProject: Tile[][] = projects.map(() => [])
+for (let r = 0; r < ROWS; r++)
+  for (let c = 0; c < COLS; c++) {
+    const j = (r * COLS + c) % projects.length
+    const local = new THREE.Vector3((c - (COLS - 1) / 2) * (TW + GAP), 0, ((ROWS - 1) / 2 - r) * (TH + GAP))
+    const t = { j, i: byProject[j].length, r, c, local, world: local.clone().applyMatrix4(WALL) }
+    tiles.push(t)
+    byProject[j].push(t)
+  }
+
+const ptr = { x: 0, y: 0, free: false }
+const ndc = new THREE.Vector2()
+const ray = new THREE.Raycaster()
+const fmt = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(2).padStart(6, '0')
+const matches = (j: number, f: string) => f === 'ALL' || (projects[j].cats as string[]).includes(f)
+
+const gridMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: { uCam: { value: new THREE.Vector3() }, uCell: { value: new THREE.Vector2(TW + GAP, TH + GAP) }, uOff: { value: new THREE.Vector2(COLS / 2, ROWS / 2) } },
+  vertexShader: /* glsl */ `
+    varying vec2 vLocal; varying vec3 vWorld;
+    void main() { vLocal = vec2(position.x, -position.y); // plane is laid flat by rotation-x −90°: local y → wall −z
+      vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 uCam; uniform vec2 uCell; uniform vec2 uOff;
+    varying vec2 vLocal; varying vec3 vWorld;
+    void main() {
+      vec2 q = vLocal / uCell - uOff; // lines run down the middle of the tile gaps
+      vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q);
+      float line = 1.0 - min(min(g.x, g.y), 1.0);
+      float fade = 1.0 - smoothstep(4.0, 34.0, distance(vWorld, uCam));
+      gl_FragColor = vec4(vec3(0.9) * line * fade * 0.22, 1.0);
+    }`,
+})
+
+// Hover/FLIP tile: the poster (or its playing video) with a white edge glow and an RGB split on this tile only.
+const overlayMat = new THREE.ShaderMaterial({
+  uniforms: { map: { value: null as THREE.Texture | null }, uHover: { value: 0 }, uGlow: { value: 0 } },
+  vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D map; uniform float uHover; uniform float uGlow; varying vec2 vUv;
+    void main() {
+      float s = 0.006 * uHover;
+      vec3 c = vec3(texture2D(map, vUv + vec2(s, 0.0)).r, texture2D(map, vUv).g, texture2D(map, vUv - vec2(s, 0.0)).b);
+      vec2 e = min(vUv, 1.0 - vUv) * vec2(${TW.toFixed(2)}, ${TH.toFixed(2)}); // metres to the nearest edge
+      float edge = min(e.x, e.y);
+      c += vec3(1.0) * uGlow * ((1.0 - smoothstep(0.0, 0.035, edge)) * 1.6 + (1.0 - smoothstep(0.0, 0.22, edge)) * 0.25);
+      gl_FragColor = vec4(c, 1.0);
+      #include <colorspace_fragment>
+    }`,
+})
+
+type Vid = { el: HTMLVideoElement; tex: THREE.VideoTexture }
+const vids = new Map<string, Vid>()
+function vid(slug: string) {
+  let x = vids.get(slug)
+  if (!x) {
+    const el = Object.assign(document.createElement('video'), { src: media(slug, 'loop.mp4'), muted: true, loop: true, playsInline: true, preload: 'auto' })
+    const tex = new THREE.VideoTexture(el)
+    tex.colorSpace = THREE.SRGBColorSpace
+    vids.set(slug, (x = { el, tex }))
+  }
+  return x
+}
+
+export function Wall() {
+  const posters = useTexture(projects.map((p) => media(p.slug, 'poster.avif')))
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
+  const meshes = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(TW, TH).rotateX(-Math.PI / 2)
+    return projects.map((_, j) => {
+      posters[j].colorSpace = THREE.SRGBColorSpace
+      posters[j].anisotropy = 8
+      const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: posters[j], color: new THREE.Color(0.85, 0.85, 0.85), transparent: true }), byProject[j].length)
+      byProject[j].forEach((t, i) => m.setMatrixAt(i, new THREE.Matrix4().setPosition(t.local)))
+      m.userData.j = j
+      return m
+    })
+  }, [posters])
+  const slots = useMemo(
+    () => Array.from({ length: 3 }, () => {
+      const m = new THREE.Mesh(meshes[0].geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.85, 0.85) }))
+      m.visible = false
+      return Object.assign(m, { tile: null as Tile | null })
+    }),
+    [meshes],
+  )
+  const overlay = useMemo(() => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), overlayMat)
+    m.visible = false
+    m.renderOrder = 10
+    return m
+  }, [])
+  const s = useMemo(() => ({ k: projects.map(() => 1), hov: null as Tile | null, h: 0, acc: 1, flip: { v: 0 }, from: null as Tile | null, hit: null as Tile | null }), [])
+
+  const pick = (x: number, y: number) => {
+    ray.setFromCamera(ndc.set(x, y), camera)
+    const f = useStore.getState().workFilter
+    const hit = ray.intersectObjects(meshes, false).find((h) => matches(h.object.userData.j, f))
+    return hit ? byProject[hit.object.userData.j][hit.instanceId!] : null
+  }
+
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      ptr.x = (e.clientX / innerWidth) * 2 - 1
+      ptr.y = -(e.clientY / innerHeight) * 2 + 1
+      const t = e.target as Element
+      ptr.free = t === document.documentElement || t === document.body || t.tagName === 'MAIN' || !!t.closest?.('.stage')
+    }
+    const click = (e: MouseEvent) => {
+      const st = useStore.getState()
+      if (!ptr.free || st.caseSlug || rig.t < IN[0] || rig.t > IN[1]) return
+      const t = pick((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
+      if (!t) return
+      s.from = s.hov = t
+      s.hit = null
+      s.h = 1
+      useStore.setState({ cursor: '' })
+      overlayMat.uniforms.map.value = mapFor(t)
+      gsap.to(s.flip, { v: 1, duration: 0.8, ease: 'expo.inOut', overwrite: true })
+      openCase(projects[t.j].slug, true)
+    }
+    if (location.search.includes('debug')) Object.assign(window, { __wall: { playing: () => [...vids.values()].filter((x) => !x.el.paused && x.el.readyState >= 3).length } })
+    addEventListener('pointermove', move)
+    addEventListener('pointerdown', move)
+    addEventListener('click', click)
+    // closing: fly the FLIP tile back onto the wall
+    const unsub = useStore.subscribe((st, prev) => {
+      if (prev.caseSlug && !st.caseSlug && s.from) gsap.to(s.flip, { v: 0, duration: 0.7, ease: 'expo.inOut', overwrite: true, onComplete: () => void (s.from = null) })
+    })
+    return () => {
+      removeEventListener('pointermove', move)
+      removeEventListener('pointerdown', move)
+      removeEventListener('click', click)
+      unsub()
+      vids.forEach((x) => (x.el.pause(), x.el.removeAttribute('src'), x.el.load(), x.tex.dispose()))
+      vids.clear()
+    }
+  }, [meshes])
+
+  const mapFor = (t: Tile) => {
+    const x = vids.get(projects[t.j].slug)
+    return x && !x.el.paused && x.el.readyState >= 2 ? x.tex : posters[t.j]
+  }
+
+  const P = new THREE.Vector3()
+  const Q = new THREE.Quaternion()
+  useFrame((_, dt) => {
+    const st = useStore.getState()
+    const on = rig.t > IN[0] - 0.03 && rig.t < IN[1]
+    gridMat.uniforms.uCam.value.copy(camera.position)
+
+    // filter: non-matching tiles drop to 15% and sink 0.3 m
+    meshes.forEach((m, j) => {
+      easing.damp(s.k as unknown as Record<string, number>, String(j), matches(j, st.workFilter) ? 1 : 0, 0.18, dt)
+      ;(m.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.85 * s.k[j]
+      m.position.y = -0.3 * (1 - s.k[j])
+    })
+
+    // videos: the 3 nearest matching tiles within 12 m play their loop; every other video pauses
+    if ((s.acc += dt) > 0.25) {
+      s.acc = 0
+      const near = on && !st.covered
+        ? tiles.filter((t) => matches(t.j, st.workFilter) && t.world.distanceTo(camera.position) < 12)
+          .sort((a, b) => a.world.distanceTo(camera.position) - b.world.distanceTo(camera.position)).slice(0, 3)
+        : []
+      const want = new Set(near.map((t) => projects[t.j].slug))
+      slots.forEach((m, k) => {
+        const t = near[k] ?? null
+        if (m.tile !== t && (m.tile = t)) {
+          m.position.copy(t.local).setY(0.004)
+          ;(m.material as THREE.MeshBasicMaterial).map = vid(projects[t.j].slug).tex
+          ;(m.material as THREE.MeshBasicMaterial).needsUpdate = true
+        }
+      })
+      vids.forEach((x, slug) => (want.has(slug) ? x.el.paused && x.el.play().catch(() => {}) : x.el.paused || x.el.pause()))
+    }
+    slots.forEach((m) => (m.visible = !!m.tile && vid(projects[m.tile.j].slug).el.readyState >= 2))
+
+    // hover: raycast the stored pointer every frame, so scrolling under a still pointer updates it too
+    const hit = !s.from && on && ptr.free && !st.caseSlug ? pick(ptr.x, ptr.y) : null
+    if (!s.from && hit !== s.hit) {
+      if (hit && hit !== s.hov) (s.h = 0), (overlayMat.uniforms.map.value = mapFor(hit))
+      s.hov = (s.hit = hit) ?? s.hov // keep the last tile while its lift fades out
+      useStore.setState({ cursor: hit ? 'VIEW' : '' })
+    }
+    if (!s.from) easing.damp(s, 'h', hit ? 1 : 0, 0.12, dt)
+    const t = s.from ?? s.hov
+    overlay.visible = !!t && (s.h > 0.005 || s.flip.v > 0)
+    if (t) {
+      P.copy(t.local).setY(0.15 * s.h + 0.006).applyMatrix4(WALL)
+      overlay.position.copy(P)
+      overlay.quaternion.copy(Q_TILE)
+      overlay.scale.setScalar(1 + 0.02 * s.h)
+      if (s.flip.v > 0) {
+        // FLIP: fly to a camera-facing plane 1 m ahead that covers the viewport
+        const d = 1
+        const vh = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+        camera.getWorldDirection(P).multiplyScalar(d).add(camera.position)
+        overlay.position.lerp(P, s.flip.v)
+        overlay.quaternion.slerp(Q.copy(camera.quaternion), s.flip.v)
+        overlay.scale.setScalar(THREE.MathUtils.lerp(1.02, Math.max((vh * camera.aspect) / TW, vh / TH), s.flip.v))
+      }
+      overlayMat.uniforms.uHover.value = s.h * (1 - s.flip.v)
+      overlayMat.uniforms.uGlow.value = s.h * (1 - s.flip.v)
+      overlayMat.depthTest = s.flip.v === 0
+    }
+
+    // hover label: centred under the tile's near edge
+    if (hud.label) {
+      const show = s.hov && s.h > 0.05 && !s.from
+      hud.label.style.opacity = show ? String(s.h) : '0'
+      if (show) {
+        P.copy(s.hov!.local).add(v.set(0, 0.15, TH / 2 + 0.12)).applyMatrix4(WALL).project(camera)
+        hud.label.style.transform = `translate3d(${((P.x + 1) / 2) * innerWidth}px, ${((1 - P.y) / 2) * innerHeight}px, 0) translateX(-50%)`
+        const p = projects[s.hov!.j]
+        const text = `${p.name} — ${catLine(p)}`
+        if (hud.label.textContent !== text) hud.label.textContent = text
+      }
+    }
+    // corner readouts follow the camera
+    if (on && hud.readTop && hud.readBottom) {
+      const c = camera.position
+      hud.readTop.textContent = `X ${fmt(c.x)}  Y ${fmt(c.y)}  Z ${fmt(c.z)}`
+      const row = THREE.MathUtils.clamp(Math.round((z0 - c.z) / (TH + GAP)), 0, ROWS)
+      hud.readBottom.textContent = `ROW ${String(row).padStart(2, '0')}/${ROWS} · COL ${COLS} · ${(rig.t * LINE_LENGTH_M).toFixed(1)} M`
+    }
+  })
+
+  return (
+    <>
+      <group matrixAutoUpdate={false} matrix={WALL}>
+        {meshes.map((m) => <primitive key={m.uuid} object={m} />)}
+        {slots.map((m) => <primitive key={m.uuid} object={m} />)}
+        <mesh material={gridMat} position-y={-0.02} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[COLS * (TW + GAP), ROWS * (TH + GAP) + 40]} />
+        </mesh>
+      </group>
+      <primitive object={overlay} />
+    </>
+  )
+}

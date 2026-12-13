@@ -5,6 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { stations } from '../data/content'
 import { useStore } from '../store/useStore'
 import { webgl } from './device'
+import { enterDeep } from './route'
 
 gsap.registerPlugin(ScrollTrigger)
 history.scrollRestoration = 'manual' // the walk always starts at the entrance
@@ -30,13 +31,25 @@ function spring(to: number, dt: number) {
   if (Math.abs(walk.p - to) < 1e-6 && Math.abs(walk.v) < 1e-5) (walk.p = to), (walk.v = 0)
 }
 
+// Scroll fraction ↔ walk p. WORK (p 0.55–0.82) takes 1/0.6 of its share of the scroll, so the wall passes at 0.6× speed;
+// SCROLL_VH grew by the same 1.18× so every other section keeps its old feel.
+const [WA, WB] = [stations[4].start, stations[5].start]
+const SLOW = 1 / 0.6
+const SPAN = WA + (WB - WA) * SLOW + (1 - WB)
+export const toP = (s: number) => {
+  const x = s * SPAN
+  return x < WA ? x : x < WA + (WB - WA) * SLOW ? WA + (x - WA) / SLOW : x - (WB - WA) * (SLOW - 1)
+}
+export const toS = (p: number) => (p < WA ? p : p < WB ? WA + (p - WA) * SLOW : p + (WB - WA) * (SLOW - 1)) / SPAN
+console.assert([0, 0.3, 0.6, 0.9, 1].every((p) => Math.abs(toP(toS(p)) - p) < 1e-9), 'toP/toS must invert')
+
 // One clock, one rAF owner: each GSAP tick steps Lenis, the walk spring, then the R3F render (Experience sets loop.render).
 // Seconds throughout; dt is clamped to 1/30 s so a long frame or a hidden tab can't fling the springs.
 export const loop = { t: 0, paused: false, render: (_t: number) => {} }
 export function step(dt: number) {
   loop.t += Math.min(dt, 1 / 30)
   lenis.raf(loop.t * 1000)
-  spring(lenis.limit ? lenis.progress : 0, Math.min(dt, 1 / 30))
+  spring(lenis.limit ? toP(lenis.progress) : 0, Math.min(dt, 1 / 30))
   const st = useStore.getState()
   if (walk.p !== st.progress) st.setProgress(walk.p)
   loop.render(loop.t)
@@ -50,7 +63,7 @@ export function enterSite() {
   lenis.resize()
   ScrollTrigger.refresh()
   lenis.start()
-  if (fromHash > 0) scrollToStation(fromHash)
+  if (!enterDeep() && fromHash > 0) scrollToStation(fromHash)
 }
 
 const expoInOut = gsap.parseEase('expo.inOut')
@@ -58,11 +71,11 @@ const expoInOut = gsap.parseEase('expo.inOut')
 export const scrollToStation = (i: number) =>
   document.documentElement.classList.contains('no-webgl')
     ? lenis.scrollTo(i ? '#' + stations[i].id : 0, { duration: 1.2 })
-    : lenis.scrollTo(i ? Math.ceil(stations[i].start * lenis.limit) + 1 : 0, { duration: 1.8, easing: expoInOut })
+    : lenis.scrollTo(i ? Math.ceil(toS(stations[i].start) * lenis.limit) + 1 : 0, { duration: 1.8, easing: expoInOut })
 
 // Keyboard walk: arrows/space/page keys step 8% of the line, Home/End jump, 1–6 go to a station.
 function onKey(e: KeyboardEvent) {
-  if (e.defaultPrevented || !useStore.getState().entered || e.metaKey || e.ctrlKey || e.altKey) return
+  if (e.defaultPrevented || !useStore.getState().entered || useStore.getState().caseSlug || e.metaKey || e.ctrlKey || e.altKey) return
   const t = e.target as HTMLElement
   if (t.closest('input, textarea, select, [contenteditable]')) return
   if (e.key === ' ' && t.closest('button')) return
@@ -79,7 +92,7 @@ addEventListener('keydown', onKey)
 
 // URL hash follows the station (#work); enterSite() walks to a linked one once the loader is gone.
 const unsub = useStore.subscribe((s, prev) => {
-  if (s.entered && s.activeStation !== prev.activeStation)
+  if (s.entered && !s.caseSlug && s.activeStation !== prev.activeStation)
     history.replaceState(null, '', s.activeStation ? '#' + stations[s.activeStation].id : location.pathname + location.search)
 })
 

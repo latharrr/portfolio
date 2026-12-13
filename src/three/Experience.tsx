@@ -12,6 +12,7 @@ import { FloorLabels } from './FloorLabels'
 import { Hero } from './Hero'
 import { ShippedCrate } from './ShippedCrate'
 import { AboutBust, ExperienceCards, StackTags } from './Stations3D'
+import { Wall } from './Wall'
 
 const BG = '#07090d'
 const debugMotion = new URLSearchParams(location.search).get('debug') === 'motion'
@@ -28,7 +29,7 @@ export default function Experience() {
   const [low, setLow] = useState(false)
   // Render inside the one clock (lib/lenis.ts), after Lenis and the walk spring. advance() takes seconds.
   useEffect(() => {
-    loop.render = (t) => advance(t)
+    loop.render = (t) => void (useStore.getState().covered || advance(t)) // the case study covers the scene: skip it
     return () => void (loop.render = () => {})
   }, [])
 
@@ -61,6 +62,7 @@ export default function Experience() {
         <Hero />
         <StackTags />
         <ExperienceCards />
+        <Wall />
       </Suspense>
       <AboutBust />
       <CameraRig />

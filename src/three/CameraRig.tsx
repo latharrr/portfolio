@@ -3,9 +3,11 @@ import { easing } from 'maath'
 import * as THREE from 'three'
 import { LINE_LENGTH_M, stations } from '../data/content'
 import { walk } from '../lib/lenis'
+import { isMobile } from '../lib/device'
 
 // Edit KEYS to reshape the walk: [x, y, f] where f ≈ scroll progress at that point (0..1).
 // x = S-bends, y = camera height (eye 1.7). z is solved so the whole line is exactly LINE_LENGTH_M.
+const HX = isMobile ? 1 : 4 // the hall sweep; the phone wall is only 2 tiles wide
 const KEYS: [number, number, number][] = [
   [0, 1.7, 0],
   [0, 2.0, 0.05],
@@ -14,10 +16,10 @@ const KEYS: [number, number, number][] = [
   [-9, 3.0, 0.3], // STACK
   [0, 3.0, 0.4],
   [8, 3.1, 0.48], // EXPERIENCE
-  [0, 2.2, 0.56], // dip into the WORK hall
-  [-4, 2.6, 0.63],
-  [0, 3.0, 0.69], // over the project grid
-  [4, 2.6, 0.76],
+  [0, 3.2, 0.56], // into the WORK hall
+  [-HX, 4.0, 0.63], // sweep over the project wall (Wall.tsx), ~2.4 m above the tiles
+  [0, 4.4, 0.69],
+  [HX, 4.2, 0.76],
   [0, 2.4, 0.83],
   [-7, 2.4, 0.9], // SHIPPED
   [-2, 2.3, 0.96],
@@ -124,6 +126,9 @@ const zones = stations.slice(1).map((s) => {
 })
 const ss = THREE.MathUtils.smoothstep
 const pitchAt = (m: number) => Math.max(...zones.map(([a, b]) => ss(m, a, a + 6) * (1 - ss(m, b - 4, b + 2))))
+// Over the WORK wall, look 20° down so the tiles fill the frame with the far end of the hall at the top.
+const HALL_PITCH = THREE.MathUtils.degToRad(20)
+const hallPitch = (m: number) => ss(m, 164, 176) * (1 - ss(m, 226, 236)) * HALL_PITCH
 
 const AHEAD = 6 / LINE_LENGTH_M
 export const look = new THREE.Vector3()
@@ -139,7 +144,7 @@ export function CameraRig() {
     lineAt(Math.min(t + AHEAD, 1), look).lerp(CRATE, ss(t, 0.93, 1))
     aim.position.copy(camera.position)
     aim.lookAt(look)
-    aim.rotateX(-pitchAt(t * LINE_LENGTH_M) * PITCH)
+    aim.rotateX(-Math.max(pitchAt(t * LINE_LENGTH_M) * PITCH, hallPitch(t * LINE_LENGTH_M)))
     aim.rotateZ(rollAt(t))
     if (aimed) easing.dampQ(camera.quaternion, aim.quaternion, 0.12, dt, Infinity, undefined, 1e-6)
     else (camera.quaternion.copy(aim.quaternion), (aimed = true))

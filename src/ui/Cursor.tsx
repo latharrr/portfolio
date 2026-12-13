@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { finePointer, isMobile } from '../lib/device'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
+import { useStore } from '../store/useStore'
 
 export const cursorOn = finePointer && !isMobile && !prefersReducedMotion()
 
@@ -10,6 +11,8 @@ export function Cursor() {
   const dot = useRef<HTMLDivElement>(null)
   const ring = useRef<HTMLDivElement>(null)
   const [label, setLabel] = useState('')
+  const forced = useStore((s) => s.cursor) // set by the 3D wall, which has no DOM element to carry data-cursor
+  useEffect(() => void ring.current!.classList.toggle('hot', !!forced), [forced])
   useEffect(() => {
     document.documentElement.classList.add('has-cursor')
     const to = { x: -100, y: -100 }
@@ -42,7 +45,7 @@ export function Cursor() {
   }, [])
   return (
     <div className="cursor" aria-hidden>
-      <div className="cursor-ring" ref={ring}><i /><span>{label}</span></div>
+      <div className="cursor-ring" ref={ring}><i /><span>{forced || label}</span></div>
       <div className="cursor-dot" ref={dot}><i /></div>
     </div>
   )
