@@ -32,11 +32,13 @@ export function enterSite() {
 const expoInOut = gsap.parseEase('expo.inOut')
 // +1 px past the line so float rounding can't leave progress a hair short of the station
 export const scrollToStation = (i: number) =>
-  lenis.scrollTo(i ? Math.ceil(stations[i].start * lenis.limit) + 1 : 0, { duration: 1.8, easing: expoInOut })
+  document.documentElement.classList.contains('no-webgl')
+    ? lenis.scrollTo(i ? '#' + stations[i].id : 0, { duration: 1.2 })
+    : lenis.scrollTo(i ? Math.ceil(stations[i].start * lenis.limit) + 1 : 0, { duration: 1.8, easing: expoInOut })
 
 // Keyboard walk: arrows/space/page keys step 8% of the line, Home/End jump, 1–6 go to a station.
 function onKey(e: KeyboardEvent) {
-  if (!useStore.getState().entered || e.metaKey || e.ctrlKey || e.altKey) return
+  if (e.defaultPrevented || !useStore.getState().entered || e.metaKey || e.ctrlKey || e.altKey) return
   const t = e.target as HTMLElement
   if (t.closest('input, textarea, select, [contenteditable]')) return
   if (e.key === ' ' && t.closest('button')) return

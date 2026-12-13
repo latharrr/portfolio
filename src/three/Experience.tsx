@@ -11,6 +11,7 @@ import { Floor } from './Floor'
 import { FloorLabels } from './FloorLabels'
 import { Hero } from './Hero'
 import { ShippedCrate } from './ShippedCrate'
+import { AboutBust, ExperienceCards, StackTags } from './Stations3D'
 
 // Render on the GSAP ticker, after Lenis (lib/lenis.ts) has moved the scroll. Pauses with rAF when the tab is hidden.
 const render = (t: number) => advance(t * 1000)
@@ -35,6 +36,9 @@ export default function Experience() {
       flat
       dpr={[1, isMobile ? 1.25 : 1.5]}
       camera={{ fov: 50, near: 0.1, far: 140, position: [0, 1.7, 0] }}
+      // the 900vh spacer sits over the canvas: take pointer events from #root so 3D tags can be hovered
+      eventSource={document.getElementById('root')!}
+      eventPrefix="client"
       onCreated={() => useStore.setState({ sceneReady: true })}
     >
       <PerformanceMonitor bounds={() => [45, 240]} onDecline={() => setLow(true)} />
@@ -53,7 +57,10 @@ export default function Experience() {
         <Floor low={low || isMobile} />
         <FloorLabels />
         <Hero />
+        <StackTags />
+        <ExperienceCards />
       </Suspense>
+      <AboutBust />
       <CameraRig />
       <Corridor />
       <ShippedCrate />
