@@ -10,3 +10,11 @@ export const stations = [
   { id: 'work', n: '05', label: 'WORK', floor: 'WORK', start: 0.55 },
   { id: 'contact', n: '06', label: 'CONTACT', floor: 'SHIPPED', start: 0.82 },
 ] as const
+
+export const boot = {
+  prompt: 'deepanshu@delhi:~$ ./ship --portfolio',
+  name: 'DEEPANSHU LATHAR',
+  log: ['product questions loaded', '29 products indexed', 'growth systems online', 'ready to ship'],
+  enter: 'ENTER →',
+  hint: 'sound recommended',
+}

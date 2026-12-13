@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import gsap from 'gsap'
+import { boot } from '../data/content'
+import { useStore } from '../store/useStore'
+import { enterSite } from '../lib/lenis'
+import { primeAudio } from '../lib/audio'
+import { prefersReducedMotion } from '../lib/useReducedMotion'
+import { useScramble } from './Scramble'
+
+const TYPE_MS = 28
+const LINE_MS = 180
+const MIN_MS = 1200
+const SHORT_MS = 300 // return visit: ~400ms in all with the fade
+const TYPED_MS = boot.prompt.length * TYPE_MS
+
+function seenThisSession() {
+  try {
+    return sessionStorage.getItem('booted') === '1'
+  } catch {
+    return false
+  }
+}
+function markSeen() {
+  try {
+    sessionStorage.setItem('booted', '1')
+  } catch {
+    // storage blocked: every visit gets the full boot
+  }
+}
+
+export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>; onDone: () => void }) {
+  const [short] = useState(seenThisSession)
+  const [reduced] = useState(prefersReducedMotion)
+  const [el, setEl] = useState(0)
+  const [pct, setPct] = useState(0)
+  const [skip, setSkip] = useState(short)
+  const [leaving, setLeaving] = useState(false)
+  const skipRef = useRef(short)
+  const leavingRef = useRef(false)
+  const root = useRef<HTMLDivElement>(null)
+  const enterBtn = useRef<HTMLButtonElement>(null)
+
+  const name = useScramble(boot.name, short || reduced ? 'static' : leaving ? 'out' : 'in')
+  const typed = skip ? boot.prompt.length : Math.min(boot.prompt.length, Math.floor(el / TYPE_MS))
+  const lines = skip ? boot.log.length : el < TYPED_MS ? 0 : Math.min(boot.log.length, Math.floor((el - TYPED_MS) / LINE_MS) + 1)
+  const ready = pct >= 100 && lines === boot.log.length
+
+  // Bar follows real loading (drei useProgress via the store + canvas mounted), capped so it never beats the minimum time, lerped.
+  useEffect(() => {
+    const t0 = performance.now()
+    let shown = 0
+    const tick = () => {
+      const now = performance.now() - t0
+      const { sceneReady, loading, loadProgress } = useStore.getState()
+      const target = sceneReady && !loading ? 100 : Math.min(loadProgress, 99)
+      const min = skipRef.current && !short ? 0 : short ? SHORT_MS : MIN_MS
+      const cap = min ? Math.min(target, (now / min) * 100) : target
+      shown += (cap - shown) * 0.18
+      if (cap - shown < 0.5) shown = cap
+      setPct(shown)
+      setEl(now)
+    }
+    gsap.ticker.add(tick)
+    return () => gsap.ticker.remove(tick)
+  }, [short])
+
+  const dismiss = (gesture: boolean) => {
+    if (leavingRef.current) return
+    leavingRef.current = true
+    setLeaving(true)
+    if (gesture) primeAudio()
+    markSeen()
+    const fade = reduced || short
+    const tl = gsap.timeline({ onComplete: () => (enterSite(), onDone()) })
+    if (fade) {
+      tl.set(stage.current, { scale: 1 })
+      tl.to(root.current, { opacity: 0, duration: short ? 0.1 : 0.5, ease: 'power2.out' }, 0)
+      tl.to(stage.current, { opacity: 1, duration: short ? 0.1 : 0.5 }, 0)
+    } else {
+      // name scrambles out, then the wipe; the scene fades + settles from 1.04 under it
+      tl.to(root.current, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.7, ease: 'expo.inOut' }, 0.35)
+      tl.to(stage.current, { opacity: 1, scale: 1, duration: 0.8, ease: 'expo.out' }, 0.45)
+    }
+  }
+
+  const fastForward = () => {
+    if (skipRef.current) return
+    primeAudio() // this click/key is the gesture; dismissal comes later, outside it
+    skipRef.current = true
+    setSkip(true)
+  }
+
+  useEffect(() => {
+    if (ready && skip) dismiss(false)
+    else if (ready) enterBtn.current?.focus()
+  }, [ready, skip]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !ready) fastForward()
+      if (e.key === 'Enter') ready ? dismiss(true) : fastForward()
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  })
+
+  const filled = Math.floor(pct / 10)
+  const bar = `[${'█'.repeat(filled)}${'░'.repeat(10 - filled)}] ${String(Math.round(pct)).padStart(3, '0')}%`
+
+  return (
+    <div ref={root} className="boot" role="dialog" aria-modal="true" aria-label="Loading portfolio" onClick={() => (ready ? dismiss(true) : fastForward())}>
+      <div className="boot-center">
+        <p className="boot-name" aria-label={boot.name}>
+          {/* each cell keeps the real letter's width so fallback glyphs can't make the name jump */}
+          <span aria-hidden>
+            {[...boot.name].map((c, i) => (
+              <span key={i} className="cell" data-c={c}>
+                <i>{[...name][i]}</i>
+              </span>
+            ))}
+          </span>
+        </p>
+        <button
+          ref={enterBtn}
+          className="boot-enter"
+          style={{ visibility: ready && !skip ? 'visible' : 'hidden' }}
+          onClick={(e) => (e.stopPropagation(), dismiss(true))}
+        >
+          {boot.enter}
+        </button>
+        <span className="boot-hint" style={{ visibility: ready && !skip ? 'visible' : 'hidden' }}>
+          {boot.hint}
+        </span>
+      </div>
+      <div className="boot-term">
+        <p>
+          {boot.prompt.slice(0, typed)}
+          <span className="boot-caret" aria-hidden />
+        </p>
+        <div aria-live="polite">
+          {boot.log.slice(0, lines).map((l) => (
+            <p key={l}>
+              <span className="ok">[ OK ]</span> {l}
+            </p>
+          ))}
+        </div>
+        <p className="boot-bar" role="progressbar" aria-label="Loading" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+          {bar}
+        </p>
+      </div>
+    </div>
+  )
+}

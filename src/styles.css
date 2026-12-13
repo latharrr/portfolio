@@ -1,8 +1,50 @@
-:root { color-scheme: dark; --bg: #0a0a0a; --accent: #7cff4f; }
-html, body { margin: 0; background: var(--bg); color: #e8e8e8; }
-.stage { position: fixed; inset: 0; }
+:root {
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --fg: #e8e8e8;
+  --accent: #7cff4f;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --display: 'Sora Variable', 'Sora', system-ui, sans-serif;
+}
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+.stage { position: fixed; inset: 0; opacity: 0; transform: scale(1.04); }
 .meter {
   position: fixed; left: 16px; bottom: 16px;
-  font: 500 11px/1 ui-monospace, 'DM Mono', monospace;
+  font: 500 11px/1 var(--mono);
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent);
 }
+
+/* Boot loader (HTML/CSS only, ships in the main chunk) */
+.boot {
+  position: fixed; inset: 0; z-index: 10;
+  display: grid; place-items: center;
+  background: var(--bg);
+  clip-path: inset(0% 0% 0% 0%);
+}
+.boot p { margin: 0; }
+.boot-center { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.boot-name {
+  font: 800 clamp(48px, 9vw, 120px)/0.95 var(--display);
+  letter-spacing: -0.04em; white-space: pre; margin-bottom: 26px !important;
+}
+.boot-name .cell { position: relative; display: inline-block; }
+.boot-name .cell::before { content: attr(data-c); visibility: hidden; }
+.boot-name .cell i { position: absolute; inset: 0; font-style: normal; text-align: center; }
+.boot-enter {
+  font: 500 12px/1 var(--mono); letter-spacing: 0.08em;
+  padding: 13px 24px; border-radius: 999px;
+  border: 1px solid currentColor; background: none; color: var(--fg); cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+.boot-enter:hover, .boot-enter:focus-visible { color: var(--accent); border-color: var(--accent); }
+.boot-enter:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.boot-hint { font: 400 10px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.55; }
+.boot-term {
+  position: absolute; left: 24px; bottom: 40px;
+  font: 400 12px/1.75 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+}
+.boot-term .ok { color: var(--accent); }
+.boot-bar { margin-top: 10px !important; white-space: pre; }
+.boot-caret { display: inline-block; width: 0.6em; height: 1em; margin-left: 2px; vertical-align: -0.15em; background: var(--fg); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .boot-caret { animation: none; } }
