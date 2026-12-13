@@ -7,7 +7,7 @@ export const stations = [
   { id: 'home', n: '01', label: 'HOME', floor: 'THE QUESTION', start: 0, color: '#7cff4f' },
   { id: 'about', n: '02', label: 'ABOUT', floor: 'ABOUT', start: 0.1, color: '#ffb86b' },
   { id: 'stack', n: '03', label: 'STACK', floor: 'STACK', start: 0.22, color: '#5fd4ff' },
-  { id: 'experience', n: '04', label: 'EXPERIENCE', floor: 'EXPERIENCE', start: 0.38, color: '#8b6bff' },
+  { id: 'experience', n: '04', label: 'EXPERIENCE', floor: 'EXPERIENCE', start: 0.39, color: '#8b6bff' },
   { id: 'work', n: '05', label: 'WORK', floor: 'WORK', start: 0.55, color: '#e8e8e8' },
   { id: 'contact', n: '06', label: 'CONTACT', floor: 'SHIPPED', start: 0.82, color: '#ffb86b' },
 ] as const
@@ -115,7 +115,8 @@ export const experience: Exp[] = [
     body: 'Community survey fieldwork and cyber-safety sessions for children.' },
 ]
 // Where card i stands on the line, in metres (shared by the 3D cards and the mobile sheet).
-export const expCardM = (i: number) => stations[3].start * LINE_LENGTH_M + 9 + i * 7.5
+// Card 0 stands 6 m past the station line, so the nav jump / key 4 lands with it as the hero of the frame.
+export const expCardM = (i: number) => stations[3].start * LINE_LENGTH_M + 6 + i * 7.5
 // The card in focus: the one nearest 6 m ahead of the camera (reading distance), never one already beside the lens.
 // Past the last card it stays on the last one (the mobile sheet keeps showing it).
 export const expFocus = (camM: number) => {

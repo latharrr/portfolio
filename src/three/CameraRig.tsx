@@ -109,7 +109,10 @@ const rollAt = (u: number) => {
 // Where the camera is on the line (arc fraction): the walk spring's output (lib/lenis.ts). Other scene parts follow it.
 export const rig = { t: 0 }
 // ?debug=motion (MotionProbe.tsx) tracks one tag and the cards through these.
-export const probes: { tags?: THREE.Object3D[]; cards?: THREE.Object3D[] } = {}
+export const probes: {
+  tags?: THREE.Object3D[]; cards?: THREE.Object3D[]
+  hero?: { root: { current: THREE.Object3D }; q: { current: THREE.Object3D } }
+} = {}
 
 // Floor labels (FloorLabels.tsx): one word across the floor, centred 9 m past the station line.
 export const LABEL_AT_M = 9

@@ -17,10 +17,37 @@ export type Row = {
   dt: number; scroll: number; raw: number; vel: number; p: number; t: number
   cam: number[]; rot: number[]; look: number[]
   arch: [number, number, number] | null; tag: XY; card: [number, number, number] | null
+  hero: [number, number] | null // the "?"'s yaw/pitch (deg) against its rest pose; guard: |yaw| ≤ 8, |pitch| ≤ 6
 }
 const archTops = arches.map((a) => frame(a.u).p.setY(dims(a.u).h))
 const v = new THREE.Vector3()
 const e = new THREE.Euler()
+const qa = new THREE.Quaternion()
+const qb = new THREE.Quaternion()
+const DEG = 180 / Math.PI
+function heroRot(): [number, number] | null {
+  const h = probes.hero
+  if (!h?.root.current?.visible) return null
+  h.root.current.getWorldQuaternion(qb).invert()
+  e.setFromQuaternion(qb.multiply(h.q.current.getWorldQuaternion(qa)), 'YXZ')
+  return [+(e.y * DEG).toFixed(3), +(e.x * DEG).toFixed(3)]
+}
+// Screen boxes [x0, y0, x1, y1] of the tags drawn this frame (pill corners projected), to check for overlaps.
+const corner = new THREE.Vector3()
+function tagBoxes(cam: THREE.Camera, size: { width: number; height: number }) {
+  return (probes.tags ?? []).filter((g) => g.parent?.visible && ((g.children[0] as THREE.Mesh).material as THREE.Material).opacity > 0.002).map((g) => {
+    const mesh = g.children[0] as THREE.Mesh
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
+    const bb = mesh.geometry.boundingBox!
+    const xs: number[] = [], ys: number[] = []
+    for (const [x, y] of [[bb.min.x, bb.min.y], [bb.max.x, bb.min.y], [bb.min.x, bb.max.y], [bb.max.x, bb.max.y]]) {
+      mesh.localToWorld(corner.set(x, y, 0)).project(cam)
+      xs.push(((corner.x + 1) / 2) * size.width)
+      ys.push(((1 - corner.y) / 2) * size.height)
+    }
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map((n) => +n.toFixed(1))
+  })
+}
 const r3 = (a: THREE.Vector3 | THREE.Euler) => [+a.x.toFixed(5), +a.y.toFixed(5), +a.z.toFixed(5)]
 
 export default function MotionProbe() {
@@ -68,6 +95,7 @@ export default function MotionProbe() {
         arch: a && [ai, ...a],
         tag: tg,
         card: cd && [ci, ...cd],
+        hero: heroRot(),
       })
       last = clock.elapsedTime
       if (buf.length > N) buf.shift()
@@ -86,12 +114,19 @@ export default function MotionProbe() {
       ctx.fillStyle = '#e8e8e8'
       ctx.font = '10px monospace'
       ctx.fillText(`camera step / frame, max ${max.toFixed(1)} mm`, 6, 12)
+      const h = buf.filter((r) => r.hero).map((r) => r.hero!)
+      if (h.length) {
+        const y = Math.max(...h.map((r) => Math.abs(r[0]))), x = Math.max(...h.map((r) => Math.abs(r[1])))
+        ctx.fillStyle = y > 8 || x > 6 ? '#ff5a5a' : '#e8e8e8'
+        ctx.fillText(`hero max yaw ${y.toFixed(1)}° pitch ${x.toFixed(1)}°`, 6, 24)
+      }
     }
 
     gsap.ticker.add(log)
     const w = window as unknown as { __motion: object }
     w.__motion = {
       rows: () => buf.slice(),
+      tagBoxes: () => tagBoxes(get().camera, get().size),
       reset: () => void (buf.length = 0),
       // frame-stepped capture: pause the real clock, then step(1/60) and screenshot, frame by frame
       pause: (on: boolean) => void (loop.paused = on),

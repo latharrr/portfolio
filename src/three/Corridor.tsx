@@ -23,6 +23,9 @@ export function zoneColor(u: number, out: THREE.Color) {
   for (let i = 1; i < ZONE.length; i++) out.lerp(ZONE[i], ss(u, stations[i].start - BLEND, stations[i].start + BLEND))
   return out
 }
+// EXPERIENCE reads brighter: violet fog and strips +25%, weighted in and out over the same 6 m blends.
+const EXP_FOG = new THREE.Color('#120d24')
+export const expW = (u: number) => ss(u, stations[3].start - BLEND, stations[3].start + BLEND) * (1 - ss(u, stations[4].start - BLEND, stations[4].start + BLEND))
 const BG = new THREE.Color('#07090d')
 const tint = new THREE.Color()
 
@@ -95,7 +98,7 @@ function Portals({ hall }: { hall: boolean }) {
       place(body.current, i, p, yaw)
       place(glow.current, i, p, yaw)
       // station gates stay accent green; the strips in between take their zone's colour
-      glow.current.setColorAt(i, a.station ? GREEN : zoneColor(a.u, tint).multiplyScalar(2.5))
+      glow.current.setColorAt(i, a.station ? GREEN : zoneColor(a.u, tint).multiplyScalar(2.5 * (1 + 0.25 * expW(a.u))))
       // fake volumetric cone under every 4th portal
       if (a.i % 4 === 0) place(haze.current, k++, p, yaw, h / 2, w * 0.85, h, w * 0.85)
     })
@@ -183,7 +186,7 @@ function ZoneTint() {
     zoneColor(rig.t, tint)
     hazeMat.uniforms.uColor.value.copy(tint)
     const fog = scene.fog as THREE.FogExp2
-    fog.color.copy(BG).lerp(tint, 0.008)
+    fog.color.copy(BG).lerp(tint, 0.008).lerp(EXP_FOG, expW(rig.t))
     ;(scene.background as THREE.Color).copy(fog.color)
   })
   return null
