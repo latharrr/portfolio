@@ -1,8 +1,8 @@
 import { isMobile } from '../lib/device'
-import { Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Canvas, advance } from '@react-three/fiber'
 import { Environment, Lightformer, PerformanceMonitor, useProgress } from '@react-three/drei'
-import gsap from 'gsap'
+import { loop } from '../lib/lenis'
 import { useStore } from '../store/useStore'
 import { CameraRig } from './CameraRig'
 import { Corridor } from './Corridor'
@@ -13,9 +13,9 @@ import { Hero } from './Hero'
 import { ShippedCrate } from './ShippedCrate'
 import { AboutBust, ExperienceCards, StackTags } from './Stations3D'
 
-// Render on the GSAP ticker, after Lenis (lib/lenis.ts) has moved the scroll. Pauses with rAF when the tab is hidden.
-const render = (t: number) => advance(t * 1000)
 const BG = '#07090d'
+const debugMotion = new URLSearchParams(location.search).get('debug') === 'motion'
+const MotionProbe = lazy(() => import('./MotionProbe'))
 
 // Mirror real asset loading into the store so the boot loader (main chunk) never imports drei/three.
 const syncLoad = (s: { progress: number; active: boolean }) => useStore.setState({ loadProgress: s.progress, loading: s.active })
@@ -23,11 +23,13 @@ syncLoad(useProgress.getState())
 useProgress.subscribe(syncLoad)
 
 export default function Experience() {
-  // Below 45 fps the reflector (and bloom, in post) drop out for the rest of the visit.
+  // Below 45 fps the reflector (and bloom, in post) drop out for the rest of the visit: one switch, never back.
+  // Not under ?debug=motion, whose frame-stepped capture runs far below 45 fps.
   const [low, setLow] = useState(false)
+  // Render inside the one clock (lib/lenis.ts), after Lenis and the walk spring. advance() takes seconds.
   useEffect(() => {
-    gsap.ticker.add(render)
-    return () => gsap.ticker.remove(render)
+    loop.render = (t) => advance(t)
+    return () => void (loop.render = () => {})
   }, [])
 
   return (
@@ -41,7 +43,7 @@ export default function Experience() {
       eventPrefix="client"
       onCreated={() => useStore.setState({ sceneReady: true })}
     >
-      <PerformanceMonitor bounds={() => [45, 240]} onDecline={() => setLow(true)} />
+      <PerformanceMonitor bounds={() => [45, 240]} onDecline={() => debugMotion || setLow(true)} />
       <color attach="background" args={[BG]} />
       <fogExp2 attach="fog" args={[BG, 0.028]} />
       <ambientLight intensity={0.15} />
@@ -65,6 +67,11 @@ export default function Experience() {
       <Corridor />
       <ShippedCrate />
       <Effects low={low} />
+      {debugMotion && (
+        <Suspense fallback={null}>
+          <MotionProbe />
+        </Suspense>
+      )}
     </Canvas>
   )
 }

@@ -1,12 +1,11 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Center, Float, Text3D } from '@react-three/drei'
-import { easing } from 'maath'
 import * as THREE from 'three'
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
 import { LINE_LENGTH_M } from '../data/content'
 import { handoff, heroAnchor } from '../lib/handoff'
-import { PATH, rig } from './CameraRig'
+import { lineAt, rig } from './CameraRig'
 
 const AHEAD_M = 10 // the "?" rides this far ahead of the camera…
 const PARK = 0.06 // …until here; then it stays put and the camera flies through the cube
@@ -68,8 +67,10 @@ const ptsMat = new THREE.ShaderMaterial({
                         cos(uTime * 0.19 + p.x * 1.2 + aRand * 4.7)) * mix(0.025, 0.35, aDust);
       float k = smoothstep(aRand * 0.5, aRand * 0.5 + 0.5, uMorph);
       vec4 mv = modelViewMatrix * vec4(mix(p + drift, aCube, k), 1.0);
-      gl_PointSize = uSize * mix(0.035, 0.05, k) * (0.6 + aRand) / -mv.z;
-      vA = uAlpha * mix(mix(0.6, 0.3, aDust), 1.0, k) * (0.4 + 0.6 * aRand) * smoothstep(1.0, 4.0, -mv.z);
+      // never below 1.5 px (sub-pixel points twinkle); a clamped point dims to keep its energy
+      float px = uSize * mix(0.035, 0.05, k) * (0.6 + aRand) / -mv.z;
+      gl_PointSize = max(px, 1.5);
+      vA = min(1.0, px * px / 2.25) * uAlpha * mix(mix(0.6, 0.3, aDust), 1.0, k) * (0.4 + 0.6 * aRand) * smoothstep(1.0, 4.0, -mv.z);
       vK = k;
       gl_Position = projectionMatrix * mv;
     }`,
@@ -156,12 +157,13 @@ export function Hero() {
     const t = rig.t
     root.current.visible = t < 0.12
     const u = Math.min(t, PARK) + AHEAD_M / LINE_LENGTH_M
-    PATH.getPointAt(u, root.current.position).setY(2.5)
-    PATH.getTangentAt(u, tan)
+    lineAt(u, root.current.position, tan).setY(2.5)
     root.current.rotation.y = Math.atan2(tan.x, tan.z) + Math.PI
 
-    easing.damp(tilt.current.rotation, 'y', mouse.x * TILT, 0.25, dt)
-    easing.damp(tilt.current.rotation, 'x', -mouse.y * TILT, 0.25, dt)
+    // mouse parallax: first-order damp, λ 3
+    const tr = tilt.current.rotation
+    tr.y = THREE.MathUtils.damp(tr.y, mouse.x * TILT, 3, dt)
+    tr.x = THREE.MathUtils.damp(tr.x, -mouse.y * TILT, 3, dt)
 
     const morph = ss(t, 0, 0.08)
     const dissolve = Math.max(1 - handoff.intro, ss(t, 0, 0.07))
@@ -190,7 +192,7 @@ export function Hero() {
   return (
     <group ref={root}>
       <group ref={tilt}>
-        <Float speed={1.2} rotationIntensity={0.2} floatIntensity={0.4}>
+        <Float speed={1} rotationIntensity={0.15} floatIntensity={0.3}>
           <group ref={q}>
             <Center>
               <Text3D ref={glyph} font="/fonts/sora-800-q.typeface.json" size={3} height={0.5} bevelEnabled bevelSize={0.04} bevelThickness={0.04} curveSegments={16} material={qMat}>
