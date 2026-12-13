@@ -19,7 +19,7 @@ export const projects: Project[] = [
   {
     slug: 'picapool-ops', name: 'Picapool Ops Suite', cats: ['INTERNAL TOOLS'], year: '2025–26',
     problem: 'Campus launches ran on spreadsheets and WhatsApp chaos.',
-    built: 'CRM with role-based access, WhatsApp Business API dashboard, campaign attribution with link tracking (event fingerprinting, dedup, Sheets sync), merchant onboarding.',
+    built: 'A role-based CRM, a WhatsApp API dashboard, deduped link attribution synced to Sheets, and merchant onboarding.',
     result: 'Powered a 2-month campus push reaching 3,000+ students; a flat-launch drive collected 1,000+ submissions in 72 hours.',
     stack: ['Next.js', 'Supabase', 'Railway', 'WhatsApp API', 'Vercel'], links: [], device: 'laptop',
   },
