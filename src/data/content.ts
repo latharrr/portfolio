@@ -19,6 +19,7 @@ export const hero = {
 export const boot = {
   prompt: 'deepanshu@delhi:~$ ./ship --portfolio',
   name: 'DEEPANSHU LATHAR',
+  place: 'DELHI, IN',
   log: ['product questions loaded', '29 products indexed', 'growth systems online', 'ready to ship'],
   enter: 'ENTER →',
   hint: 'sound recommended',
