@@ -115,8 +115,9 @@ const hazeMat = new THREE.ShaderMaterial({
       mat4 m = modelMatrix * instanceMatrix;
       vec4 wp = m * vec4(position, 1.0);
       vec3 n = normalize(mat3(m) * normal);
+      float d = distance(cameraPosition, wp.xyz);
       float facing = abs(dot(n, normalize(cameraPosition - wp.xyz)));
-      vA = pow(facing, 2.0) * mix(0.15, 1.0, uv.y) * exp(-0.025 * distance(cameraPosition, wp.xyz));
+      vA = pow(facing, 2.0) * mix(0.15, 1.0, uv.y) * exp(-0.025 * d) * smoothstep(3.0, 10.0, d); // fade out when the camera is inside it
       gl_Position = projectionMatrix * viewMatrix * wp;
     }`,
   fragmentShader: /* glsl */ `
