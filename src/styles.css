@@ -1,0 +1,8 @@
+:root { color-scheme: dark; --bg: #0a0a0a; --accent: #7cff4f; }
+html, body { margin: 0; background: var(--bg); color: #e8e8e8; }
+.stage { position: fixed; inset: 0; }
+.meter {
+  position: fixed; left: 16px; bottom: 16px;
+  font: 500 11px/1 ui-monospace, 'DM Mono', monospace;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent);
+}
