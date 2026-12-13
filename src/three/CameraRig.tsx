@@ -45,14 +45,13 @@ export const CRATE_YAW = Math.atan2(END_DIR.x, END_DIR.z) + Math.PI / 4
 // Damped scroll position (arc fraction) that the camera actually sits at; other scene parts follow it.
 export const rig = { t: 0 }
 
-// Floor labels (FloorLabels.tsx): first letter 5 m past the station line, one every 4 m.
-export const LABEL_START_M = 5
-export const LABEL_STEP_M = 4
-// Pitch down 8° from 14 m before a station line until the camera passes the label's last letter.
-const PITCH = THREE.MathUtils.degToRad(8)
+// Floor labels (FloorLabels.tsx): one word across the floor, centred 9 m past the station line.
+export const LABEL_AT_M = 9
+// Around a station, pitch down 5°: enough to see the floor label with the horizon still in frame.
+const PITCH = THREE.MathUtils.degToRad(5)
 const zones = stations.slice(1).map((s) => {
   const a = s.start * LINE_LENGTH_M
-  return [a - 14, a + LABEL_START_M + LABEL_STEP_M * (s.floor.length - 1)]
+  return [a - 14, a + LABEL_AT_M]
 })
 const ss = THREE.MathUtils.smoothstep
 const pitchAt = (m: number) => Math.max(...zones.map(([a, b]) => ss(m, a, a + 6) * (1 - ss(m, b - 4, b + 2))))

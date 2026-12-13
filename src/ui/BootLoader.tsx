@@ -116,13 +116,19 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
 
   useEffect(() => {
     if (ready && skip) dismiss(false)
-    else if (ready) enterBtn.current?.focus()
+    else if (ready) enterBtn.current?.focus({ preventScroll: true })
   }, [ready, skip]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Focus on mount too, so the first keypress in a fresh tab reaches the page.
+  useEffect(() => enterBtn.current?.focus({ preventScroll: true }), [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !ready) fastForward()
-      if (e.key === 'Enter') ready ? dismiss(true) : fastForward()
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault() // the window handles it; no second activation from the focused button
+        ready ? dismiss(true) : fastForward()
+      }
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -151,8 +157,8 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
           ref={enterBtn}
           className="boot-enter"
           data-cursor="ENTER"
-          style={{ visibility: ready && !skip ? 'visible' : 'hidden' }}
-          onClick={(e) => (e.stopPropagation(), dismiss(true))}
+          style={ready && !skip ? undefined : { opacity: 0, pointerEvents: 'none' }}
+          onClick={(e) => (e.stopPropagation(), ready ? dismiss(true) : fastForward())}
         >
           {boot.enter}
         </button>

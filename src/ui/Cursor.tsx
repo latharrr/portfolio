@@ -14,15 +14,20 @@ export function Cursor() {
     document.documentElement.classList.add('has-cursor')
     const to = { x: -100, y: -100 }
     const at = { ...to }
+    let hit: Element | null = null
+    const setHit = (el: Element | null) => {
+      hit = el
+      ring.current!.classList.toggle('hot', !!el)
+      setLabel(el?.getAttribute('data-cursor') ?? '')
+    }
     const move = (e: PointerEvent) => {
       to.x = e.clientX
       to.y = e.clientY
       dot.current!.style.transform = `translate3d(${to.x}px, ${to.y}px, 0)`
-      const hit = (e.target as Element).closest?.('a, button, [data-cursor]')
-      ring.current!.classList.toggle('hot', !!hit)
-      setLabel(hit?.getAttribute('data-cursor') ?? '')
+      setHit((e.target as Element).closest?.('a, button, [data-cursor]') ?? null)
     }
     const tick = () => {
+      if (hit && !hit.isConnected) setHit(null) // element unmounted under a still pointer (loader's ENTER): no stale label
       at.x += (to.x - at.x) * 0.15
       at.y += (to.y - at.y) * 0.15
       ring.current!.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`
