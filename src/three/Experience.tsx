@@ -5,6 +5,7 @@ import gsap from 'gsap'
 import { useStore } from '../store/useStore'
 import { CameraRig } from './CameraRig'
 import { Corridor, frame } from './Corridor'
+import { Effects } from './Effects'
 import { Floor } from './Floor'
 import { ShippedCrate } from './ShippedCrate'
 
@@ -29,6 +30,7 @@ export default function Experience() {
   return (
     <Canvas
       frameloop="never"
+      flat
       dpr={[1, 1.5]}
       camera={{ fov: 50, near: 0.1, far: 140, position: [0, 1.7, 0] }}
       onCreated={() => useStore.setState({ sceneReady: true })}
@@ -55,6 +57,7 @@ export default function Experience() {
         <meshBasicMaterial color="#7cff4f" wireframe />
       </mesh>
       <ShippedCrate />
+      <Effects low={low} />
     </Canvas>
   )
 }
