@@ -4,12 +4,12 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { LINE_LENGTH_M, projects, stations } from '../data/content'
 import { useStore } from '../store/useStore'
-import { PATH, rig } from './CameraRig'
+import { lineAt, rig } from './CameraRig'
 
 const SPACING_M = 8
 const HALL = [0.55, 0.82] // WORK: the corridor opens into a wide, tall hall
 const inHall = (u: number) => u >= HALL[0] && u <= HALL[1]
-const dims = (u: number) => (inHall(u) ? { w: 11, h: 9 } : { w: 4, h: 6 }) // inner half-width, height
+export const dims = (u: number) => (inHall(u) ? { w: 11, h: 9 } : { w: 4, h: 6 }) // inner half-width, height
 const GREEN = new THREE.Color('#7cff4f').multiplyScalar(2.5)
 const ACCENT = new THREE.Color('#7cff4f')
 const toU = (m: number) => m / LINE_LENGTH_M
@@ -28,7 +28,7 @@ const tint = new THREE.Color()
 
 // One portal per 8 m, plus one exactly on every station start (those get the green strip).
 const starts: number[] = stations.slice(1).map((s) => s.start)
-const arches = [
+export const arches = [
   ...Array.from({ length: Math.floor(LINE_LENGTH_M / SPACING_M) }, (_, i) => toU((i + 1) * SPACING_M)).filter(
     (u) => starts.every((s) => Math.abs(u - s) > toU(3)),
   ),
@@ -40,8 +40,8 @@ const arches = [
 
 // Floor frame at arc fraction u: position, yaw along the line, and the sideways unit vector.
 export function frame(u: number) {
-  const p = PATH.getPointAt(u)
-  const t = PATH.getTangentAt(u)
+  const t = new THREE.Vector3()
+  const p = lineAt(u, new THREE.Vector3(), t)
   return { p, yaw: Math.atan2(t.x, t.z), side: new THREE.Vector3(-t.z, 0, t.x).normalize() }
 }
 
@@ -65,10 +65,10 @@ function portal(w: number, h: number) {
   const g = new THREE.ExtrudeGeometry(s, { depth: 1.2, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 10 })
   return g.translate(0, 0, -0.6)
 }
-// Light strip set into the inner face, protruding 4 cm into the opening.
+// Light strip set into the inner face, protruding 10 cm into the opening: 12 cm face, ≥ 2 px out to ~25 m (no shimmer).
 function strip(w: number, h: number) {
   const s = rrect(new THREE.Shape(), -w - 0.02, -1.2, w + 0.02, h + 0.02, 0.82)
-  s.holes.push(rrect(new THREE.Path(), -w + 0.04, -1.2, w - 0.04, h - 0.04, 0.76))
+  s.holes.push(rrect(new THREE.Path(), -w + 0.1, -1.2, w - 0.1, h - 0.1, 0.7))
   return new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.05)
 }
 
@@ -202,7 +202,7 @@ export function Corridor() {
   )
 }
 
-// 0.15 m emissive line across the floor at each station start; the active one pulses.
+// 0.25 m emissive line across the floor at each station start (≥ 2 px at 15 m, seen this flat); the active one pulses.
 function StationLines() {
   const mats = useRef<THREE.MeshBasicMaterial[]>([])
   useFrame(({ clock }) => {
@@ -216,18 +216,18 @@ function StationLines() {
     const { p, yaw } = frame(u)
     return (
       <mesh key={u} position={[p.x, 0.012, p.z]} rotation={[-Math.PI / 2, 0, yaw]}>
-        <planeGeometry args={[2 * dims(u).w, 0.15]} />
+        <planeGeometry args={[2 * dims(u).w, 0.25]} />
         <meshBasicMaterial ref={(el) => void (el && (mats.current[i] = el))} toneMapped={false} />
       </mesh>
     )
   })
 }
 
-// WORK wall: 4 across × 6 along, tilted 12° side to side, 6 mm glowing seams between tiles.
+// WORK wall: 4 across × 6 along, tilted 12° side to side, 2.5 cm glowing seams between tiles (6 mm went sub-pixel and crawled).
 const COLS = 4
 const ROWS = 6
 const TILE = [2.2, 1.375] // 16:10
-const GAP = 0.006
+const GAP = 0.025
 const HUES = ['#5b3bff', '#7cff4f', '#ffb86b', '#5fd4ff', '#8b6bff', '#e8e8e8']
 
 // Placeholder thumbnail: two-colour gradient + grain + the project name in mono. Redrawn once Plex Mono is ready.

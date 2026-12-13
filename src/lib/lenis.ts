@@ -4,20 +4,44 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { stations } from '../data/content'
 import { useStore } from '../store/useStore'
+import { webgl } from './device'
 
 gsap.registerPlugin(ScrollTrigger)
 history.scrollRestoration = 'manual' // the walk always starts at the entrance
 
 // Created stopped: the 900vh spacer isn't rendered yet, so limit is 0 until enterSite() re-measures.
-export const lenis = new Lenis()
+// With WebGL, Lenis runs raw (lerp 1): the walk spring below is the one smoothing layer. The no-WebGL page keeps the 0.1 glide.
+export const lenis = new Lenis({ lerp: webgl ? 1 : 0.1 })
 lenis.stop()
-lenis.on('scroll', (l: Lenis) => {
-  ScrollTrigger.update()
-  useStore.getState().setProgress(l.limit ? l.progress : 0)
-})
+lenis.on('scroll', () => ScrollTrigger.update())
 
-// One clock: the GSAP ticker drives Lenis here; Experience adds the R3F render after it.
-const tick = (t: number) => lenis.raf(t * 1000)
+// The walk: a critically damped spring (Unity SmoothDamp) from scroll progress to the position everything shows.
+// Its velocity is continuous, so a wheel notch bends the camera's speed curve instead of kinking it.
+const SMOOTH = 0.4 // s
+export const walk = { p: 0, v: 0 }
+function spring(to: number, dt: number) {
+  const w = 2 / SMOOTH
+  const x = w * dt
+  const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
+  const c = walk.p - to
+  const k = (walk.v + w * c) * dt
+  walk.v = (walk.v - w * k) * e
+  walk.p = to + (c + k) * e
+  if (Math.abs(walk.p - to) < 1e-6 && Math.abs(walk.v) < 1e-5) (walk.p = to), (walk.v = 0)
+}
+
+// One clock, one rAF owner: each GSAP tick steps Lenis, the walk spring, then the R3F render (Experience sets loop.render).
+// Seconds throughout; dt is clamped to 1/30 s so a long frame or a hidden tab can't fling the springs.
+export const loop = { t: 0, paused: false, render: (_t: number) => {} }
+export function step(dt: number) {
+  loop.t += Math.min(dt, 1 / 30)
+  lenis.raf(loop.t * 1000)
+  spring(lenis.limit ? lenis.progress : 0, Math.min(dt, 1 / 30))
+  const st = useStore.getState()
+  if (walk.p !== st.progress) st.setProgress(walk.p)
+  loop.render(loop.t)
+}
+const tick = (_t: number, dtMs: number) => void (loop.paused || step(dtMs / 1000))
 gsap.ticker.add(tick)
 gsap.ticker.lagSmoothing(0)
 

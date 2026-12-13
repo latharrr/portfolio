@@ -1,9 +1,8 @@
-import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { easing } from 'maath'
 import * as THREE from 'three'
 import { LINE_LENGTH_M, stations } from '../data/content'
-import { useStore } from '../store/useStore'
+import { walk } from '../lib/lenis'
 
 // Edit KEYS to reshape the walk: [x, y, f] where f ≈ scroll progress at that point (0..1).
 // x = S-bends, y = camera height (eye 1.7). z is solved so the whole line is exactly LINE_LENGTH_M.
@@ -42,8 +41,75 @@ export const CRATE_SIZE = 1.4
 export const CRATE = END.clone().addScaledVector(END_DIR, 3.8).setY(CRATE_SIZE / 2)
 export const CRATE_YAW = Math.atan2(END_DIR.x, END_DIR.z) + Math.PI / 4
 
-// Damped scroll position (arc fraction) that the camera actually sits at; other scene parts follow it.
+// Precomputed line: 2,000 samples of position, tangent and bank roll. Tangent and roll are Gaussian-smoothed
+// (σ 15 samples ≈ 2.2 m) and read by linear interpolation: no curve derivatives per frame, nothing to flicker.
+const S = 2000
+const POS = new Float32Array(S * 3)
+const TAN = new Float32Array(S * 3)
+const ROLL = new Float32Array(S)
+const MAX_ROLL = THREE.MathUtils.degToRad(2)
+const AHEAD_N = Math.round((6 / LINE_LENGTH_M) * (S - 1))
+{
+  const v = new THREE.Vector3()
+  for (let i = 0; i < S; i++) POS.set(PATH.getPointAt(i / (S - 1), v).toArray(), i * 3)
+  const raw = new Float32Array(S * 3)
+  for (let i = 0; i < S; i++) {
+    const a = Math.max(i - 1, 0), b = Math.min(i + 1, S - 1)
+    v.set(POS[b * 3] - POS[a * 3], POS[b * 3 + 1] - POS[a * 3 + 1], POS[b * 3 + 2] - POS[a * 3 + 2]).normalize()
+    raw.set(v.toArray(), i * 3)
+  }
+  gauss(raw, TAN, 3)
+  for (let i = 0; i < S; i++) {
+    v.fromArray(TAN, i * 3).normalize().toArray(TAN, i * 3)
+  }
+  // bank into bends: y of tangent(now) × tangent(6 m ahead) is + for a left turn
+  const r = new Float32Array(S)
+  for (let i = 0; i < S; i++) {
+    const j = Math.min(i + AHEAD_N, S - 1)
+    r[i] = THREE.MathUtils.clamp((TAN[i * 3 + 2] * TAN[j * 3] - TAN[i * 3] * TAN[j * 3 + 2]) * 0.25, -MAX_ROLL, MAX_ROLL)
+  }
+  gauss(r, ROLL, 1)
+}
+function gauss(src: Float32Array, out: Float32Array, dim: number, sigma = 15) {
+  const R = sigma * 3
+  const w = Array.from({ length: 2 * R + 1 }, (_, k) => Math.exp(-((k - R) ** 2) / (2 * sigma * sigma)))
+  for (let i = 0; i < S; i++)
+    for (let d = 0; d < dim; d++) {
+      let sum = 0, ws = 0
+      for (let k = -R; k <= R; k++) {
+        const j = i + k
+        if (j < 0 || j >= S) continue
+        sum += src[j * dim + d] * w[k + R]
+        ws += w[k + R]
+      }
+      out[i * dim + d] = sum / ws
+    }
+}
+function at(arr: Float32Array, u: number, out: THREE.Vector3) {
+  const f = THREE.MathUtils.clamp(u, 0, 1) * (S - 1)
+  const i = Math.min(Math.floor(f), S - 2), k = f - i
+  return out.set(
+    arr[i * 3] + (arr[i * 3 + 3] - arr[i * 3]) * k,
+    arr[i * 3 + 1] + (arr[i * 3 + 4] - arr[i * 3 + 1]) * k,
+    arr[i * 3 + 2] + (arr[i * 3 + 5] - arr[i * 3 + 2]) * k,
+  )
+}
+/** Point (and unit tangent) on the line at arc fraction u, from the precomputed samples. */
+export function lineAt(u: number, pos: THREE.Vector3, tan?: THREE.Vector3) {
+  at(POS, u, pos)
+  if (tan) at(TAN, u, tan).normalize()
+  return pos
+}
+const rollAt = (u: number) => {
+  const f = THREE.MathUtils.clamp(u, 0, 1) * (S - 1)
+  const i = Math.min(Math.floor(f), S - 2)
+  return ROLL[i] + (ROLL[i + 1] - ROLL[i]) * (f - i)
+}
+
+// Where the camera is on the line (arc fraction): the walk spring's output (lib/lenis.ts). Other scene parts follow it.
 export const rig = { t: 0 }
+// ?debug=motion (MotionProbe.tsx) tracks one tag and the cards through these.
+export const probes: { tags?: THREE.Object3D[]; cards?: THREE.Object3D[] } = {}
 
 // Floor labels (FloorLabels.tsx): one word across the floor, centred 9 m past the station line.
 export const LABEL_AT_M = 9
@@ -57,32 +123,23 @@ const ss = THREE.MathUtils.smoothstep
 const pitchAt = (m: number) => Math.max(...zones.map(([a, b]) => ss(m, a, a + 6) * (1 - ss(m, b - 4, b + 2))))
 
 const AHEAD = 6 / LINE_LENGTH_M
-const MAX_ROLL = THREE.MathUtils.degToRad(2)
-const look = PATH.getPointAt(AHEAD)
-const ahead = new THREE.Vector3()
-const t1 = new THREE.Vector3()
-const t2 = new THREE.Vector3()
+export const look = new THREE.Vector3()
+const aim = new THREE.PerspectiveCamera()
+let aimed = false
 
+// Position comes straight from the walk (already smooth); orientation is aimed 6 m ahead (onto the crate at the end),
+// pitched and banked from the precomputed arrays, then damped as one quaternion.
 export function CameraRig() {
-  const s = useRef({ t: 0, roll: 0, pitch: 0 })
   useFrame(({ camera }, dt) => {
-    const st = s.current
-    easing.damp(st, 't', useStore.getState().progress, 0.25, dt)
-    rig.t = st.t
-    const ta = Math.min(st.t + AHEAD, 1)
-    PATH.getPointAt(st.t, camera.position)
-    // Look 6 m ahead on the line; over the last stretch swing the gaze onto the crate.
-    PATH.getPointAt(ta, ahead).lerp(CRATE, THREE.MathUtils.smoothstep(st.t, 0.93, 1))
-    easing.damp3(look, ahead, 0.25, dt)
-    // Bank into bends: y of tangent(now) × tangent(ahead) is + for a left turn.
-    PATH.getTangentAt(st.t, t1)
-    PATH.getTangentAt(ta, t2)
-    const roll = THREE.MathUtils.clamp((t1.z * t2.x - t1.x * t2.z) * 0.25, -MAX_ROLL, MAX_ROLL)
-    easing.damp(st, 'roll', roll, 0.25, dt)
-    easing.damp(st, 'pitch', pitchAt(st.t * LINE_LENGTH_M) * PITCH, 0.4, dt)
-    camera.lookAt(look)
-    camera.rotateX(-st.pitch)
-    camera.rotateZ(st.roll)
+    const t = (rig.t = walk.p)
+    lineAt(t, camera.position)
+    lineAt(Math.min(t + AHEAD, 1), look).lerp(CRATE, ss(t, 0.93, 1))
+    aim.position.copy(camera.position)
+    aim.lookAt(look)
+    aim.rotateX(-pitchAt(t * LINE_LENGTH_M) * PITCH)
+    aim.rotateZ(rollAt(t))
+    if (aimed) easing.dampQ(camera.quaternion, aim.quaternion, 0.12, dt, Infinity, undefined, 1e-6)
+    else (camera.quaternion.copy(aim.quaternion), (aimed = true))
   })
   return null
 }
