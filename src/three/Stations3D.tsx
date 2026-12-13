@@ -65,13 +65,57 @@ const S0 = M(2)
 const S1 = M(3)
 const CYAN = new THREE.Color(stations[2].color)
 const LINE = new THREE.Color('#ffffff')
-// Golden-angle spread on the screen plane plus 0–9 m of depth: even, no overlaps to hand-tune.
-const TAGS = stack.tags.slice(0, 24).map((t, i, all) => {
+// Golden-angle spread on the screen plane plus 0–9 m of depth, then relaxed (below). 18 tags at most.
+const TAGS = stack.tags.slice(0, 18).map((t, i, all) => {
   const a = i * 2.39996
   const r = Math.sqrt((i + 0.5) / all.length)
   const w = t.name.length * 0.6 * FS + 0.5
   return { ...t, w, x: Math.cos(a) * r * 3.6, y: Math.sin(a) * r * 1.7, z: ((i * 7) % 12) * 1.1 }
 })
+const HOT_Z = 2.5 // a lit tag drifts this far toward the camera
+// Relaxation at init: from every camera position on the path while the cloud shows (approach to p 0.36, every 2 m,
+// placed exactly as the frame loop places the root), no two pills may touch, for every chip.
+// Overlapping pairs are pushed apart on the screen plane along their smaller overlap, each by the same screen amount.
+{
+  const hots = stack.chips.map((c) => TAGS.map((t) => t.chips.includes(c.id)))
+  const views: number[][] = []
+  const rp = new THREE.Vector3(), rt = new THREE.Vector3(), cp = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0)
+  for (let m = S0 - 12; m <= 0.36 * L; m += 2) {
+    lineAt(THREE.MathUtils.clamp(m + 12, S0 + 12, S1 - 2) / L, rp, rt).setY(3.1)
+    views.push(lineAt(m / L, cp).sub(rp).applyAxisAngle(Y, -Math.atan2(rt.x, rt.z)).toArray()) // camera in the root's frame
+  }
+  const GAP = 0.08 // m, at the pill's depth
+  let moved = true
+  for (let it = 0; it < 400 && moved; it++) {
+    moved = false
+    for (const hot of hots)
+      for (const [cx, cy, cz] of views)
+        for (let i = 0; i < TAGS.length; i++)
+          for (let j = i + 1; j < TAGS.length; j++) {
+            const a = TAGS[i], b = TAGS[j]
+            const da = a.z - (hot[i] ? HOT_Z : 0) - cz, db = b.z - (hot[j] ? HOT_Z : 0) - cz
+            if (da < 3 || db < 3) continue // faded out by distance
+            const sa = hot[i] ? 1.15 : 1, sb = hot[j] ? 1.15 : 1
+            // tags sit at local x = −t.x
+            const dx = (-a.x - cx) / da - (-b.x - cx) / db, dy = (a.y - cy) / da - (b.y - cy) / db
+            const wx = (a.w * sa / 2 + GAP) / da + (b.w * sb / 2 + GAP) / db
+            const wy = ((PILL_H * sa) / 2 + GAP) / da + ((PILL_H * sb) / 2 + GAP) / db
+            const ox = wx - Math.abs(dx), oy = wy - Math.abs(dy)
+            if (ox <= 0 || oy <= 0) continue
+            moved = true
+            if (ox / wx < oy / wy) {
+              const k = (Math.sign(dx) || 1) * (ox / 2 + 1e-4)
+              a.x -= k * da
+              b.x += k * db
+            } else {
+              const k = (Math.sign(dy) || 1) * (oy / 2 + 1e-4)
+              a.y += k * da
+              b.y -= k * db
+            }
+          }
+  }
+  console.assert(!moved, 'STACK tag relaxation did not converge')
+}
 const pos = new THREE.Vector3()
 const tan = new THREE.Vector3()
 const local = new THREE.Vector3()
@@ -81,7 +125,8 @@ export function StackTags() {
   const root = useRef<THREE.Group>(null!)
   const items = useRef<THREE.Group[]>([])
   probes.tags = items.current
-  const state = useMemo(() => TAGS.map(() => ({ o: 0.2, s: 1, z: 0 })), [])
+  const state = useMemo(() => TAGS.map(() => ({ o: 0.2, s: 1 })), [])
+  const live = useRef(false)
   const geos = useMemo(() => TAGS.map((t) => [pillGeo(t.w), edgeGeo(t.w)]), [])
   const mats = useMemo(() => TAGS.map(() => ({
     fill: new THREE.MeshBasicMaterial({ color: '#0e131c', transparent: true, depthWrite: false }),
@@ -92,8 +137,21 @@ export function StackTags() {
   useFrame(({ camera, clock }, dt) => {
     const m = camM()
     const r = root.current
-    r.visible = !isMobile && m > S0 - 45 && m < S1 + 2
-    if (!r.visible) return
+    // Gone before EXPERIENCE: fades out over p 0.33–0.37, then not drawn at all.
+    r.visible = !isMobile && m > S0 - 45 && rig.t < 0.37
+    const chip = stack.chips[useStore.getState().chip].id
+    if (!r.visible) {
+      // on exit, snap every tag to its rest pose for the current chip: a return never starts mid-drift
+      if (live.current)
+        TAGS.forEach((t, i) => {
+          const hot = t.chips.includes(chip)
+          Object.assign(state[i], { o: hot ? 1 : 0.2, s: hot ? 1.15 : 1 })
+          items.current[i].position.set(-t.x, t.y, t.z - (hot ? HOT_Z : 0))
+        })
+      live.current = false
+      return
+    }
+    live.current = true
     // The cloud waits ahead of the STACK line, travels 12 m ahead of the camera through the station, then is left behind.
     // Nested: the root rides the line (one shared slow float); each tag only damps its own local offset.
     lineAt(THREE.MathUtils.clamp(m + 12, S0 + 12, S1 - 2) / L, r.position, tan)
@@ -101,8 +159,7 @@ export function StackTags() {
     r.rotation.y = Math.atan2(tan.x, tan.z)
     r.updateMatrixWorld()
     unspin.copy(r.quaternion).invert().multiply(camera.quaternion) // billboard: face the camera from inside the root
-    const show = ss(m, S0 - 30, S0 - 12) // fades up out of the fog on the approach
-    const chip = stack.chips[useStore.getState().chip].id
+    const show = ss(m, S0 - 30, S0 - 12) * (1 - ss(rig.t, 0.33, 0.37)) // up out of the fog on the approach, out before EXPERIENCE
     TAGS.forEach((t, i) => {
       const hot = t.chips.includes(chip)
       const st = state[i]
@@ -110,10 +167,10 @@ export function StackTags() {
       easing.damp(st, 's', hot ? 1.15 : 1, 0.3, dt)
       const g = items.current[i]
       // local +x is the line's left, so the old side offset is −x; matches drift 2.5 m toward the camera
-      easing.damp3(g.position, local.set(-t.x, t.y, t.z + (hot ? -2.5 : 0)), 0.5, dt)
+      easing.damp3(g.position, local.set(-t.x, t.y, t.z - (hot ? HOT_Z : 0)), 0.5, dt)
       g.quaternion.copy(unspin)
       g.scale.setScalar(st.s)
-      const o = show * st.o * ss(g.getWorldPosition(pos).distanceTo(camera.position), 1.5, 4) // fade out instead of clipping through the lens
+      const o = show * st.o * ss(g.getWorldPosition(pos).distanceTo(camera.position), 3, 5) // never within 3 m of the lens
       const k = mats[i]
       k.fill.opacity = lin(0.7 * o)
       k.edge.color.copy(LINE).lerp(CYAN, (st.o - 0.2) / 0.8)
@@ -152,6 +209,8 @@ export const CH = 3.4
 const PX = 250 // canvas px per metre
 const VIOLET = stations[3].color
 const TILT = THREE.MathUtils.degToRad(25)
+// 1.25× on desktop: at the 6 m landing the card fills ~35% of the width and its 23 px body text reads ≥ 13 px
+const CARD_S = isMobile ? 0.75 : 1.25
 
 function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lh: number) {
   let line = ''
@@ -172,17 +231,19 @@ function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
 function cardTexture(i: number) {
   const e = experience[i]
   const c = document.createElement('canvas')
-  c.width = CW * PX
-  c.height = CH * PX
+  const W = CW * PX, H = CH * PX
+  c.width = W * 2 // drawn at 2×: body text stays sharp at reading distance
+  c.height = H * 2
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 8
   const pad = 44
   const draw = (logo?: HTMLImageElement) => {
     const g = c.getContext('2d')!
-    g.clearRect(0, 0, c.width, c.height)
-    rr(g, 2, 2, c.width - 4, c.height - 4, 34)
-    g.fillStyle = 'rgba(14,16,26,0.72)'
+    g.setTransform(2, 0, 0, 2, 0, 0)
+    g.clearRect(0, 0, W, H)
+    rr(g, 2, 2, W - 4, H - 4, 34)
+    g.fillStyle = 'rgba(14,16,26,0.97)' // × material opacity: ~78% glass off focus, 97% in focus (HDR strips behind bleed through anything thinner)
     g.fill()
     g.strokeStyle = 'rgba(255,255,255,0.18)'
     g.lineWidth = 2
@@ -203,22 +264,22 @@ function cardTexture(i: number) {
     g.fillStyle = 'rgba(232,232,232,0.55)'
     g.font = '500 18px "IBM Plex Mono"'
     g.textAlign = 'right'
-    g.fillText(`04.${String(i + 1).padStart(2, '0')}`, c.width - pad, pad + 22)
+    g.fillText(`04.${String(i + 1).padStart(2, '0')}`, W - pad, pad + 22)
     g.textAlign = 'left'
     g.fillStyle = '#e8e8e8'
     g.font = '700 40px "Sora Variable"'
-    let y = wrap(g, e.org, pad, 214, c.width - pad * 2, 46)
+    let y = wrap(g, e.org, pad, 214, W - pad * 2, 46)
     g.font = '500 22px "Inter"'
     g.fillStyle = 'rgba(232,232,232,0.85)'
-    y = wrap(g, e.role, pad, y + 6, c.width - pad * 2, 30)
+    y = wrap(g, e.role, pad, y + 6, W - pad * 2, 30)
     g.font = '500 17px "IBM Plex Mono"'
     g.fillStyle = 'rgba(232,232,232,0.55)'
-    y = wrap(g, [e.when, e.place].filter(Boolean).join(' · ').toUpperCase(), pad, y + 4, c.width - pad * 2, 26)
+    y = wrap(g, [e.when, e.place].filter(Boolean).join(' · ').toUpperCase(), pad, y + 4, W - pad * 2, 26)
     g.fillStyle = 'rgba(255,255,255,0.14)'
-    g.fillRect(pad, y + 8, c.width - pad * 2, 2)
+    g.fillRect(pad, y + 8, W - pad * 2, 2)
     g.font = '500 23px "Inter"'
-    g.fillStyle = 'rgba(232,232,232,0.82)'
-    y = wrap(g, e.body, pad, y + 52, c.width - pad * 2, 34)
+    g.fillStyle = '#e8e8e8'
+    y = wrap(g, e.body, pad, y + 52, W - pad * 2, 34)
     if (e.link) {
       g.font = '500 20px "IBM Plex Mono"'
       g.fillStyle = VIOLET
@@ -240,7 +301,7 @@ const CARDS = experience.map((e, i) => {
   const m = expCardM(i)
   const { p, yaw, side } = frame(m / L)
   const s = i % 2 ? -1 : 1 // first card on the right wall
-  const at = p.clone().addScaledVector(side, s * (isMobile ? 1.7 : 2.7)).setY(2)
+  const at = p.clone().addScaledVector(side, s * (isMobile ? 1.7 : 2.3)).setY(isMobile ? 2 : 2.25) // 1.25×2.4 m card stays inside the 4 m arch posts
   // facing the path, opened 25° toward the approaching camera
   const n = side.clone().multiplyScalar(-s * Math.cos(TILT)).addScaledVector(fwd(yaw), -Math.sin(TILT))
   return { e, m, at, base: Math.atan2(n.x, n.z) }
@@ -268,8 +329,10 @@ export function ExperienceCards() {
       easing.dampAngle(g.rotation, 'y', target, 0.45, dt)
       easing.damp(k[i], 'b', on ? 1 : 0.5, 0.35, dt)
       const l = looks.current[i]
-      // ≤ 0.55 keeps the text under the bloom threshold (0.6): readable, no halo
-      l.face.color.setScalar(0.55 * k[i].b)
+      // #e8e8e8 is 0.81 linear: × 0.72 keeps the focused card's text just under the bloom threshold (0.6)
+      l.face.color.setScalar(0.72 * k[i].b)
+      // denser glass in focus: arch strips behind the card no longer glow through the text
+      l.face.opacity = 0.6 + 0.4 * k[i].b
       if (l.ghost) l.ghost.opacity = lin(0.06 + 0.16 * (k[i].b - 0.5) * 2)
       // light sweep across the top edge of the card in focus
       l.sweep.position.x = -CW / 2 + 0.35 + ((clock.elapsedTime * 0.45 + i * 0.3) % 1) * (CW - 0.7)
@@ -280,7 +343,7 @@ export function ExperienceCards() {
   return (
     <group ref={root} scale={1}>
       {CARDS.map((c, i) => (
-        <group key={c.e.id} ref={(el) => void (el && (cards.current[i] = el))} position={c.at} rotation-y={c.base} scale={isMobile ? 0.75 : 1}>
+        <group key={c.e.id} ref={(el) => void (el && (cards.current[i] = el))} position={c.at} rotation-y={c.base} scale={CARD_S}>
           <mesh material={faces[i]} ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], face: faces[i] }))}>
             <planeGeometry args={[CW, CH]} />
           </mesh>

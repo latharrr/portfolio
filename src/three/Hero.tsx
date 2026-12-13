@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
 import { LINE_LENGTH_M } from '../data/content'
 import { handoff, heroAnchor } from '../lib/handoff'
-import { lineAt, rig } from './CameraRig'
+import { lineAt, probes, rig } from './CameraRig'
 
 const AHEAD_M = 10 // the "?" rides this far ahead of the camera…
 const PARK = 0.06 // …until here; then it stays put and the camera flies through the cube
@@ -127,6 +127,7 @@ export function Hero() {
   const root = useRef<THREE.Group>(null!)
   const tilt = useRef<THREE.Group>(null!)
   const q = useRef<THREE.Group>(null!)
+  probes.hero = { root, q }
   const cube = useRef<THREE.Group>(null!)
   const glyph = useRef<THREE.Mesh>(null!)
 
@@ -163,7 +164,7 @@ export function Hero() {
     // mouse parallax: first-order damp, λ 3
     const tr = tilt.current.rotation
     tr.y = THREE.MathUtils.damp(tr.y, mouse.x * TILT, 3, dt)
-    tr.x = THREE.MathUtils.damp(tr.x, -mouse.y * TILT, 3, dt)
+    tr.x = THREE.MathUtils.damp(tr.x, -mouse.y * TILT * 0.8, 3, dt) // 4.8° + Float's ~1.1° stays inside the ±6° pitch guard
 
     const morph = ss(t, 0, 0.08)
     const dissolve = Math.max(1 - handoff.intro, ss(t, 0, 0.07))
