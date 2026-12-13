@@ -1,11 +1,14 @@
 import { useEffect } from 'react'
 import { Canvas, advance } from '@react-three/fiber'
 import gsap from 'gsap'
+import { enterSite } from '../lib/lenis'
 import { CameraRig } from './CameraRig'
-import { Corridor, Placeholders } from './Corridor'
+import { Corridor, frame } from './Corridor'
+import { ShippedCrate } from './ShippedCrate'
 
 // Render on the GSAP ticker, after Lenis (lib/lenis.ts) has moved the scroll. Pauses with rAF when the tab is hidden.
 const render = (t: number) => advance(t * 1000)
+const hero = frame(0.04).p
 
 export default function Experience() {
   useEffect(() => {
@@ -14,14 +17,23 @@ export default function Experience() {
   }, [])
 
   return (
-    <Canvas frameloop="never" dpr={[1, 1.75]} camera={{ fov: 50, near: 0.1, far: 200, position: [0, 1.7, 0] }}>
+    <Canvas
+      frameloop="never"
+      dpr={[1, 1.75]}
+      camera={{ fov: 50, near: 0.1, far: 120, position: [0, 1.7, 0] }}
+      onCreated={enterSite}
+    >
       <color attach="background" args={['#0a0a0a']} />
-      <fog attach="fog" args={['#0a0a0a', 12, 90]} />
-      <hemisphereLight args={['#cfd4da', '#0b1530', 2.2]} />
-      <directionalLight position={[10, 20, 5]} intensity={1.2} />
+      <fog attach="fog" args={['#0a0a0a', 12, 60]} />
+      <ambientLight intensity={0.15} />
+      <directionalLight color="#cfe0ff" position={[-8, 14, 6]} intensity={2.2} />
       <CameraRig />
       <Corridor />
-      <Placeholders />
+      <mesh position={[hero.x, 2.6, hero.z]}>
+        <icosahedronGeometry args={[1.2, 1]} />
+        <meshBasicMaterial color="#7cff4f" wireframe />
+      </mesh>
+      <ShippedCrate />
     </Canvas>
   )
 }
