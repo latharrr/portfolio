@@ -387,7 +387,7 @@ function cardTexture(i: number, compact = false) {
     y = wrap(g, e.role, pad, y + 6, W - pad * 2, 30)
     g.font = '500 17px "IBM Plex Mono"'
     g.fillStyle = T.mono
-    y = wrap(g, [e.when, e.place].filter(Boolean).join(' · ').toUpperCase(), pad, y + 4, W - pad * 2, 26)
+    y = wrap(g, [e.when, e.type, e.place].filter(Boolean).join(' · ').toUpperCase(), pad, y + 4, W - pad * 2, 26)
     g.fillStyle = 'rgba(17,19,23,0.1)'
     g.fillRect(pad, y + 8, W - pad * 2, 2)
     g.font = '400 23px "Sora Variable"'

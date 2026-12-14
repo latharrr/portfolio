@@ -308,7 +308,14 @@ html.no-webgl .tags { margin-bottom: 16px; }
   font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 0.5s; pointer-events: none;
 }
 .readout[data-on] { opacity: 0.55; }
-.readout.tr { top: calc(var(--gutter) + 56px); right: 64px; text-align: right; line-height: 1.6; }
+.readout.tr { top: calc(var(--gutter) + 112px); right: 64px; text-align: right; line-height: 1.6; }
+.work-head {
+  position: fixed; z-index: 6; top: calc(var(--gutter) + 44px); right: 64px; display: flex; align-items: center; gap: 14px;
+  opacity: 0; pointer-events: none; transition: opacity 0.5s;
+}
+.work-head[data-on] { opacity: 1; pointer-events: auto; }
+.work-head p { margin: 0; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.work-head .chip { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: var(--glass); color: var(--fg); }
 .tile-label {
   position: fixed; z-index: 6; top: 0; left: 0; margin: 0; opacity: 0; pointer-events: none; white-space: pre; overflow: hidden; text-overflow: ellipsis;
   padding: 6px 8px; border-radius: 4px; background: rgb(247 245 240 / 0.85); color: var(--ink); font: 500 11px/1.5 var(--mono); letter-spacing: 0.08em;
@@ -380,7 +387,7 @@ html.no-webgl .tags { margin-bottom: 16px; }
 }
 .case-col h3 { margin: 0 0 6px; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; opacity: 0.5; }
 .case-col p { margin: 0 0 20px; opacity: 0.85; }
-.case-col .todo { font: 500 11px/1 var(--mono); letter-spacing: 0.08em; color: var(--secondary); }
+
 .case-chips { list-style: none; padding: 0; margin: 0 0 18px; display: flex; flex-wrap: wrap; gap: 6px; }
 .case-chips li { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); font: 500 11px/1 var(--mono); letter-spacing: 0.08em; }
 .case-links { display: flex; gap: 16px; font: 500 12px/1 var(--mono); }
@@ -401,6 +408,8 @@ html.no-webgl .tags { margin-bottom: 16px; }
 .case-list td:nth-child(2) button { font: 700 24px/1.1 var(--display); letter-spacing: -0.03em; text-align: left; }
 .case-list td a { color: var(--fg); margin-right: 12px; text-decoration: none; opacity: 0.75; }
 .case-list td a:hover { opacity: 1; }
+.case-list .archive-h th { padding: 48px 0 12px; opacity: 0.7; }
+.case-list tbody + tbody td:nth-child(2) { font: 700 18px/1.1 var(--display); letter-spacing: -0.02em; }
 .case-list tr:hover td { background: rgba(17, 19, 23, 0.03); }
 @keyframes row { from { opacity: 0; translate: 0 10px; } }
 .follow {
@@ -479,6 +488,8 @@ html.no-webgl .tags { margin-bottom: 16px; }
 
 /* ---------- 8.3 WORK poster grid (lite page + phones) ---------- */
 .wg-head h2 { margin: 0 0 14px; }
+.wg-count { margin: 0 0 14px; font: 500 11px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.wg-count .link { font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
 .wg-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
 .wg-filter .chip[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .wg-list { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0; padding: 0; list-style: none; }

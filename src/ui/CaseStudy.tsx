@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import * as THREE from 'three'
-import { catLine, media, projects, type Project } from '../data/projects'
+import { archive, catLine, complete, filled, media, type Project } from '../data/projects'
 import { isMobile, lite } from '../lib/device'
 import { closeCase, showCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { sfx } from '../lib/sound'
 
-const N = projects.length
-const idx = (slug: string) => projects.findIndex((p) => p.slug === slug)
+const N = complete.length
+const idx = (slug: string) => complete.findIndex((p) => p.slug === slug)
 const pad = (n: number) => String(n).padStart(3, '0')
 const still = (p: Project) => media(p.slug, p.device === 'phone' ? '01.avif' : 'poster.avif')
 
@@ -54,7 +54,7 @@ const cover = (v: THREE.Vector4, ta: number, ca: number) => {
 function Slider({ slug }: { slug: string }) {
   const screen = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
-  const p = projects[idx(slug)]
+  const p = complete[idx(slug)]
 
   useEffect(() => {
     const host = screen.current!
@@ -78,7 +78,7 @@ function Slider({ slug }: { slug: string }) {
     const cache = new Map<string, Promise<THREE.Texture>>()
     const tex = (s: string) => {
       if (!cache.has(s))
-        cache.set(s, loader.loadAsync(still(projects[idx(s)])).then((t) => ((t.colorSpace = THREE.SRGBColorSpace), t)))
+        cache.set(s, loader.loadAsync(still(complete[idx(s)])).then((t) => ((t.colorSpace = THREE.SRGBColorSpace), t)))
       return cache.get(s)!
     }
     const aspect = (t: THREE.Texture | null) => (t ? (t.image as HTMLImageElement).width / (t.image as HTMLImageElement).height : 1)
@@ -101,7 +101,7 @@ function Slider({ slug }: { slug: string }) {
 
     const vid = video.current!
     const idle = (s: string) => {
-      const q = projects[idx(s)]
+      const q = complete[idx(s)]
       if (q.device !== 'laptop') return vid.removeAttribute('src')
       vid.src = media(s, 'loop.mp4')
       vid.play().catch(() => {})
@@ -161,7 +161,7 @@ function Slider({ slug }: { slug: string }) {
   return (
     <div className="device" data-kind={p.device}>
       <div className="screen" ref={screen}>
-        <video ref={video} muted loop playsInline onPlaying={(e) => (e.currentTarget.dataset.on = '1')} />
+        <video ref={video} muted loop playsInline onPlaying={(e) => (e.currentTarget.dataset.on = '1')} onError={(e) => e.currentTarget.removeAttribute('src')} />
       </div>
     </div>
   )
@@ -184,18 +184,21 @@ function List() {
         <thead>
           <tr><th>#</th><th>Name</th><th>Category</th><th>Year</th><th>Stack</th><th>Links</th></tr>
         </thead>
-        <tbody>
-          {projects.map((q, i) => (
-            <tr key={q.slug} style={{ '--i': i } as React.CSSProperties} onPointerEnter={() => setHot(q.slug)} onPointerLeave={() => setHot(null)}>
-              <td>{pad(i + 1)}</td>
-              <td><button onClick={() => open(q.slug)}>{q.name}</button></td>
-              <td>{q.cats.join(' · ')}</td>
-              <td>{q.year}</td>
-              <td>{q.stack.join(', ') || '—'}</td>
-              <td>{q.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</td>
-            </tr>
-          ))}
-        </tbody>
+        {[complete, archive].map((rows, a) => (
+          <tbody key={a}>
+            {a > 0 && rows.length > 0 && <tr className="archive-h"><th colSpan={6}>ARCHIVE</th></tr>}
+            {rows.map((q, i) => (
+              <tr key={q.slug} style={{ '--i': i + a * N } as React.CSSProperties} onPointerEnter={() => setHot(q.slug)} onPointerLeave={() => setHot(null)}>
+                <td>{pad(i + 1 + a * N)}</td>
+                <td>{a ? q.name : <button onClick={() => open(q.slug)}>{q.name}</button>}</td>
+                <td>{q.cats.join(' · ')}</td>
+                <td>{q.year}</td>
+                <td>{q.stack.join(', ') || '—'}</td>
+                <td>{q.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
       <img ref={img} className="follow" data-on={hot || undefined} src={hot ? media(hot, 'poster.avif') : undefined} alt="" />
     </div>
@@ -210,8 +213,8 @@ export default function CaseStudy() {
   const close = useRef<HTMLButtonElement>(null)
   const [on, setOn] = useState(false)
   const i = idx(slug)
-  const p = projects[i]
-  const step = (d: number) => showCase(projects[(i + d + N) % N].slug)
+  const p = complete[i]
+  const step = (d: number) => showCase(complete[(i + d + N) % N].slug)
 
   useEffect(() => {
     const from = document.activeElement as HTMLElement | null // the poster that opened it (3D tiles leave body)
@@ -261,7 +264,8 @@ export default function CaseStudy() {
     }
   }, [i])
 
-  const line = (s: string) => (s === 'TODO' ? <p className="todo">TODO</p> : <p>{s}</p>)
+  // empty or TODO fields are left out, heading and all
+  const row = (h: string, s: string) => filled(s) && <><h3>{h}</h3><p>{s}</p></>
   return (
     <div
       ref={root}
@@ -294,16 +298,16 @@ export default function CaseStudy() {
             <h2>{p.name}</h2>
           </div>
           <aside className="case-col" key={`c-${slug}`}>
-            <h3>PROBLEM</h3>{line(p.problem)}
-            <h3>WHAT I BUILT</h3>{line(p.built)}
-            <h3>RESULT</h3>{line(p.result)}
+            {row('PROBLEM', p.problem)}
+            {row('WHAT I BUILT', p.built)}
+            {row('RESULT', p.result)}
             {p.stack.length > 0 && <ul className="case-chips">{p.stack.map((s) => <li key={s}>{s}</li>)}</ul>}
             {p.links.length > 0 && (
               <p className="case-links">{p.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</p>
             )}
           </aside>
           <nav className="pager" aria-label="Projects">
-            {projects.map((q, k) => (
+            {complete.map((q, k) => (
               <button key={q.slug} aria-label={q.name} aria-current={k === i || undefined} onClick={() => showCase(q.slug)}>
                 {k === i ? pad(k + 1) : null}
               </button>

@@ -63,17 +63,17 @@ for (const [i, pr] of projects.entries()) {
   const dir = path.join(root, 'public/media', p.slug)
   fs.mkdirSync(dir, { recursive: true })
   const want = (f) => !fs.existsSync(path.join(dir, f)) && made.push(`${p.slug}/${f}`)
-  if (want('poster.avif')) await png(p, 1280, 800, 0, 'PLACEHOLDER', `${tmp}/p.png`), avif(`${tmp}/p.png`, path.join(dir, 'poster.avif'))
+  if (want('poster.avif')) await png(p, 1280, 800, 0, '', `${tmp}/p.png`), avif(`${tmp}/p.png`, path.join(dir, 'poster.avif'))
   for (const n of ['01', '02', '03']) {
     if (!want(`${n}.avif`)) continue
     // phone projects get portrait shots for the phone frame
     const [w, h] = p.device === 'phone' ? [720, 1560] : [1280, 800]
-    await png(p, w, h, +n / 3, `SHOT ${n}`, `${tmp}/s.png`)
+    await png(p, w, h, +n / 3, '', `${tmp}/s.png`)
     avif(`${tmp}/s.png`, path.join(dir, `${n}.avif`))
   }
   if (want('loop.mp4')) {
     const N = 120 // 5 s at 24 fps; t wraps at 1 so the loop is seamless
-    for (let f = 0; f < N; f++) await png(p, 1280, 800, f / N, 'PLACEHOLDER', `${tmp}/f${String(f).padStart(3, '0')}.png`)
+    for (let f = 0; f < N; f++) await png(p, 1280, 800, f / N, '', `${tmp}/f${String(f).padStart(3, '0')}.png`)
     ff('-framerate', '24', '-i', `${tmp}/f%03d.png`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', path.join(dir, 'loop.mp4'))
   }
   console.log(p.slug)

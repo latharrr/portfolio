@@ -1,9 +1,14 @@
-import { CATEGORIES, ticker } from '../data/projects'
+import { CATEGORIES, complete, ticker } from '../data/projects'
+import { SHIPPED, WORK_TITLE } from '../data/content'
+import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { hud } from './hud'
 import { isMobile } from '../lib/device'
 
 const FILTERS = ['ALL', ...CATEGORIES] as const
+export const workCount = `${WORK_TITLE} — ${String(complete.length).padStart(2, '0')} of ${SHIPPED} shipped`
+// the LIST view lives in the case-study overlay: open it on the first project, in list mode
+export const openList = () => openCase(complete[0].slug, false, 'list')
 
 // WORK chrome over the 3D wall: filter row, the top-right readout and the tile hover label (both written by three/Wall.tsx), ticker.
 export function WorkUI() {
@@ -19,6 +24,10 @@ export function WorkUI() {
           </button>
         ))}
       </div>}
+      <div className="work-head" data-on={on || undefined}>
+        <p>{workCount}</p>
+        <button className="chip" tabIndex={on ? 0 : -1} onClick={openList}>Full list →</button>
+      </div>
       <p className="readout tr" data-on={on || undefined} aria-hidden ref={(e) => void (hud.readTop = e)} />
       <p className="tile-label" aria-hidden ref={(e) => void (hud.label = e)} />
       <div className="ticker" data-on={tick || undefined}>

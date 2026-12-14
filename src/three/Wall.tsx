@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import gsap from 'gsap'
 import * as THREE from 'three'
 import { LINE_LENGTH_M, WORK_LAND, stations } from '../data/content'
-import { catLine, media, projects } from '../data/projects'
+import { catLine, complete, media } from '../data/projects'
 import { isMobile } from '../lib/device'
 import { lenis, toS } from '../lib/lenis'
 import { openCase } from '../lib/route'
@@ -23,9 +23,9 @@ const TH = 1.6
 const GAP = 0.5
 const CP = TW + GAP // column pitch
 const RP = TH + GAP + 1 // row pitch: the extra metre keeps an easel clear of the poster in front, seen from the 35° landing camera
-// one titled print every 2nd row, alternating the two middle columns, rows −3…23: every WORK frame (p 0.56–0.82)
-// has ≥ 3 titled prints in front of the camera instead of a filler-only stretch
-const CORE_R0 = -3
+// one titled print a row from row 1, alternating the two middle columns: the complete projects all stand in front of
+// the WORK landing camera (row 0 and below sit under the lens there)
+const CORE_R0 = 1
 const COLS = isMobile ? 2 : 6 // the core is the middle two
 const TILT = 0 // the easels stand upright on the gallery floor
 const Y = 0.06 // the gallery plane (local y −0.04) sits 2 cm over the hall floor and is the yellow WORK floor
@@ -50,7 +50,7 @@ const IN = [stations[4].start + 0.005, stations[5].start + 0.01]
 type Tile = { j: number; r: number; c: number; local: THREE.Vector3; to: THREE.Vector3; world: THREE.Vector3 }
 const at = (r: number, c: number) => new THREE.Vector3((c - (COLS - 1) / 2) * CP, 0, -TH / 2 - r * RP)
 const slotRC = (k: number) => [CORE_R0 + k, (COLS / 2 - 1) + ((k + 1) % 2)] // one print a row, alternating the two middle columns
-const tiles: Tile[] = projects.map((_, j) => {
+const tiles: Tile[] = complete.map((_, j) => {
   const [r, c] = slotRC(j), local = at(r, c)
   return { j, r, c, local, to: local.clone(), world: local.clone().applyMatrix4(WALL) }
 })
@@ -60,11 +60,12 @@ function repack(f: string) {
   order.forEach((t, k) => ([t.r, t.c] = slotRC(k), t.to.copy(at(t.r, t.c))))
 }
 const core = new Set(tiles.map((t) => `${t.r}:${t.c}`))
-const filler: THREE.Vector3[][] = projects.map(() => [])
+const filler: THREE.Vector3[][] = complete.map(() => [])
 for (let r = R0, k = 0; r <= R1; r++)
   for (let c = 0; c < COLS; c++)
-    if ((r + c) % 2 === 0 && Math.abs(c - (COLS - 1) / 2) > 1) // outer columns only: the middle avenue belongs to the titled prints filler[(k += 5) % projects.length].push(at(r, c))
-console.assert(new Set(tiles.map((t) => t.j)).size === projects.length && tiles.every((t) => t.r >= R0 && t.r <= R1), 'core: each project exactly once, inside the hall')
+    // outer columns only: the middle avenue belongs to the titled prints
+    if ((r + c) % 2 === 0 && Math.abs(c - (COLS - 1) / 2) > 1) filler[(k += 5) % complete.length].push(at(r, c))
+console.assert(new Set(tiles.map((t) => t.j)).size === complete.length && tiles.every((t) => t.r >= R0 && t.r <= R1), 'core: each project exactly once, inside the hall')
 
 const PAD = 0.14 // hover-label inset from the tile edge, m
 const gridGeo = new THREE.PlaneGeometry(COLS * CP, (R1 - R0 + 1) * RP + 40).rotateX(-Math.PI / 2).translate(0, 0, -(R0 + R1 + 1) * RP / 2 + GAP / 2)
@@ -72,7 +73,7 @@ const ptr = { x: 0, y: 0, free: false }
 const ndc = new THREE.Vector2()
 const ray = new THREE.Raycaster()
 const fmt = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(2).padStart(6, '0')
-function matches(j: number, f: string) { return f === 'ALL' || (projects[j].cats as string[]).includes(f) }
+function matches(j: number, f: string) { return f === 'ALL' || (complete[j].cats as string[]).includes(f) }
 
 const MAT = 0.06 // white mount around each print, m (2 cm vanishes on a 3.2 m print at this distance)
 const gridMat = new THREE.ShaderMaterial({
@@ -153,11 +154,11 @@ function vid(slug: string) {
 }
 
 export function Wall() {
-  const posters = useTexture(projects.map((p) => media(p.slug, 'poster.avif')))
+  const posters = useTexture(complete.map((p) => media(p.slug, 'poster.avif')))
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const meshes = useMemo(() => {
     const geo = new THREE.PlaneGeometry(TW, TH).rotateX(-Math.PI / 2)
-    return projects.map((_, j) => {
+    return complete.map((_, j) => {
       posters[j].colorSpace = THREE.SRGBColorSpace
       posters[j].anisotropy = 8
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: posters[j], color: new THREE.Color().setScalar(0.84), transparent: true }))
@@ -215,7 +216,7 @@ export function Wall() {
     m.renderOrder = 10
     return m
   }, [])
-  const s = useMemo(() => ({ k: projects.map(() => 1), hov: null as Tile | null, h: 0, acc: 1, flip: { v: 0 }, from: null as Tile | null, hit: null as Tile | null }), [])
+  const s = useMemo(() => ({ k: complete.map(() => 1), hov: null as Tile | null, h: 0, acc: 1, flip: { v: 0 }, from: null as Tile | null, hit: null as Tile | null }), [])
 
   const pick = (x: number, y: number) => {
     ray.setFromCamera(ndc.set(x, y), camera)
@@ -243,7 +244,7 @@ export function Wall() {
       overlayMat.map = mapFor(t)
       overlayMat.needsUpdate = true
       gsap.to(s.flip, { v: 1, duration: 0.8, ease: 'expo.inOut', overwrite: true })
-      openCase(projects[t.j].slug, true)
+      openCase(complete[t.j].slug, true)
     }
     if (location.search.includes('debug')) Object.assign(window, { __wall: { playing: () => [...vids.values()].filter((x) => !x.el.paused && x.el.readyState >= 3).length } })
     addEventListener('pointermove', move)
@@ -269,7 +270,7 @@ export function Wall() {
   }, [meshes])
 
   const mapFor = (t: Tile) => {
-    const x = vids.get(projects[t.j].slug)
+    const x = vids.get(complete[t.j].slug)
     return x && !x.el.paused && x.el.readyState >= 2 ? x.tex : posters[t.j]
   }
 
@@ -303,18 +304,18 @@ export function Wall() {
         ? tiles.filter((t) => matches(t.j, st.workFilter) && t.world.distanceTo(camera.position) < 12)
           .sort((a, b) => a.world.distanceTo(camera.position) - b.world.distanceTo(camera.position)).slice(0, 3)
         : []
-      const want = new Set(near.map((t) => projects[t.j].slug))
+      const want = new Set(near.map((t) => complete[t.j].slug))
       slots.forEach((m, k) => {
         const t = near[k] ?? null
         if (m.tile !== t && (m.tile = t)) {
-          ;(m.material as THREE.MeshBasicMaterial).map = vid(projects[t.j].slug).tex
+          ;(m.material as THREE.MeshBasicMaterial).map = vid(complete[t.j].slug).tex
           ;(m.material as THREE.MeshBasicMaterial).needsUpdate = true
         }
       })
       vids.forEach((x, slug) => (want.has(slug) ? x.el.paused && x.el.play().catch(() => {}) : x.el.paused || x.el.pause()))
     }
     slots.forEach((m) => {
-      m.visible = !!m.tile && vid(projects[m.tile.j].slug).el.readyState >= 2
+      m.visible = !!m.tile && vid(complete[m.tile.j].slug).el.readyState >= 2
       if (m.tile) m.position.copy(m.tile.local).setY(LIFT).add(v.set(0, Math.cos(TU), Math.sin(TU)).multiplyScalar(0.004)) // along the print's normal
     })
 
@@ -359,7 +360,7 @@ export function Wall() {
         const [x1, y1] = px(P.set(TW / 2 - PAD, y, TH / 2 - PAD).applyMatrix4(MT).project(camera))
         hud.label.style.maxWidth = `${0.4 * Math.hypot(x1 - x0, y1 - y0)}px`
         hud.label.style.transform = `translate3d(${x0}px, ${y0}px, 0) translateY(-100%)`
-        const p = projects[s.hov!.j]
+        const p = complete[s.hov!.j]
         const text = `${p.name}\n${catLine(p)}`
         if (hud.label.textContent !== text) hud.label.textContent = text
       }
@@ -368,7 +369,7 @@ export function Wall() {
     if (on && hud.readTop) {
       const c = camera.position
       const row = tiles.filter((t) => t.r <= Math.floor((ZC - c.z) / RP)).length
-      hud.readTop.textContent = `X ${fmt(c.x)}  Y ${fmt(c.y)}  Z ${fmt(c.z)}\nROW ${String(row).padStart(2, '0')}/${projects.length} · COL 0${c.x < 0 ? 1 : 2}/02 · ${(rig.t * LINE_LENGTH_M).toFixed(1)} M`
+      hud.readTop.textContent = `X ${fmt(c.x)}  Y ${fmt(c.y)}  Z ${fmt(c.z)}\nROW ${String(row).padStart(2, '0')}/${complete.length} · COL 0${c.x < 0 ? 1 : 2}/02 · ${(rig.t * LINE_LENGTH_M).toFixed(1)} M`
     }
   })
 
