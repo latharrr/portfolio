@@ -35,5 +35,20 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+/* GA4 + Clarity, home page only, production domain only, on the first scroll, tap, key press or pointer move.
+   Off when the browser sends Global Privacy Control or Do Not Track, or after the opt-out on /privacy. */
+(function(){
+  var off=!!navigator.globalPrivacyControl||navigator.doNotTrack==='1';
+  try{if(localStorage.getItem('dl-no-analytics')==='1')off=true}catch(e){}
+  if(off||!/(^|\.)deepanshulathar\.com$/.test(location.hostname))return;
+  function start(){if(start.done)return;start.done=true;
+    var g=document.createElement('script');g.async=true;g.src='https://www.googletagmanager.com/gtag/js?id=G-65PX2BG1P8';document.head.appendChild(g);
+    window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};gtag('js',new Date());gtag('config','G-65PX2BG1P8');
+    (function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src='https://www.clarity.ms/tag/'+i;
+      y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y)})(window,document,'clarity','script','vkah3dr3vr');}
+  ['pointerdown','pointermove','keydown','touchstart','scroll','wheel'].forEach(function(e){addEventListener(e,start,{once:true,passive:true})});
+})();
+</script>
   </body>
 </html>
