@@ -13,8 +13,9 @@ import { Hero } from './Hero'
 import { ShippedCrate } from './ShippedCrate'
 import { AboutBust, ExperienceCards, StackTags } from './Stations3D'
 import { Wall } from './Wall'
+import { Sky } from './Sky'
+import { T } from '../styles/tokens'
 
-const BG = '#07090d'
 const debugMotion = new URLSearchParams(location.search).get('debug') === 'motion'
 const MotionProbe = lazy(() => import('./MotionProbe'))
 
@@ -45,8 +46,9 @@ export default function Experience() {
       onCreated={() => useStore.setState({ sceneReady: true })}
     >
       <PerformanceMonitor bounds={() => [45, 240]} onDecline={() => debugMotion || setLow(true)} />
-      <color attach="background" args={[BG]} />
-      <fogExp2 attach="fog" args={[BG, 0.028]} />
+      <color attach="background" args={[T.fog]} />
+      <fog attach="fog" args={[T.fog, T.fogNear, T.fogFar]} />
+      <Sky />
       <ambientLight intensity={0.15} />
       <directionalLight color="#cfe0ff" position={[-8, 14, 6]} intensity={1.2} />
       <Suspense fallback={null}>
@@ -54,7 +56,7 @@ export default function Experience() {
           {/* strip-coloured cards so metal and the floor pick up warm/green highlights */}
           <Lightformer form="rect" color="#ffb86b" intensity={12} position={[0, 6, -6]} scale={[12, 0.4, 1]} />
           <Lightformer form="rect" color="#ffb86b" intensity={8} position={[0, 6, 6]} scale={[12, 0.4, 1]} rotation={[0, Math.PI, 0]} />
-          <Lightformer form="rect" color="#7cff4f" intensity={6} position={[-8, 3, 0]} scale={[0.3, 6, 1]} rotation={[0, Math.PI / 2, 0]} />
+          <Lightformer form="rect" color="#ffffff" intensity={6} position={[-8, 3, 0]} scale={[0.3, 6, 1]} rotation={[0, Math.PI / 2, 0]} />
           <Lightformer form="rect" color="#9fb8ff" intensity={4} position={[8, 4, 0]} scale={[4, 4, 1]} rotation={[0, -Math.PI / 2, 0]} />
         </Environment>
         <Floor low={low || isMobile} />

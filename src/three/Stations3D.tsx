@@ -10,6 +10,7 @@ import { useStore } from '../store/useStore'
 import { isMobile } from '../lib/device'
 import { lineAt, probes, rig } from './CameraRig'
 import { frame } from './Corridor'
+import { T } from '../styles/tokens'
 
 const L = LINE_LENGTH_M
 const M = (i: number) => stations[i].start * L
@@ -36,11 +37,11 @@ export function AboutBust() {
   return (
     <group ref={g} position={[at.x, 1.3, at.z]} scale={0.95}>
       <mesh geometry={geo} scale={[1, 1, 0.72]}>
-        <meshBasicMaterial color={stations[1].color} wireframe transparent opacity={0.45} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial color={T.navy} wireframe transparent opacity={0.45} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={-1.3 / 0.95 + 0.03}>
         <ringGeometry args={[1.1, 1.14, 64]} />
-        <meshBasicMaterial color={stations[1].color} transparent opacity={0.5} toneMapped={false} />
+        <meshBasicMaterial color={T.navy} transparent opacity={0.5} toneMapped={false} />
       </mesh>
     </group>
   )
@@ -63,7 +64,7 @@ function edgeGeo(w: number) {
 }
 const S0 = M(2)
 const S1 = M(3)
-const CYAN = new THREE.Color(stations[2].color)
+const CYAN = new THREE.Color(T.navy)
 const LINE = new THREE.Color('#ffffff')
 // Golden-angle spread on the screen plane plus 0–9 m of depth, then relaxed (below). 18 tags at most.
 const TAGS = stack.tags.slice(0, 18).map((t, i, all) => {
@@ -207,7 +208,7 @@ export function StackTags() {
 export const CW = 2.4
 export const CH = 3.4
 const PX = 250 // canvas px per metre
-const VIOLET = stations[3].color
+const VIOLET = T.navy
 const TILT = THREE.MathUtils.degToRad(25)
 // 1.25× on desktop: at the 6 m landing the card fills ~35% of the width and its 23 px body text reads ≥ 13 px
 const CARD_S = isMobile ? 0.75 : 1.25
@@ -269,7 +270,7 @@ function cardTexture(i: number) {
     g.fillStyle = '#e8e8e8'
     g.font = '700 40px "Sora Variable"'
     let y = wrap(g, e.org, pad, 214, W - pad * 2, 46)
-    g.font = '500 22px "Inter"'
+    g.font = '500 22px "Sora Variable"'
     g.fillStyle = 'rgba(232,232,232,0.85)'
     y = wrap(g, e.role, pad, y + 6, W - pad * 2, 30)
     g.font = '500 17px "IBM Plex Mono"'
@@ -277,7 +278,7 @@ function cardTexture(i: number) {
     y = wrap(g, [e.when, e.place].filter(Boolean).join(' · ').toUpperCase(), pad, y + 4, W - pad * 2, 26)
     g.fillStyle = 'rgba(255,255,255,0.14)'
     g.fillRect(pad, y + 8, W - pad * 2, 2)
-    g.font = '500 23px "Inter"'
+    g.font = '400 23px "Sora Variable"'
     g.fillStyle = '#e8e8e8'
     y = wrap(g, e.body, pad, y + 52, W - pad * 2, 34)
     if (e.link) {
@@ -288,7 +289,7 @@ function cardTexture(i: number) {
     tex.needsUpdate = true
   }
   draw()
-  void Promise.all(['700 40px "Sora Variable"', '500 22px "Inter"', '500 18px "IBM Plex Mono"'].map((f) => document.fonts.load(f))).then(() => {
+  void Promise.all(['700 40px "Sora Variable"', '500 22px "Sora Variable"', '500 18px "IBM Plex Mono"'].map((f) => document.fonts.load(f))).then(() => {
     if (!e.logo) return draw()
     const img = new Image()
     img.onload = () => draw(img)

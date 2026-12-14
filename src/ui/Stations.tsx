@@ -13,7 +13,6 @@ import { useScramble } from './Scramble'
 gsap.registerPlugin(SplitText)
 const reduced = prefersReducedMotion()
 const fmt = (n: number) => n.toLocaleString('en-US')
-const color = (i: number) => ({ '--c': stations[i].color }) as React.CSSProperties
 // Tabbing into a station that isn't on screen walks the camera there first.
 const focusWalk = (i: number) => () => useStore.getState().activeStation !== i && scrollToStation(i)
 
@@ -57,7 +56,7 @@ function About({ on }: { on: boolean }) {
     })
   })
   return (
-    <section id="about" ref={root} className="station" data-on={on || undefined} style={color(1)} aria-labelledby="about-h" onFocus={focusWalk(1)}>
+    <section id="about" ref={root} className="station" data-on={on || undefined} aria-labelledby="about-h" onFocus={focusWalk(1)}>
       <div className="sheet" {...sheetR}>
         <div className="panel r" {...panelR}>
           <Kicker i={1} />
@@ -99,7 +98,7 @@ function Stack({ on }: { on: boolean }) {
     tabs.current[i]?.focus()
   }
   return (
-    <section id="stack" ref={root} className="station" data-on={on || undefined} style={color(2)} aria-labelledby="stack-h" onFocus={focusWalk(2)}>
+    <section id="stack" ref={root} className="station" data-on={on || undefined} aria-labelledby="stack-h" onFocus={focusWalk(2)}>
       <div className="sheet" {...sheetR}>
         <div className="panel l" {...panelR}>
           <Kicker i={2} />
@@ -138,7 +137,7 @@ function Experience({ on }: { on: boolean }) {
   useReveal(root, on)
   useEffect(() => (isMobile ? useStore.subscribe((s) => setCur(expFocus(s.progress * LINE_LENGTH_M))) : undefined), [])
   return (
-    <section id="experience" ref={root} className="station exp" data-on={on || undefined} style={color(3)} aria-labelledby="exp-h" onFocus={focusWalk(3)}>
+    <section id="experience" ref={root} className="station exp" data-on={on || undefined} aria-labelledby="exp-h" onFocus={focusWalk(3)}>
       <div className="sheet" {...sheetR}>
         <Kicker i={3} />
         <h2 id="exp-h" className="vh">Experience</h2>
@@ -174,7 +173,7 @@ function WorkGrid({ on }: { on: boolean }) {
   }, [])
   const shown = projects.filter((p) => filter === 'ALL' || (p.cats as string[]).includes(filter))
   return (
-    <section id="work" className="station work-grid" data-on={on || undefined} style={color(4)} aria-labelledby="work-h">
+    <section id="work" className="station work-grid" data-on={on || undefined} aria-labelledby="work-h">
       <div className="wg-head">
         <Kicker i={4} />
         <h2 id="work-h">{WORK_TITLE}</h2>
@@ -222,7 +221,7 @@ function Contact({ on }: { on: boolean }) {
   const release = () => gsap.to(cta.current, { x: 0, y: 0, duration: 0.7, ease: 'elastic.out(1, 0.45)' })
   const copy = () => void navigator.clipboard?.writeText(EMAIL).then(() => setCopied(true), () => {})
   return (
-    <section id="contact" ref={root} className="station contact" data-on={on || undefined} style={color(5)} aria-labelledby="contact-h" onFocus={focusWalk(5)}>
+    <section id="contact" ref={root} className="station contact" data-on={on || undefined} aria-labelledby="contact-h" onFocus={focusWalk(5)}>
       <div className="sheet" {...sheetR}>
         <div className="panel l" {...panelR}>
           <Kicker i={5} />
