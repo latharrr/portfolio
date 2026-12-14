@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
-import { RoundedBox, Text } from '@react-three/drei'
+import { ContactShadows, RoundedBox, Text } from '@react-three/drei'
 import { easing } from 'maath'
 import * as THREE from 'three'
 import sora from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
@@ -18,15 +18,14 @@ const camM = () => rig.t * L
 const ss = THREE.MathUtils.smoothstep
 const fwd = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
 
-// ---------- 6.1 ABOUT: matte cobalt bust (placeholder, the complement of tangerine) on a white plinth, left of the path, turning slowly ----------
-// Lathe profile [radius, height]: shoulders, neck, head.
-const PROFILE = [[0, 0], [0.95, 0], [1.02, 0.22], [0.92, 0.48], [0.58, 0.72], [0.3, 0.84], [0.26, 1.02], [0.34, 1.16],
-  [0.42, 1.36], [0.45, 1.56], [0.42, 1.76], [0.32, 1.92], [0.15, 2.02], [0, 2.04]].map(([x, y]) => new THREE.Vector2(x, y))
+// ---------- 6.1 ABOUT: a geometric bust from clean primitives (capsule head, cylinder neck, rounded-box shoulders), matte cobalt
+// on a Paper plinth, left of the path, turning slowly ----------
 const BUST_M = M(1) + 23 // past the floor label, so the label and the bust read one after the other
+// a little self-light so a yellow- or orange-lit underside stays blue
+const cobaltMat = new THREE.MeshStandardMaterial({ color: hex(COBALT), emissive: hex(COBALT), emissiveIntensity: 0.12, roughness: 0.85 })
 export function AboutBust() {
   const g = useRef<THREE.Group>(null!)
-  const bust = useRef<THREE.Mesh>(null!)
-  const geo = useMemo(() => new THREE.LatheGeometry(PROFILE, 48), [])
+  const bust = useRef<THREE.Group>(null!)
   const { p, side } = frame(BUST_M / L)
   const at = p.addScaledVector(side, -2.9)
   useFrame((_, dt) => {
@@ -35,15 +34,21 @@ export function AboutBust() {
     if (g.current.visible) bust.current.rotation.y += dt * 0.3
   })
   return (
-    <group ref={g} position={[at.x, 1.3, at.z]} scale={0.95}>
-      <mesh ref={bust} geometry={geo} scale={[1, 1, 0.72]} castShadow receiveShadow>
-        <meshStandardMaterial color={hex(COBALT)} emissive={hex(COBALT)} emissiveIntensity={0.12} roughness={0.85} />
-      </mesh>
-      {/* plinth: floor to the bust's base */}
-      <mesh position-y={-1.3 / 0.95 / 2} castShadow receiveShadow>
-        <boxGeometry args={[2.2, 1.3 / 0.95, 1.7]} />
+    <group ref={g} position={[at.x, 0, at.z]} scale={1.15}>
+      <group ref={bust} position-y={1}>
+        <RoundedBox args={[1.7, 0.6, 0.8]} radius={0.26} smoothness={4} position-y={0.3} material={cobaltMat} castShadow receiveShadow />
+        <mesh position-y={0.75} material={cobaltMat} castShadow receiveShadow>
+          <cylinderGeometry args={[0.2, 0.24, 0.4, 32]} />
+        </mesh>
+        <mesh position-y={1.45} scale={[1, 1, 0.92]} material={cobaltMat} castShadow receiveShadow>
+          <capsuleGeometry args={[0.4, 0.42, 12, 32]} />
+        </mesh>
+      </group>
+      <mesh position-y={0.5} castShadow receiveShadow>
+        <boxGeometry args={[1.8, 1, 1.3]} />
         <meshStandardMaterial color={PAPER} roughness={0.85} />
       </mesh>
+      <ContactShadows position-y={0.01} scale={4} resolution={256} far={1.2} blur={2.4} opacity={0.55} frames={1} />
     </group>
   )
 }
@@ -67,15 +72,16 @@ const S0 = M(2)
 const S1 = M(3)
 // whites kept just under the bloom threshold (0.85): only the light panels glow
 const HOT = new THREE.Color(hex(LIME)).multiplyScalar(0.95)
-const WHITE = new THREE.Color().setScalar(0.82)
-// Golden-angle spread on the screen plane plus 0–9 m of depth, then relaxed (below). 18 tags at most.
-const TAGS = stack.tags.slice(0, 18).map((t, i, all) => {
+const WHITE = new THREE.Color(PAPER).multiplyScalar(0.84)
+// Golden-angle spread on the screen plane plus 0–9 m of depth, then relaxed (below). 12 tags at most.
+const TAGS = stack.tags.slice(0, 12).map((t, i, all) => {
   const a = i * 2.39996
   const r = Math.sqrt((i + 0.5) / all.length)
   const w = t.name.length * 0.6 * FS + 0.5
   return { ...t, w, x: Math.cos(a) * r * 3.6, y: Math.sin(a) * r * 1.7, z: ((i * 7) % 12) * 1.1 }
 })
 const HOT_Z = 2.5 // a lit tag drifts this far toward the camera
+const DIM_S = 0.75, HOT_S = 1.3 // unselected tags small, the selected ones larger
 // Relaxation at init: from every camera position on the path while the cloud shows (approach to p 0.36, every 2 m,
 // placed exactly as the frame loop places the root), no two pills may touch, for every chip.
 // Overlapping pairs are pushed apart on the screen plane along their smaller overlap, each by the same screen amount.
@@ -98,7 +104,7 @@ const HOT_Z = 2.5 // a lit tag drifts this far toward the camera
             const a = TAGS[i], b = TAGS[j]
             const da = a.z - (hot[i] ? HOT_Z : 0) - cz, db = b.z - (hot[j] ? HOT_Z : 0) - cz
             if (da < 3 || db < 3) continue // faded out by distance
-            const sa = hot[i] ? 1.15 : 1, sb = hot[j] ? 1.15 : 1
+            const sa = hot[i] ? HOT_S : DIM_S, sb = hot[j] ? HOT_S : DIM_S
             // tags sit at local x = −t.x
             const dx = (-a.x - cx) / da - (-b.x - cx) / db, dy = (a.y - cy) / da - (b.y - cy) / db
             const wx = (a.w * sa / 2 + GAP) / da + (b.w * sb / 2 + GAP) / db
@@ -131,7 +137,7 @@ export function StackTags() {
   const root = useRef<THREE.Group>(null!)
   const items = useRef<THREE.Group[]>([])
   probes.tags = items.current
-  const state = useMemo(() => TAGS.map(() => ({ o: 0.2, s: 1 })), [])
+  const state = useMemo(() => TAGS.map(() => ({ o: 0.2, s: DIM_S })), [])
   const live = useRef(false)
   const geos = useMemo(() => TAGS.map((t) => [pillGeo(t.w), edgeGeo(t.w)]), [])
   const mats = useMemo(() => TAGS.map(() => ({
@@ -152,7 +158,7 @@ export function StackTags() {
       if (live.current)
         TAGS.forEach((t, i) => {
           const hot = t.chips.includes(chip)
-          Object.assign(state[i], { o: hot ? 1 : 0.2, s: hot ? 1.15 : 1 })
+          Object.assign(state[i], { o: hot ? 1 : 0.2, s: hot ? HOT_S : DIM_S })
           items.current[i].position.set(-t.x, t.y, t.z - (hot ? HOT_Z : 0))
         })
       live.current = false
@@ -171,7 +177,7 @@ export function StackTags() {
       const hot = t.chips.includes(chip)
       const st = state[i]
       easing.damp(st, 'o', hot ? 1 : 0.2, 0.3, dt)
-      easing.damp(st, 's', hot ? 1.15 : 1, 0.3, dt)
+      easing.damp(st, 's', hot ? HOT_S : DIM_S, 0.3, dt)
       const g = items.current[i]
       // local +x is the line's left, so the old side offset is −x; matches drift 2.5 m toward the camera
       easing.damp3(g.position, local.set(-t.x, t.y, t.z - (hot ? HOT_Z : 0)), 0.5, dt)
@@ -180,9 +186,9 @@ export function StackTags() {
       g.getWorldPosition(pos) // never within 3 m of the lens (below)
       const k = mats[i]
       const h = (st.o - 0.2) / 0.8
-      const a = show * (0.45 + 0.55 * h) * ss(pos.distanceTo(camera.position), 3, 5) // dimmed tags stay legible on the light scene
+      const a = show * (0.6 + 0.4 * h) * ss(pos.distanceTo(camera.position), 3, 5) // unselected: Paper at 60%
       k.fill.color.copy(WHITE).lerp(HOT, h)
-      k.fill.opacity = 0.94 * a
+      k.fill.opacity = a
       k.edge.opacity = 0.1 * a * (1 - h)
       if (k.text) k.text.opacity = a
       if (hot) n++, c.add(local.set(-t.x, 0, t.z - HOT_Z))
@@ -215,7 +221,7 @@ export function StackTags() {
         </group>
       ))}
       <mesh ref={ring} rotation-x={-Math.PI / 2} material={ringMat}>
-        <ringGeometry args={[2.1, 2.3, 64]} />
+        <ringGeometry args={[1.26, 1.38, 64]} />
       </mesh>
     </group>
   )
@@ -332,7 +338,7 @@ export function ExperienceCards() {
 
   useFrame(({ camera }, dt) => {
     const m = camM()
-    root.current.visible = m > M(3) - 40 && m < M(4) + 3
+    root.current.visible = m > M(3) - 12 && m < M(4) + 3 // not from STACK: the cards belong to EXPERIENCE
     if (!root.current.visible) return
     const f = expFocus(m)
     const focus = m > M(3) - 10 && expCardM(f) - m > 4.5 ? f : -1
@@ -383,7 +389,6 @@ const SCULPT_M = 170
 const BLOCKS: [number, number, number, number][] = [ // size, x, z, yaw — stacked bottom up
   [2.2, 0, 0, 0.2], [1.7, 0.25, -0.15, -0.35], [1.3, -0.15, 0.1, 0.5], [0.95, 0.1, 0, -0.15],
 ]
-const cobaltMat = new THREE.MeshStandardMaterial({ color: hex(COBALT), emissive: hex(COBALT), emissiveIntensity: 0.12, roughness: 0.85 }) // a little self-light so the yellow-lit underside stays blue
 export function WorkSculpture() {
   const g = useRef<THREE.Group>(null!)
   const { p, side, yaw } = frame(SCULPT_M / L)
@@ -397,6 +402,7 @@ export function WorkSculpture() {
         y += s
         return <RoundedBox key={i} args={[s, s, s]} radius={s * 0.16} smoothness={4} position={[x, cy, z]} rotation-y={r} material={cobaltMat} castShadow receiveShadow />
       })}
+      <ContactShadows position-y={0.01} scale={5} resolution={256} far={1.5} blur={2.4} opacity={0.55} frames={1} />
     </group>
   )
 }

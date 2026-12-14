@@ -1,8 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Text, useTexture } from '@react-three/drei'
-import sora from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
-import plex from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff?url'
+import { useTexture } from '@react-three/drei'
 import { easing } from 'maath'
 import gsap from 'gsap'
 import * as THREE from 'three'
@@ -18,8 +16,6 @@ import { COBALT, INK, PAPER, T, hex } from '../styles/palette'
 // WORK wall: one plane tilted 12° side to side under the camera's S-bend. The 14 projects sit once each in a 7-row × 2-col
 // core block whose first row is 3 m ahead of the WORK landing (WORK_LAND); the rest of the hall is filler: blurred,
 // desaturated, untitled posters at 25%, so the field reads as endless without ever showing a project twice.
-// Captions live on their own layer: the main camera sees it, the floor reflector's camera (layer 0 only) does not, so no mirrored titles.
-const CAPTION_LAYER = 1
 const TW = 3.2
 const TH = 2.0
 const GAP = 0.5
@@ -39,7 +35,14 @@ const ZC = lineAt(WORK_LAND, v).z - 3 // near edge of core row 0; wall local z =
 const R0 = -Math.floor((z0 - ZC) / RP)
 const R1 = Math.floor((ZC - TH - z1) / RP)
 const WALL = new THREE.Matrix4().compose(new THREE.Vector3(0, Y, ZC), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, TILT)), new THREE.Vector3(1, 1, 1))
-const Q_TILE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, TILT)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)))
+// each print hinges up 25° on its near edge so the poster faces the camera instead of lying flat
+const TU = THREE.MathUtils.degToRad(25)
+const LIFT = Math.sin(TU) * TH / 2
+const Q_UP = new THREE.Quaternion().setFromEuler(new THREE.Euler(TU, 0, 0))
+const Q_TILE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, TILT)).multiply(Q_UP).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)))
+// wall-space matrix of a tilted print; y lifts along the print's normal
+const tileM = (local: THREE.Vector3, y = 0, out = new THREE.Matrix4()) =>
+  out.compose(new THREE.Vector3(local.x, LIFT, local.z), Q_UP, new THREE.Vector3(1, 1, 1)).premultiply(WALL).multiply(new THREE.Matrix4().makeTranslation(0, y, 0))
 const IN = [stations[4].start + 0.005, stations[5].start + 0.01]
 
 type Tile = { j: number; r: number; c: number; local: THREE.Vector3; world: THREE.Vector3 }
@@ -54,7 +57,7 @@ for (let r = R0, k = 0; r <= R1; r++)
   for (let c = 0; c < COLS; c++) if (!core.has(`${r}:${c}`)) filler[(k += 5) % projects.length].push(at(r, c))
 console.assert(new Set(tiles.map((t) => t.j)).size === projects.length && tiles.every((t) => t.r >= R0 && t.r <= R1), 'core: each project exactly once, inside the hall')
 
-const PAD = 0.14 // caption inset from the tile edge, m
+const PAD = 0.14 // hover-label inset from the tile edge, m
 const gridGeo = new THREE.PlaneGeometry(COLS * CP, (R1 - R0 + 1) * RP + 40).rotateX(-Math.PI / 2).translate(0, 0, -(R0 + R1 + 1) * RP / 2 + GAP / 2)
 const ptr = { x: 0, y: 0, free: false }
 const ndc = new THREE.Vector2()
@@ -103,7 +106,6 @@ const fillerMat = (map: THREE.Texture) => new THREE.ShaderMaterial({
 const overlayMat = new THREE.MeshBasicMaterial({ map: null })
 const mountGeo = new THREE.BoxGeometry(TW + 2 * MAT, 0.03, TH + 2 * MAT).translate(0, -0.016, 0)
 const mountMat = new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.85 })
-const labelMat = new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(0.84) }) // under the 0.85 bloom threshold
 // Ink frame around the white mount: a slightly larger slab just behind it, so a 4 cm ink edge shows all round.
 const FR = 0.04
 const frameMat = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.6 })
@@ -127,14 +129,14 @@ function vid(slug: string) {
 export function Wall() {
   const posters = useTexture(projects.map((p) => media(p.slug, 'poster.avif')))
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
-  useEffect(() => camera.layers.enable(CAPTION_LAYER), [camera])
   const meshes = useMemo(() => {
     const geo = new THREE.PlaneGeometry(TW, TH).rotateX(-Math.PI / 2)
     return projects.map((_, j) => {
       posters[j].colorSpace = THREE.SRGBColorSpace
       posters[j].anisotropy = 8
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: posters[j], color: new THREE.Color().setScalar(0.84), transparent: true }))
-      m.position.copy(tiles[j].local)
+      m.position.copy(tiles[j].local).setY(LIFT)
+      m.rotation.x = TU
       const mount = new THREE.Mesh(mountGeo, mountMat)
       mount.castShadow = mount.receiveShadow = true
       mount.raycast = () => {}
@@ -150,7 +152,7 @@ export function Wall() {
     const geo = new THREE.PlaneGeometry(TW, TH).rotateX(-Math.PI / 2)
     return filler.map((list, j) => {
       const m = new THREE.InstancedMesh(geo, fillerMat(posters[j]), list.length)
-      list.forEach((p, i) => m.setMatrixAt(i, new THREE.Matrix4().setPosition(p)))
+      list.forEach((p, i) => m.setMatrixAt(i, new THREE.Matrix4().makeRotationX(TU).setPosition(p.x, LIFT, p.z)))
       m.raycast = () => {} // never hoverable
       return m
     })
@@ -159,6 +161,7 @@ export function Wall() {
     () => Array.from({ length: 3 }, () => {
       const m = new THREE.Mesh(meshes[0].geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(0.84) }))
       m.visible = false
+      m.rotation.x = TU
       return Object.assign(m, { tile: null as Tile | null })
     }),
     [meshes],
@@ -176,7 +179,6 @@ export function Wall() {
     m.renderOrder = 10
     return m
   }, [])
-  const caps = useMemo(() => projects.map(() => [] as THREE.Object3D[]), [])
   const s = useMemo(() => ({ k: projects.map(() => 1), hov: null as Tile | null, h: 0, acc: 1, flip: { v: 0 }, from: null as Tile | null, hit: null as Tile | null }), [])
 
   const pick = (x: number, y: number) => {
@@ -231,6 +233,7 @@ export function Wall() {
   }
 
   const P = new THREE.Vector3()
+  const MT = new THREE.Matrix4()
   const Q = new THREE.Quaternion()
   useFrame((_, dt) => {
     const st = useStore.getState()
@@ -241,10 +244,8 @@ export function Wall() {
     meshes.forEach((m, j) => {
       easing.damp(s.k as unknown as Record<string, number>, String(j), matches(j, st.workFilter) ? 1 : 0, 0.18, dt)
       ;(m.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.85 * s.k[j]
-      m.position.y = -0.3 * (1 - s.k[j])
-      caps[j]?.forEach((c) => ((c as unknown as { fillOpacity: number }).fillOpacity = 0.15 + 0.85 * s.k[j]))
+      m.position.y = LIFT - 0.3 * (1 - s.k[j])
       m.children[0].visible = s.k[j] > 0.3 // mount
-      if (caps[j][2]) caps[j][2].visible = s.k[j] > 0.3 // label card
     })
 
     // videos: the 3 nearest matching tiles within 12 m play their loop; every other video pauses
@@ -258,7 +259,7 @@ export function Wall() {
       slots.forEach((m, k) => {
         const t = near[k] ?? null
         if (m.tile !== t && (m.tile = t)) {
-          m.position.copy(t.local).setY(0.004)
+          m.position.copy(t.local).setY(LIFT).add(v.set(0, Math.cos(TU), -Math.sin(TU)).multiplyScalar(0.004))
           ;(m.material as THREE.MeshBasicMaterial).map = vid(projects[t.j].slug).tex
           ;(m.material as THREE.MeshBasicMaterial).needsUpdate = true
         }
@@ -278,7 +279,7 @@ export function Wall() {
     const t = s.from ?? s.hov
     overlay.visible = !!t && (s.h > 0.005 || s.flip.v > 0)
     if (t) {
-      P.copy(t.local).setY(0.15 * s.h + 0.006).applyMatrix4(WALL)
+      P.setFromMatrixPosition(tileM(t.local, 0.15 * s.h + 0.006, MT))
       overlay.position.copy(P)
       overlay.quaternion.copy(Q_TILE)
       overlay.scale.setScalar(1 + 0.02 * s.h)
@@ -303,8 +304,9 @@ export function Wall() {
       hud.label.style.opacity = show ? String(s.h) : '0'
       if (show) {
         const y = 0.15 * s.h + 0.01, px = (q: THREE.Vector3) => [((q.x + 1) / 2) * innerWidth, ((1 - q.y) / 2) * innerHeight]
-        const [x0, y0] = px(P.copy(s.hov!.local).add(v.set(-TW / 2 + PAD, y, TH / 2 - PAD)).applyMatrix4(WALL).project(camera))
-        const [x1, y1] = px(P.copy(s.hov!.local).add(v.set(TW / 2 - PAD, y, TH / 2 - PAD)).applyMatrix4(WALL).project(camera))
+        tileM(s.hov!.local, 0, MT)
+        const [x0, y0] = px(P.set(-TW / 2 + PAD, y, TH / 2 - PAD).applyMatrix4(MT).project(camera))
+        const [x1, y1] = px(P.set(TW / 2 - PAD, y, TH / 2 - PAD).applyMatrix4(MT).project(camera))
         hud.label.style.maxWidth = `${0.4 * Math.hypot(x1 - x0, y1 - y0)}px`
         hud.label.style.transform = `translate3d(${x0}px, ${y0}px, 0) translateY(-100%)`
         const p = projects[s.hov!.j]
@@ -323,34 +325,12 @@ export function Wall() {
   return (
     <>
       <group matrixAutoUpdate={false} matrix={WALL}>
-        {/* the gallery wall the prints hang on: light grey, takes their shadows */}
+        {/* the gallery wall the prints hang on: Paper, so the prints pop; takes their shadows */}
         <mesh geometry={gridGeo} position-y={-0.04} receiveShadow>
-          <meshStandardMaterial color="#C9C7C2" roughness={0.85} />{/* paper a stop down: under the full yellow flood it stays yellow, not cream */}
+          <meshStandardMaterial color={PAPER} emissive={PAPER} emissiveIntensity={0.3} roughness={0.85} />{/* self-light: keeps the gallery wall near Paper under the yellow light, so the prints pop */}
         </mesh>
-        {meshes.map((m, j) => (
-          <primitive key={m.uuid} object={m}>
-            {/* poster caption: bottom-left inside the tile, ≤ 40% of its width */}
-            <group position={[-TW / 2 + PAD, 0.01, TH / 2 - PAD]} rotation-x={-Math.PI / 2}>
-              {/* label card, sized to the caption in onSync */}
-              <mesh ref={(o: THREE.Mesh | null) => void (o && (caps[j][2] = o).layers.set(CAPTION_LAYER))} material={labelMat} position-z={-0.002}>
-                <planeGeometry args={[1, 1]} />
-              </mesh>
-              <Text ref={(o: THREE.Object3D | null) => void (o && (caps[j][0] = o).layers.set(CAPTION_LAYER))} font={sora} fontSize={0.15} lineHeight={1.05} maxWidth={0.4 * TW} anchorX="left" anchorY="bottom" color={INK}
-                onSync={(m: { textRenderInfo?: { blockBounds: number[] } }) => {
-                  const b = m.textRenderInfo?.blockBounds ?? [0, 0, 0.4 * TW, 0.16]
-                  const top = b[3] + 0.05 + 0.08 // title, gap, sub line
-                  caps[j][1]?.position.setY(b[3] + 0.05)
-                  const l = caps[j][2]
-                  if (l) (l.scale.set(Math.max(b[2], 0.9) + 0.16, top + 0.16, 1), l.position.set((Math.max(b[2], 0.9) + 0.16) / 2 - 0.08, top / 2, -0.002))
-                }}>
-                {projects[j].name}
-              </Text>
-              <Text ref={(o: THREE.Object3D | null) => void (o && (caps[j][1] = o).layers.set(CAPTION_LAYER))} font={plex} fontSize={0.07} letterSpacing={0.08} maxWidth={0.4 * TW} anchorX="left" anchorY="bottom" color={T.secondary}>
-                {`05.${String(j + 1).padStart(2, '0')} · ${catLine(projects[j])}`}
-              </Text>
-            </group>
-          </primitive>
-        ))}
+        {/* the posters carry their own name (tools/make-placeholders.mjs); hover adds the HTML label */}
+        {meshes.map((m) => <primitive key={m.uuid} object={m} />)}
         {fill.map((m) => <primitive key={m.uuid} object={m} />)}
         {slots.map((m) => <primitive key={m.uuid} object={m} />)}
         <mesh material={gridMat} position-y={-0.02} geometry={gridGeo} />

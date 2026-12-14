@@ -71,6 +71,9 @@ export const textOn = (bg: LCH) => (contrast(lin(INK_L), lin(bg)) >= contrast(li
 // ---------- rooms: same lightness/chroma family, the hue walks the wheel along the path ----------
 export const COBALT: LCH = [0.55, 0.25, 264]
 export const SUN: LCH = [0.88, 0.17, 95]
+const SUN_LIGHT: LCH = [0.82, 0.19, 90] // 8.7: WORK's lights, deeper than the Sun swatch
+const OCHRE: LCH = [0.45, 0.12, 75] // WORK's DEEP: warm ochre-brown walls
+const EMBER: LCH = [0.36, 0.1, 45] // SHIPPED's DEEP: warm brown-orange
 export const TANGERINE: LCH = [0.7, 0.2, 45]
 export const MAGENTA: LCH = [0.63, 0.26, 355]
 export const VIOLET: LCH = [0.55, 0.25, 295]
@@ -81,14 +84,14 @@ export const PEACH = lch('#FFB38A')
 
 // Indexed like data/content.ts stations. key = the colour of the 3D key light (the accent, except WORK's Ink accent,
 // which as a light would be darkness: there the key is Paper). ev = exposure in stops (WORK's yellow would clip).
-type Room = { name: string; room: LCH; to?: LCH; accent: LCH; key?: LCH; ev?: number }
+type Room = { name: string; room: LCH; to?: LCH; accent: LCH; key?: LCH; ev?: number; deep?: LCH }
 export const ROOMS: Room[] = [
   { name: 'Cobalt', room: COBALT, accent: SUN },
   { name: 'Tangerine', room: TANGERINE, accent: COBALT },
   { name: 'Magenta', room: MAGENTA, accent: LIME },
   { name: 'Violet', room: VIOLET, accent: PEACH },
-  { name: 'Sun', room: SUN, accent: INK_L, key: PAPER_L, ev: -0.3 },
-  { name: 'Coral→Gold', room: CORAL, to: GOLD, accent: COBALT },
+  { name: 'Sun', room: SUN_LIGHT, accent: INK_L, key: PAPER_L, ev: -0.3, deep: OCHRE },
+  { name: 'Coral→Gold', room: CORAL, to: GOLD, accent: COBALT, deep: EMBER },
 ]
 // placeholder media / categories
 export const CAT: Record<string, LCH> = { PRODUCT: COBALT, AI: MAGENTA, 'INTERNAL TOOLS': TANGERINE, 'CLIENT WEB': VIOLET, '3D': SUN }
@@ -100,7 +103,6 @@ const own = (i: number, t: number) => {
   return r.to ? mix(r.room, r.to, sm((t - S[i]) / (1 - S[i]))) : r.room // SHIPPED walks coral → gold to the end
 }
 const nextOf = (i: number, t: number) => (i < ROOMS.length - 1 ? own(i + 1, t) : (ROOMS[i].to ?? ROOMS[i].room))
-export const fogOf = (c: LCH): LCH => [Math.min(c[0] + 0.2, 0.86), c[1], c[2]] // the distance melts into colour, never white or black
 export const darker = (c: LCH): LCH => [c[0] * 0.8, c[1], c[2]]
 
 export type RoomState = { room: LCH; accent: LCH; key: LCH; next: LCH; ev: number; i: number; k: number }
@@ -125,6 +127,12 @@ export function roomAt(t: number): RoomState {
 }
 // The colour a doorway arch (or any fixed point) owns: its station's room, half/half exactly on a station start.
 export const roomOwn = (u: number) => own(Math.max(0, S.findLastIndex((s) => u >= s)), u)
+// 8.7 values: DEEP = the room hue at L 0.34 (fins, columns, floor runner), LIGHT = near-white tinted toward a hue (the opening ahead).
+export const deepOwn = (u: number): LCH => {
+  const i = Math.max(0, S.findLastIndex((s) => u >= s)), r = ROOMS[i]
+  return r.deep ?? [0.34, Math.min(r.room[1], 0.16), r.room[2]]
+}
+export const lightOf = (c: LCH): LCH => [0.95, Math.min(c[1], 0.05), c[2]]
 
 // Neutral type colours for canvas-drawn text (cards, captions) and the CSS fallbacks.
 export const T = { paper: PAPER, ink: INK, mist: MIST, secondary: '#55565E', mono: '#6B6C73', fogNear: 25, fogFar: 140 } as const

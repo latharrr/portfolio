@@ -1,8 +1,8 @@
 import { useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { stations } from '../data/content'
-import { darker, fogOf, lin, roomAt } from '../styles/palette'
+import { darker, lin, roomAt } from '../styles/palette'
 import { rig } from './CameraRig'
 
 const ss = THREE.MathUtils.smoothstep
@@ -24,12 +24,11 @@ const O = new THREE.Vector3(), neg = new THREE.Vector3()
 const right = new THREE.Vector3(), up = new THREE.Vector3(), m = new THREE.Matrix4()
 
 // 8.6 Light Rooms: a hemisphere in the room colour fills everything; a low accent-coloured key casts the shadows,
-// so they tint toward the complement. Fog and background are the room colour lifted; all crossfade in OKLCH (palette.ts).
+// so they tint toward the complement (fog and background: Sky.tsx); all crossfade in OKLCH (palette.ts).
 // The shadow box rides with the camera (centred ~15 m ahead) and snaps to whole texels, so shadow edges don't swim.
 export function Sun() {
   const sun = useRef<THREE.DirectionalLight>(null!)
   const hemi = useRef<THREE.HemisphereLight>(null!)
-  const scene = useThree((s) => s.scene)
   useFrame(({ camera }) => {
     const r = roomAt(rig.t)
     const [e, a] = angAt(rig.t)
@@ -49,9 +48,6 @@ export function Sun() {
     s.color.setRGB(...lin(r.key))
     hemi.current.color.setRGB(...lin(r.room))
     hemi.current.groundColor.setRGB(...lin(darker(r.room)))
-    const fog = lin(fogOf(r.room))
-    ;(scene.fog as THREE.Fog).color.setRGB(...fog)
-    ;(scene.background as THREE.Color).setRGB(...fog)
   })
   return (
     <>

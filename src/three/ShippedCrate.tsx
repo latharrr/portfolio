@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Billboard, RoundedBox, Text } from '@react-three/drei'
+import { Billboard, ContactShadows, RoundedBox, Text } from '@react-three/drei'
 import plex from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff?url'
 import gsap from 'gsap'
 import { CRATE, CRATE_SIZE as S, CRATE_YAW, END_DIR, rig } from './CameraRig'
@@ -17,8 +17,13 @@ const OPEN_AT = 0.97
 const BODY_H = S * 0.84
 const GAP = 0.14 // lid lift: the warm light escapes through this
 const BACK = CRATE.clone().addScaledVector(END_DIR, 1.8).setY(S + 1.6)
-const metal = new THREE.MeshStandardMaterial({ color: '#EDE3D2', roughness: 0.6 }) // birch
-const seam = new THREE.MeshStandardMaterial({ color: '#D6C7AE', roughness: 0.75 }) // plank bands
+// pale birch, almost Paper, with a little self-light so the orange room light doesn't turn it orange too
+const metal = new THREE.MeshStandardMaterial({ color: '#F4EEE4', emissive: '#F4EEE4', emissiveIntensity: 0.3, roughness: 0.6 })
+const seam = new THREE.MeshStandardMaterial({ color: '#DCCFBA', roughness: 0.75 }) // plank bands
+const NAVY = '#1B2440' // stencil + corner brackets
+const bracket = new THREE.MeshStandardMaterial({ color: NAVY, roughness: 0.4, metalness: 0.6 })
+// ✓ outline: a fatter white tube drawn back-faces only, so a thin rim shows round the cobalt mark
+const tickRim = new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(0.84), side: THREE.BackSide, transparent: true, opacity: 0 })
 // Glow kept to ≤ 1.5× white (half the old 3×), so with the finale bloom threshold (Effects.tsx) it never clips.
 const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(), toneMapped: false }) // room colour ×1.5, per frame
 // cobalt self-light keeps the mark cobalt under the golden-hour key and the warm spill (lit alone it reads brown)
@@ -86,7 +91,7 @@ const checkGeo = (() => {
   const [a, b, c] = [new THREE.Vector3(-0.24, 0.02, 0), new THREE.Vector3(-0.07, -0.16, 0), new THREE.Vector3(0.26, 0.22, 0)]
   path.add(new THREE.LineCurve3(a, b))
   path.add(new THREE.LineCurve3(b, c))
-  return new THREE.TubeGeometry(path, 48, 0.05, 12, false)
+  return [new THREE.TubeGeometry(path, 48, 0.05, 12, false), new THREE.TubeGeometry(path, 48, 0.066, 12, false)]
 })()
 
 const bands = [0.12, BODY_H / 2, BODY_H - 0.06] // seam heights on the body
@@ -109,7 +114,7 @@ export function ShippedCrate() {
       .to(spill.uniforms.uGain, { value: 0.16, duration: 1.2, ease: 'expo.out' }, 0.1)
       .to(sparks.uniforms.uBurst, { value: 1, duration: 2.4, ease: 'expo.out' }, 0.2)
       .to(ck.position, { y: BODY_H + 0.95, duration: 1.1, ease: 'expo.out' }, 0.35)
-      .to(tick, { opacity: 1, duration: 0.5 }, 0.35)
+      .to([tick, tickRim], { opacity: 1, duration: 0.5 }, 0.35)
     return () => void tl.revert()
   }, [tl])
   useFrame((_, dt) => {
@@ -125,7 +130,6 @@ export function ShippedCrate() {
     spill.uniforms.uColor.value.setRGB(...room)
     warm.color.setRGB(...room).multiplyScalar(1.5)
     l0.current.color.setRGB(...room)
-    l1.current.color.setRGB(...room)
     // soft pulse once settled
     check.current!.scale.setScalar(tl.progress() >= 1 && !reduced ? 1 + Math.sin(performance.now() / 420) * 0.06 : 1)
   })
@@ -133,12 +137,19 @@ export function ShippedCrate() {
   return (
     <group position={[CRATE.x, 0, CRATE.z]} rotation={[0, CRATE_YAW, 0]}>
       <RoundedBox args={[S, BODY_H, S]} radius={0.05} smoothness={3} position-y={BODY_H / 2} material={metal} castShadow receiveShadow />
+      <ContactShadows position-y={0.012} scale={S * 2.2} resolution={256} far={1.2} blur={2.4} opacity={0.6} frames={1} />
       {/* stencil on the two faces the camera sees (-z, +x in crate space) */}
       {([[0, -S / 2 - 0.004, Math.PI], [S / 2 + 0.004, 0, Math.PI / 2]] as const).map(([x, z, ry]) => (
-        <Text key={ry} font={plex} fontSize={0.13} letterSpacing={0.12} lineHeight={1.2} textAlign="center" color={INK} position={[x, BODY_H * 0.3, z]} rotation-y={ry}>
+        <Text key={ry} font={plex} fontSize={0.13} letterSpacing={0.12} lineHeight={1.2} textAlign="center" color={NAVY} position={[x, BODY_H * 0.3, z]} rotation-y={ry}>
           {'SHIPPED\n2026'}
         </Text>
       ))}
+      {/* navy metal caps on the body's 8 corners */}
+      {[0.09, BODY_H - 0.09].flatMap((y) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => (
+        <mesh key={`${y}${sx}${sz}`} position={[sx * (S / 2 - 0.08), y, sz * (S / 2 - 0.08)]} material={bracket} castShadow>
+          <boxGeometry args={[0.18, 0.18, 0.18]} />
+        </mesh>
+      ))))}
       {bands.map((y) => (
         <mesh key={y} position-y={y} material={seam}>
           <boxGeometry args={[S + 0.012, 0.018, S + 0.012]} />
@@ -161,11 +172,12 @@ export function ShippedCrate() {
       <points position-y={BODY_H} geometry={sparkGeo} material={sparks} frustumCulled={false} />
       <group ref={check} position={[0.6, BODY_H - 0.2, -0.6]}>{/* over the corner nearest the camera: the tipped lid hides anything above the middle */}
         <Billboard>
-          <mesh geometry={checkGeo} material={tick} castShadow />
+          <mesh geometry={checkGeo[0]} material={tick} castShadow />
+          <mesh geometry={checkGeo[1]} material={tickRim} />
         </Billboard>
       </group>
       <pointLight ref={l0} position-y={BODY_H + 0.5} intensity={2.1} distance={6} />
-      <pointLight position={BACK.clone().sub(CRATE).setY(S + 1.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), -CRATE_YAW)} ref={l1} intensity={20} distance={10} />
+      <pointLight position={BACK.clone().sub(CRATE).setY(S + 1.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), -CRATE_YAW)} ref={l1} color="#FFE6BF" intensity={28} distance={10} />{/* sun rim from behind */}
     </group>
   )
 }
