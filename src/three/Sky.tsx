@@ -1,11 +1,13 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { T } from '../styles/tokens'
+import { fogOf, lin, roomAt } from '../styles/palette'
+import { rig } from './CameraRig'
 
-// Painted daylight dome: #DDE2E8 at the horizon to #F6F7F8 at the zenith, drawn at the far plane (xyww) around the camera.
+// Painted dome: the room's fog colour at the horizon rising into the NEXT room's colour overhead (a hint of what's
+// ahead), drawn at the far plane (xyww) around the camera.
 const mat = new THREE.ShaderMaterial({
-  uniforms: { uH: { value: new THREE.Color(T.skyHorizon) }, uZ: { value: new THREE.Color(T.skyZenith) } },
+  uniforms: { uH: { value: new THREE.Color() }, uZ: { value: new THREE.Color() } },
   vertexShader: /* glsl */ `
     varying vec3 vD;
     void main() { vD = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; }`,
@@ -19,6 +21,11 @@ const geo = new THREE.SphereGeometry(10, 32, 16)
 
 export function Sky() {
   const m = useRef<THREE.Mesh>(null!)
-  useFrame(({ camera }) => void m.current.position.copy(camera.position))
+  useFrame(({ camera }) => {
+    m.current.position.copy(camera.position)
+    const r = roomAt(rig.t)
+    mat.uniforms.uH.value.setRGB(...lin(fogOf(r.room)))
+    mat.uniforms.uZ.value.setRGB(...lin(r.next))
+  })
   return <mesh ref={m} geometry={geo} material={mat} renderOrder={-1} frustumCulled={false} />
 }

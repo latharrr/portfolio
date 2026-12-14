@@ -1,38 +1,39 @@
 import { useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { stations } from '../data/content'
-import { moods, type Mood } from '../styles/tokens'
+import { darker, fogOf, lin, roomAt } from '../styles/palette'
 import { rig } from './CameraRig'
 
 const ss = THREE.MathUtils.smoothstep
 const R = 30 // half-size of the shadow box, m: covers the corridor ~45 m ahead of the lens
 const MAP = 2048
 const TEXEL = (2 * R) / MAP
-const cA = new THREE.Color(), cB = new THREE.Color()
-
-// Station mood at camera fraction t: each station's light crossfades in over the 3% of the line before its start.
-function moodAt(t: number) {
+// Key-light direction per station (el/az in degrees, az 0 = from the line's start, +x side); crossfades like the rooms.
+const ANG = [[14, 60], [55, 30], [62, -20], [11, -70], [70, 10], [7, 80]]
+function angAt(t: number) {
   let i = 0
   while (i < stations.length - 1 && t >= stations[i + 1].start - 0.03) i++
   const k = i ? ss(t, stations[i].start - 0.03, stations[i].start + 0.01) : 1
-  const a: Mood = moods[Math.max(0, i - 1)], b = moods[i]
-  const l = THREE.MathUtils.lerp
-  return { el: l(a.el, b.el, k), az: l(a.az, b.az, k), i: l(a.i, b.i, k), hemi: l(a.hemi, b.hemi, k), color: cA.set(a.color).lerp(cB.set(b.color), k) }
+  const a = ANG[Math.max(0, i - 1)], b = ANG[i]
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]
 }
 
 const dir = new THREE.Vector3(), fwd = new THREE.Vector3(), c = new THREE.Vector3()
 const O = new THREE.Vector3(), neg = new THREE.Vector3()
 const right = new THREE.Vector3(), up = new THREE.Vector3(), m = new THREE.Matrix4()
 
-// One sun, soft PCF shadows. The shadow box rides with the camera (centred ~15 m ahead) and snaps to whole
-// shadow-map texels in the light's frame, so the shadow edges don't swim as the camera walks.
+// 8.6 Light Rooms: a hemisphere in the room colour fills everything; a low accent-coloured key casts the shadows,
+// so they tint toward the complement. Fog and background are the room colour lifted; all crossfade in OKLCH (palette.ts).
+// The shadow box rides with the camera (centred ~15 m ahead) and snaps to whole texels, so shadow edges don't swim.
 export function Sun() {
   const sun = useRef<THREE.DirectionalLight>(null!)
   const hemi = useRef<THREE.HemisphereLight>(null!)
+  const scene = useThree((s) => s.scene)
   useFrame(({ camera }) => {
-    const md = moodAt(rig.t)
-    const el = THREE.MathUtils.degToRad(md.el), az = THREE.MathUtils.degToRad(md.az)
+    const r = roomAt(rig.t)
+    const [e, a] = angAt(rig.t)
+    const el = THREE.MathUtils.degToRad(e), az = THREE.MathUtils.degToRad(a)
     dir.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az))
     camera.getWorldDirection(fwd).setY(0).normalize()
     c.copy(camera.position).addScaledVector(fwd, 15).setY(0)
@@ -45,17 +46,19 @@ export function Sun() {
     s.position.copy(c).addScaledVector(dir, 60)
     s.target.position.copy(c)
     s.target.updateMatrixWorld()
-    s.intensity = md.i
-    s.color.copy(md.color)
-    hemi.current.intensity = 0.9 * md.hemi
+    s.color.setRGB(...lin(r.key))
+    hemi.current.color.setRGB(...lin(r.room))
+    hemi.current.groundColor.setRGB(...lin(darker(r.room)))
+    const fog = lin(fogOf(r.room))
+    ;(scene.fog as THREE.Fog).color.setRGB(...fog)
+    ;(scene.background as THREE.Color).setRGB(...fog)
   })
   return (
     <>
-      <hemisphereLight ref={hemi} args={['#EAF0F7', '#D6D2CB', 0.9]} />
+      <hemisphereLight ref={hemi} intensity={1.6} />
       <directionalLight
         ref={sun}
-        color="#FFF4E5"
-        intensity={2.2}
+        intensity={0.6}
         castShadow
         shadow-mapSize={[MAP, MAP]}
         shadow-radius={6}

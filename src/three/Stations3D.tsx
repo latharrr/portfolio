@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
-import { Text } from '@react-three/drei'
+import { RoundedBox, Text } from '@react-three/drei'
 import { easing } from 'maath'
 import * as THREE from 'three'
 import sora from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
@@ -10,7 +10,7 @@ import { useStore } from '../store/useStore'
 import { isMobile } from '../lib/device'
 import { lineAt, probes, rig } from './CameraRig'
 import { frame } from './Corridor'
-import { T } from '../styles/tokens'
+import { COBALT, INK as INK_HEX, LIME, PAPER, PEACH, T, VIOLET, hex } from '../styles/palette'
 
 const L = LINE_LENGTH_M
 const M = (i: number) => stations[i].start * L
@@ -18,7 +18,7 @@ const camM = () => rig.t * L
 const ss = THREE.MathUtils.smoothstep
 const fwd = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
 
-// ---------- 6.1 ABOUT: matte plaster bust (placeholder) on a navy plinth, left of the path, turning slowly ----------
+// ---------- 6.1 ABOUT: matte cobalt bust (placeholder, the complement of tangerine) on a white plinth, left of the path, turning slowly ----------
 // Lathe profile [radius, height]: shoulders, neck, head.
 const PROFILE = [[0, 0], [0.95, 0], [1.02, 0.22], [0.92, 0.48], [0.58, 0.72], [0.3, 0.84], [0.26, 1.02], [0.34, 1.16],
   [0.42, 1.36], [0.45, 1.56], [0.42, 1.76], [0.32, 1.92], [0.15, 2.02], [0, 2.04]].map(([x, y]) => new THREE.Vector2(x, y))
@@ -37,18 +37,18 @@ export function AboutBust() {
   return (
     <group ref={g} position={[at.x, 1.3, at.z]} scale={0.95}>
       <mesh ref={bust} geometry={geo} scale={[1, 1, 0.72]} castShadow receiveShadow>
-        <meshStandardMaterial color="#ECE9E3" roughness={0.92} />
+        <meshStandardMaterial color={hex(COBALT)} emissive={hex(COBALT)} emissiveIntensity={0.12} roughness={0.85} />
       </mesh>
       {/* plinth: floor to the bust's base */}
       <mesh position-y={-1.3 / 0.95 / 2} castShadow receiveShadow>
         <boxGeometry args={[2.2, 1.3 / 0.95, 1.7]} />
-        <meshStandardMaterial color={T.navy} roughness={0.6} />
+        <meshStandardMaterial color={PAPER} roughness={0.85} />
       </mesh>
     </group>
   )
 }
 
-// ---------- 6.2 STACK: tag cloud of white pills (selected: navy), filtered by the chip ----------
+// ---------- 6.2 STACK: tag cloud of white pills (selected: lime, ink text, a lime ring on the floor below), filtered by the chip ----------
 const FS = 0.2 // font size, m (Plex Mono: 0.6 em advance)
 const PILL_H = 0.56
 function stadium<T extends THREE.Path>(path: T, w: number, h: number) {
@@ -65,9 +65,9 @@ function edgeGeo(w: number) {
 }
 const S0 = M(2)
 const S1 = M(3)
-const NAVY = new THREE.Color(T.navy)
-const WHITE = new THREE.Color('#ffffff')
-const INK = new THREE.Color(T.ink)
+// whites kept just under the bloom threshold (0.85): only the light panels glow
+const HOT = new THREE.Color(hex(LIME)).multiplyScalar(0.95)
+const WHITE = new THREE.Color().setScalar(0.82)
 // Golden-angle spread on the screen plane plus 0–9 m of depth, then relaxed (below). 18 tags at most.
 const TAGS = stack.tags.slice(0, 18).map((t, i, all) => {
   const a = i * 2.39996
@@ -123,6 +123,9 @@ const pos = new THREE.Vector3()
 const tan = new THREE.Vector3()
 const local = new THREE.Vector3()
 const unspin = new THREE.Quaternion()
+const c = new THREE.Vector3()
+let n = 0
+const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex(LIME)).multiplyScalar(2.2), transparent: true, depthWrite: false, toneMapped: false })
 
 export function StackTags() {
   const root = useRef<THREE.Group>(null!)
@@ -133,10 +136,11 @@ export function StackTags() {
   const geos = useMemo(() => TAGS.map((t) => [pillGeo(t.w), edgeGeo(t.w)]), [])
   const mats = useMemo(() => TAGS.map(() => ({
     fill: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }),
-    edge: new THREE.MeshBasicMaterial({ color: T.navy, transparent: true, depthWrite: false }),
+    edge: new THREE.MeshBasicMaterial({ color: INK_HEX, transparent: true, depthWrite: false }),
     text: undefined as THREE.MeshBasicMaterial | undefined,
   })), [])
 
+  const ring = useRef<THREE.Mesh>(null!)
   useFrame(({ camera, clock }, dt) => {
     const m = camM()
     const r = root.current
@@ -177,11 +181,17 @@ export function StackTags() {
       const k = mats[i]
       const h = (st.o - 0.2) / 0.8
       const a = show * (0.45 + 0.55 * h) * ss(pos.distanceTo(camera.position), 3, 5) // dimmed tags stay legible on the light scene
-      k.fill.color.copy(WHITE).lerp(NAVY, h)
+      k.fill.color.copy(WHITE).lerp(HOT, h)
       k.fill.opacity = 0.94 * a
       k.edge.opacity = 0.1 * a * (1 - h)
-      if (k.text) (k.text.color.copy(INK).lerp(WHITE, h), (k.text.opacity = a))
+      if (k.text) k.text.opacity = a
+      if (hot) n++, c.add(local.set(-t.x, 0, t.z - HOT_Z))
     })
+    // lime ring light on the floor under the selected cluster
+    ring.current.position.set(c.x / Math.max(n, 1), -r.position.y + 0.02, c.z / Math.max(n, 1))
+    ;(ring.current.material as THREE.MeshBasicMaterial).opacity = show
+    c.set(0, 0, 0)
+    n = 0
   })
 
   const over = (e: ThreeEvent<PointerEvent>, i: number) => {
@@ -200,10 +210,13 @@ export function StackTags() {
           <mesh geometry={geos[i][1]} material={mats[i].edge} position-z={0.005} />
           <Text font={plex} fontSize={FS} anchorX="center" anchorY="middle" position-z={0.01}>
             {t.name}
-            <meshBasicMaterial ref={(el) => void (el && (mats[i].text = el))} color={T.ink} transparent depthWrite={false} />
+            <meshBasicMaterial ref={(el) => void (el && (mats[i].text = el))} color={INK_HEX} transparent depthWrite={false} />
           </Text>
         </group>
       ))}
+      <mesh ref={ring} rotation-x={-Math.PI / 2} material={ringMat}>
+        <ringGeometry args={[2.1, 2.3, 64]} />
+      </mesh>
     </group>
   )
 }
@@ -231,7 +244,7 @@ function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
   g.roundRect(x, y, w, h, r)
 }
 
-// Card face drawn to a canvas: paper fill, navy badge (initials until a logo file exists), org, role, dates, body, link.
+// Card face drawn to a canvas: paper fill, ink badge (initials until a logo file exists), org, role, dates, body, link.
 function cardTexture(i: number) {
   const e = experience[i]
   const c = document.createElement('canvas')
@@ -253,7 +266,7 @@ function cardTexture(i: number) {
     g.lineWidth = 2
     g.stroke()
     rr(g, pad, pad, 88, 88, 18)
-    g.fillStyle = T.navy
+    g.fillStyle = INK_HEX
     g.fill()
     if (logo) g.drawImage(logo, pad + 14, pad + 14, 60, 60)
     else {
@@ -284,7 +297,7 @@ function cardTexture(i: number) {
     y = wrap(g, e.body, pad, y + 52, W - pad * 2, 34)
     if (e.link) {
       g.font = '500 20px "IBM Plex Mono"'
-      g.fillStyle = T.navy
+      g.fillStyle = INK_HEX
       g.fillText(`${e.link.label} ↗`, pad, y + 14)
     }
     tex.needsUpdate = true
@@ -313,7 +326,7 @@ export function ExperienceCards() {
   const root = useRef<THREE.Group>(null!)
   const cards = useRef<THREE.Group[]>([])
   probes.cards = cards.current
-  const looks = useRef<{ face: THREE.MeshBasicMaterial; line: THREE.MeshBasicMaterial }[]>([])
+  const looks = useRef<{ face: THREE.MeshBasicMaterial; line: THREE.MeshBasicMaterial; shade: THREE.MeshBasicMaterial }[]>([])
   const k = useMemo(() => CARDS.map(() => ({ b: 0.5 })), [])
   const faces = useMemo(() => CARDS.map((_, i) => new THREE.MeshBasicMaterial({ map: cardTexture(i), alphaTest: 0.5 })), [])
 
@@ -331,10 +344,11 @@ export function ExperienceCards() {
       easing.dampAngle(g.rotation, 'y', target, 0.45, dt)
       easing.damp(k[i], 'b', on ? 1 : 0.5, 0.35, dt)
       const l = looks.current[i]
-      // paper under a little less light off focus (0.9 keeps the white below the bloom threshold)
-      l.face.color.setScalar(0.8 + 0.1 * (k[i].b - 0.5) * 2)
-      // a thin warm line on top of the card in focus
+      // paper under a little less light off focus (≤ 0.84 keeps the white below the bloom threshold)
+      l.face.color.setScalar(0.8 + 0.04 * (k[i].b - 0.5) * 2)
+      // the card in focus: a peach top edge and a peach offset shadow
       l.line.opacity = (k[i].b - 0.5) * 2
+      l.shade.opacity = 0.9 * l.line.opacity
     })
   })
 
@@ -347,14 +361,42 @@ export function ExperienceCards() {
           </mesh>
           <Text font={sora} fontSize={0.92} letterSpacing={-0.02} anchorX="center" anchorY="bottom" position={[0, -CH / 2 + 0.1, 0.01]}>
             {c.e.ghost}
-            <meshBasicMaterial color={T.ink} transparent opacity={0.06} depthWrite={false} />
+            <meshBasicMaterial color={hex(VIOLET)} transparent opacity={0.15} depthWrite={false} />
           </Text>
-          <mesh position={[0, CH / 2 - 0.06, 0.012]}>
-            <planeGeometry args={[CW - 0.5, 0.02]} />
-            <meshBasicMaterial ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], line: el }))} color={T.accent} transparent opacity={0} depthWrite={false} />
+          <mesh position={[0, CH / 2 - 0.05, 0.012]}>
+            <planeGeometry args={[CW - 0.3, 0.06]} />
+            <meshBasicMaterial ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], line: el }))} color={hex(PEACH)} transparent opacity={0} depthWrite={false} />
+          </mesh>
+          <mesh position={[0.14, -0.14, -0.03]}>
+            <planeGeometry args={[CW, CH]} />
+            <meshBasicMaterial ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], shade: el }))} color={hex(PEACH)} transparent opacity={0} depthWrite={false} />
           </mesh>
         </group>
       ))}
+    </group>
+  )
+}
+
+// ---------- 8.6 WORK: the empty stretch of the hall gets a subject: matte cobalt rounded cubes stacked like shipped
+// products, right of the line before the wall starts (171 m), so the camera arcs past it. ----------
+const SCULPT_M = 170
+const BLOCKS: [number, number, number, number][] = [ // size, x, z, yaw — stacked bottom up
+  [2.2, 0, 0, 0.2], [1.7, 0.25, -0.15, -0.35], [1.3, -0.15, 0.1, 0.5], [0.95, 0.1, 0, -0.15],
+]
+const cobaltMat = new THREE.MeshStandardMaterial({ color: hex(COBALT), emissive: hex(COBALT), emissiveIntensity: 0.12, roughness: 0.85 }) // a little self-light so the yellow-lit underside stays blue
+export function WorkSculpture() {
+  const g = useRef<THREE.Group>(null!)
+  const { p, side, yaw } = frame(SCULPT_M / L)
+  const at = p.addScaledVector(side, isMobile ? 3.6 : 6.5)
+  useFrame(() => void (g.current.visible = Math.abs(camM() - SCULPT_M) < 50))
+  let y = 0
+  return (
+    <group ref={g} position={[at.x, 0, at.z]} rotation-y={yaw}>
+      {BLOCKS.map(([s, x, z, r], i) => {
+        const cy = y + s / 2
+        y += s
+        return <RoundedBox key={i} args={[s, s, s]} radius={s * 0.16} smoothness={4} position={[x, cy, z]} rotation-y={r} material={cobaltMat} castShadow receiveShadow />
+      })}
     </group>
   )
 }

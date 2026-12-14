@@ -13,7 +13,7 @@ import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { hud } from '../ui/hud'
 import { lineAt, rig } from './CameraRig'
-import { T } from '../styles/tokens'
+import { COBALT, INK, PAPER, T, hex } from '../styles/palette'
 
 // WORK wall: one plane tilted 12° side to side under the camera's S-bend. The 14 projects sit once each in a 7-row × 2-col
 // core block whose first row is 3 m ahead of the WORK landing (WORK_LAND); the rest of the hall is filler: blurred,
@@ -102,8 +102,14 @@ const fillerMat = (map: THREE.Texture) => new THREE.ShaderMaterial({
 // Hover/FLIP tile: the print (or its playing video) in its white mount, lifted off the wall; its shadow grows with the lift.
 const overlayMat = new THREE.MeshBasicMaterial({ map: null })
 const mountGeo = new THREE.BoxGeometry(TW + 2 * MAT, 0.03, TH + 2 * MAT).translate(0, -0.016, 0)
-const mountMat = new THREE.MeshStandardMaterial({ color: '#F7F6F3', roughness: 0.85 })
-const labelMat = new THREE.MeshBasicMaterial({ color: '#ffffff' })
+const mountMat = new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.85 })
+const labelMat = new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(0.84) }) // under the 0.85 bloom threshold
+// Ink frame around the white mount: a slightly larger slab just behind it, so a 4 cm ink edge shows all round.
+const FR = 0.04
+const frameMat = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.6 })
+const frameGeo = new THREE.BoxGeometry(TW + 2 * (MAT + FR), 0.03, TH + 2 * (MAT + FR)).translate(0, -0.024, 0)
+// The hovered tile's shadow on the wall turns cobalt (the complement of the yellow gallery).
+const shadeMat = new THREE.MeshBasicMaterial({ color: hex(COBALT), transparent: true, opacity: 0, depthWrite: false })
 
 type Vid = { el: HTMLVideoElement; tex: THREE.VideoTexture }
 const vids = new Map<string, Vid>()
@@ -127,11 +133,14 @@ export function Wall() {
     return projects.map((_, j) => {
       posters[j].colorSpace = THREE.SRGBColorSpace
       posters[j].anisotropy = 8
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: posters[j], color: new THREE.Color(0.92, 0.92, 0.92), transparent: true }))
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: posters[j], color: new THREE.Color().setScalar(0.84), transparent: true }))
       m.position.copy(tiles[j].local)
       const mount = new THREE.Mesh(mountGeo, mountMat)
       mount.castShadow = mount.receiveShadow = true
       mount.raycast = () => {}
+      const fr = new THREE.Mesh(frameGeo, frameMat)
+      fr.raycast = () => {}
+      mount.add(fr)
       m.add(mount)
       m.userData.j = j
       return m
@@ -148,7 +157,7 @@ export function Wall() {
   }, [posters])
   const slots = useMemo(
     () => Array.from({ length: 3 }, () => {
-      const m = new THREE.Mesh(meshes[0].geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.92, 0.92, 0.92) }))
+      const m = new THREE.Mesh(meshes[0].geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(0.84) }))
       m.visible = false
       return Object.assign(m, { tile: null as Tile | null })
     }),
@@ -158,6 +167,10 @@ export function Wall() {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), overlayMat)
     const mount = new THREE.Mesh(new THREE.BoxGeometry(TW + 2 * MAT, TH + 2 * MAT, 0.03).translate(0, 0, -0.016), mountMat)
     mount.castShadow = true
+    mount.add(new THREE.Mesh(new THREE.BoxGeometry(TW + 2 * (MAT + FR), TH + 2 * (MAT + FR), 0.03).translate(0, 0, -0.024), frameMat))
+    const shade = new THREE.Mesh(new THREE.PlaneGeometry(TW + 2 * (MAT + FR), TH + 2 * (MAT + FR)), shadeMat)
+    shade.name = 'shade'
+    mount.add(shade)
     m.add(mount)
     m.visible = false
     m.renderOrder = 10
@@ -269,6 +282,8 @@ export function Wall() {
       overlay.position.copy(P)
       overlay.quaternion.copy(Q_TILE)
       overlay.scale.setScalar(1 + 0.02 * s.h)
+      overlay.children[0].getObjectByName('shade')!.position.set(0.1 * s.h, -0.1 * s.h, -0.15 * s.h - 0.003) // down on the wall, offset with the lift
+      shadeMat.opacity = 0.85 * s.h
       if (s.flip.v > 0) {
         // FLIP: fly to a camera-facing plane 1 m ahead that covers the viewport
         const d = 1
@@ -310,7 +325,7 @@ export function Wall() {
       <group matrixAutoUpdate={false} matrix={WALL}>
         {/* the gallery wall the prints hang on: light grey, takes their shadows */}
         <mesh geometry={gridGeo} position-y={-0.04} receiveShadow>
-          <meshStandardMaterial color="#E6E8EB" roughness={0.9} />
+          <meshStandardMaterial color="#C9C7C2" roughness={0.85} />{/* paper a stop down: under the full yellow flood it stays yellow, not cream */}
         </mesh>
         {meshes.map((m, j) => (
           <primitive key={m.uuid} object={m}>
@@ -320,7 +335,7 @@ export function Wall() {
               <mesh ref={(o: THREE.Mesh | null) => void (o && (caps[j][2] = o).layers.set(CAPTION_LAYER))} material={labelMat} position-z={-0.002}>
                 <planeGeometry args={[1, 1]} />
               </mesh>
-              <Text ref={(o: THREE.Object3D | null) => void (o && (caps[j][0] = o).layers.set(CAPTION_LAYER))} font={sora} fontSize={0.15} lineHeight={1.05} maxWidth={0.4 * TW} anchorX="left" anchorY="bottom" color={T.ink}
+              <Text ref={(o: THREE.Object3D | null) => void (o && (caps[j][0] = o).layers.set(CAPTION_LAYER))} font={sora} fontSize={0.15} lineHeight={1.05} maxWidth={0.4 * TW} anchorX="left" anchorY="bottom" color={INK}
                 onSync={(m: { textRenderInfo?: { blockBounds: number[] } }) => {
                   const b = m.textRenderInfo?.blockBounds ?? [0, 0, 0.4 * TW, 0.16]
                   const top = b[3] + 0.05 + 0.08 // title, gap, sub line

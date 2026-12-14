@@ -4,7 +4,7 @@ import { Center, Float, MeshTransmissionMaterial, Text3D } from '@react-three/dr
 import * as THREE from 'three'
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { T } from '../styles/tokens'
+import { INK, PAPER, SUN, hex } from '../styles/palette'
 import { isMobile } from '../lib/device'
 import { LINE_LENGTH_M } from '../data/content'
 import { handoff, heroAnchor } from '../lib/handoff'
@@ -49,7 +49,7 @@ function dissolvable(m: THREE.Material | null) {
 
 // 1.5k warm-grey dust motes in one draw call (normal blending on the light scene): 70% sit faintly on the "?" surface, 30% drift; all tween onto the cube's edges.
 const ptsMat = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uAlpha: { value: 0 }, uSize: { value: 60 }, uDust: { value: new THREE.Color(T.dust) }, uNavy: { value: new THREE.Color(T.navy) } },
+  uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uAlpha: { value: 0 }, uSize: { value: 60 }, uDust: { value: new THREE.Color(hex(SUN)) }, uNavy: { value: new THREE.Color(INK) } },
   vertexShader: /* glsl */ `
     uniform float uTime, uMorph, uAlpha, uSize;
     attribute vec3 aCube; attribute float aRand, aDust;
@@ -118,9 +118,9 @@ const beamsGeo = mergeGeometries(
     return new THREE.BoxGeometry(...(size as [number, number, number])).translate(...(at as [number, number, number]))
   }),
 )
-const beamsMat = new THREE.MeshStandardMaterial({ color: T.arch, roughness: 0.8, transparent: true, opacity: 0 })
+const beamsMat = new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.85, transparent: true, opacity: 0 })
 const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(CUBE + BEAM, CUBE + BEAM, CUBE + BEAM))
-const edgesMat = new THREE.LineBasicMaterial({ color: T.navy, transparent: true, opacity: 0 })
+const edgesMat = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0 })
 
 const mouse = { x: 0, y: 0 }
 const tan = new THREE.Vector3()
@@ -135,6 +135,7 @@ export function Hero() {
   const cube = useRef<THREE.Group>(null!)
   const glyph = useRef<THREE.Mesh>(null!)
   const beams = useRef<THREE.Mesh>(null!)
+  const rim = useRef<THREE.PointLight>(null!)
   // the transmission pass re-renders the scene every frame: mount the glass only while the hero is on screen
   const [live, setLive] = useState(true)
   const glass = useCallback((m: unknown) => dissolvable(m as THREE.Material | null), [])
@@ -169,6 +170,9 @@ export function Hero() {
     const u = Math.min(t, PARK) + AHEAD_M / LINE_LENGTH_M
     lineAt(u, root.current.position, tan).setY(2.5)
     root.current.rotation.y = Math.atan2(tan.x, tan.z) + Math.PI
+    // sun-yellow rim from behind and above the "?"; fades by intensity (hiding a light recompiles every shader)
+    rim.current.position.copy(root.current.position).addScaledVector(tan, 2.2).setY(4.4)
+    rim.current.intensity = 30 * (1 - ss(t, 0.06, 0.12))
 
     // mouse parallax: first-order damp, λ 3
     const tr = tilt.current.rotation
@@ -200,6 +204,8 @@ export function Hero() {
   })
 
   return (
+    <>
+    <pointLight ref={rim} color={hex(SUN)} intensity={0} distance={9} decay={2} />
     <group ref={root}>
       <group ref={tilt}>
         <Float speed={1} rotationIntensity={0.15} floatIntensity={0.3}>
@@ -215,7 +221,7 @@ export function Hero() {
                     roughness={0.15}
                     chromaticAberration={0.02}
                     ior={1.3}
-                    color={T.paper}
+                    color={PAPER}
                     resolution={isMobile ? 256 : 512}
                     samples={isMobile ? 4 : 10}
                   />
@@ -231,5 +237,6 @@ export function Hero() {
         <lineSegments geometry={edgesGeo} material={edgesMat} />
       </group>
     </group>
+    </>
   )
 }

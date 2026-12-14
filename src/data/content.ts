@@ -5,7 +5,7 @@ export const SCROLL_VH = 981 // 900 × 1.09: WORK scrolls at 0.75× (lib/lenis.t
 export const WORK_LAND = 0.63
 
 export const stations = [
-  // stations differ by light, not hue: see moods in styles/tokens.ts
+  // each station is a room of coloured light: see ROOMS in styles/palette.ts
   { id: 'home', n: '01', label: 'HOME', floor: 'THE QUESTION', start: 0 },
   { id: 'about', n: '02', label: 'ABOUT', floor: 'ABOUT', start: 0.1 },
   { id: 'stack', n: '03', label: 'STACK', floor: 'STACK', start: 0.22 },

@@ -3,15 +3,23 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { LINE_LENGTH_M, stations } from '../data/content'
 import { useStore } from '../store/useStore'
-import { lineAt } from './CameraRig'
-import { T } from '../styles/tokens'
+import { lineAt, rig } from './CameraRig'
+import { INK, PAPER, lin, roomOwn, type LCH } from '../styles/palette'
+import { isMobile } from '../lib/device'
 
 const SPACING_M = 8
 const HALL = [0.55, 0.82] // WORK: the corridor opens into a wide, tall hall
 const inHall = (u: number) => u >= HALL[0] && u <= HALL[1]
 export const dims = (u: number) => (inHall(u) ? { w: 11, h: 9 } : { w: 4, h: 6 }) // inner half-width, height
 const toU = (m: number) => m / LINE_LENGTH_M
-const ink = new THREE.Color(T.ink)
+const ink = new THREE.Color(INK)
+const paper = new THREE.Color(PAPER)
+// Light-panel colour: the room's hue, bright enough to clear the bloom threshold (0.85) even for deep blue.
+const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+export const panel = (l: LCH, out = new THREE.Color()) => {
+  const c = lin(l)
+  return out.setRGB(...c).multiplyScalar(Math.max(2.4, 1.1 / lum(c)))
+}
 
 // One portal per 8 m, plus one exactly on every station start .
 const starts: number[] = stations.slice(1).map((s) => s.start)
@@ -75,27 +83,77 @@ function Portals({ hall }: { hall: boolean }) {
   const body = useRef<THREE.InstancedMesh>(null!)
   const glow = useRef<THREE.InstancedMesh>(null!)
   useLayoutEffect(() => {
+    const c = new THREE.Color()
     list.forEach((a, i) => {
       const { p, yaw } = frame(a.u)
       place(body.current, i, p, yaw)
-      place(glow.current, i, p, yaw)
+      place(glow.current, i, p, yaw, 0, a.station ? 0 : 1) // doorway arches get their own split panel (Doorways)
+      glow.current.setColorAt(i, panel(roomOwn(a.u), c))
     })
     for (const m of [body, glow]) m.current.instanceMatrix.needsUpdate = true
+    glow.current.instanceColor!.needsUpdate = true
   }, [list, h, w])
   return (
     <>
       <instancedMesh ref={body} args={[geo[0], undefined, list.length]} castShadow receiveShadow>
-        <meshStandardMaterial color={T.arch} roughness={0.8} />
+        <meshStandardMaterial color={paper} roughness={0.85} />
       </instancedMesh>
-      {/* thin warm light line on the inner edge: the only emissive in the scene besides the finale */}
+      {/* the light panel recessed in each arch's inner frame, in its room's colour: this is what floods the corridor */}
       <instancedMesh ref={glow} args={[geo[1], undefined, list.length]}>
-        <meshStandardMaterial color={T.strip} emissive={T.strip} emissiveIntensity={1.2} roughness={0.6} />
+        <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
     </>
   )
 }
 
-// Krupowies-style rhythm: navy wall panels (the contrast anchor) with thin vertical fins every metre between portals.
+// One doorway per room change: the panel is split, the old room's colour on the left, the new one's on the right.
+function Doorways() {
+  const items = useMemo(
+    () =>
+      arches.filter((a) => a.station).map((a) => {
+        const { w, h } = dims(a.u)
+        const g = strip(w, h)
+        const pos = g.getAttribute('position')
+        const [l, r] = [panel(roomOwn(a.u - 1e-4)), panel(roomOwn(a.u))]
+        const col = new Float32Array(pos.count * 3)
+        for (let i = 0; i < pos.count; i++) (pos.getX(i) < 0 ? l : r).toArray(col, i * 3)
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+        return { ...frame(a.u), g, u: a.u }
+      }),
+    [],
+  )
+  return items.map(({ p, yaw, g, u }) => (
+    <mesh key={u} geometry={g} position={[p.x, 0, p.z]} rotation={[0, yaw, 0]}>
+      <meshBasicMaterial vertexColors toneMapped={false} />
+    </mesh>
+  ))
+}
+
+// Desktop: three point lights ride the nearest panels ahead of the camera, in their arch's room colour, so the
+// white walls actually flood with it. Always mounted (intensity 0 when idle): toggling lights recompiles shaders.
+const FLOOD = 3
+function Flood() {
+  const refs = useRef<THREE.PointLight[]>([])
+  const pts = useMemo(() => arches.map((a) => ({ ...a, m: a.u * LINE_LENGTH_M, at: frame(a.u).p.setY(dims(a.u).h * 0.75), c: new THREE.Color().setRGB(...lin(roomOwn(a.u))) })), [])
+  useFrame(() => {
+    const m = rig.t * LINE_LENGTH_M
+    const near = pts.filter((a) => a.m > m - 6 && a.m < m + 18).slice(0, FLOOD)
+    refs.current.forEach((L, k) => {
+      const a = near[k]
+      if (!a) return void (L.intensity = 0)
+      const d = a.m - m
+      L.position.copy(a.at)
+      L.color.copy(a.c)
+      L.intensity = 60 * ss(d, -6, -1) * (1 - ss(d, 10, 18)) * (inHall(a.u) ? 3 : 1)
+    })
+  })
+  return Array.from({ length: FLOOD }, (_, k) => (
+    <pointLight key={k} ref={(el) => void (el && (refs.current[k] = el))} intensity={0} distance={30} decay={2} />
+  ))
+}
+const ss = THREE.MathUtils.smoothstep
+
+// Krupowies-style rhythm: matte white wall panels with thin vertical fins every metre between portals; they take the room's light.
 const FIN_STEP = 1
 const slots = Array.from({ length: Math.floor(LINE_LENGTH_M * 0.95) }, (_, i) => toU(i * FIN_STEP + 0.5)).filter((u) =>
   arches.every((a) => Math.abs(a.u - u) > toU(0.9)),
@@ -120,11 +178,11 @@ function Walls() {
     <>
       <instancedMesh ref={fins} args={[undefined, undefined, slots.length * 2]} castShadow receiveShadow>
         <boxGeometry args={[0.6, 1, 0.06]} />
-        <meshStandardMaterial color={T.navy} roughness={0.6} />
+        <meshStandardMaterial color={paper} roughness={0.85} />
       </instancedMesh>
       <instancedMesh ref={panels} args={[undefined, undefined, slots.length * 2]} castShadow receiveShadow>
         <boxGeometry args={[0.1, 1, FIN_STEP + 0.02]} />
-        <meshStandardMaterial color={T.navy} roughness={0.6} />
+        <meshStandardMaterial color={paper} roughness={0.85} />
       </instancedMesh>
     </>
   )
@@ -135,6 +193,8 @@ export function Corridor() {
     <group>
       <Portals hall={false} />
       <Portals hall />
+      <Doorways />
+      {!isMobile && <Flood />}
       <Walls />
       <StationLines />
     </group>
