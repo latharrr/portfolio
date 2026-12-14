@@ -84,7 +84,7 @@ function Portals({ hall }: { hall: boolean }) {
   }, [list, h, w])
   return (
     <>
-      <instancedMesh ref={body} args={[geo[0], undefined, list.length]}>
+      <instancedMesh ref={body} args={[geo[0], undefined, list.length]} castShadow receiveShadow>
         <meshStandardMaterial color={T.arch} roughness={0.8} />
       </instancedMesh>
       {/* thin warm light line on the inner edge: the only emissive in the scene besides the finale */}
@@ -118,11 +118,11 @@ function Walls() {
   }, [])
   return (
     <>
-      <instancedMesh ref={fins} args={[undefined, undefined, slots.length * 2]}>
+      <instancedMesh ref={fins} args={[undefined, undefined, slots.length * 2]} castShadow receiveShadow>
         <boxGeometry args={[0.6, 1, 0.06]} />
         <meshStandardMaterial color={T.navy} roughness={0.6} />
       </instancedMesh>
-      <instancedMesh ref={panels} args={[undefined, undefined, slots.length * 2]}>
+      <instancedMesh ref={panels} args={[undefined, undefined, slots.length * 2]} castShadow receiveShadow>
         <boxGeometry args={[0.1, 1, FIN_STEP + 0.02]} />
         <meshStandardMaterial color={T.navy} roughness={0.6} />
       </instancedMesh>
