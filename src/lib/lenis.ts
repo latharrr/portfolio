@@ -59,7 +59,7 @@ function clampWheel(d: { deltaY: number; event: Event }) {
 }
 // Soft snap: 400 ms after the last input, a rest within ±1.5% of a station start eases onto it.
 function snap() {
-  if (snapped || !lenis.limit || lenis.isScrolling || performance.now() - lastInput < 400) return
+  if (snapped || !lenis.limit || lenis.isScrolling || useStore.getState().lite || performance.now() - lastInput < 400) return
   snapped = true
   if (useStore.getState().caseSlug) return
   const p = toP(lenis.targetScroll / lenis.limit)
@@ -67,12 +67,15 @@ function snap() {
   if (s && Math.abs(p - s.start) > 0.001) lenis.scrollTo(Math.ceil(toS(s.start) * lenis.limit) + (s.start ? 1 : 0), { duration: 0.6 })
 }
 
+// The static page has its own section heights: the active station is the last section whose top passed a third of the screen.
+const liteStation = () => stations.findLastIndex((s, i) => !i || (document.getElementById(s.id)?.getBoundingClientRect().top ?? Infinity) < innerHeight / 3)
+
 export function step(dt: number) {
   loop.t += Math.min(dt, 1 / 30)
   lenis.raf(loop.t * 1000)
   spring(lenis.limit ? toP(lenis.progress) : 0, Math.min(dt, 1 / 30))
   const st = useStore.getState()
-  if (walk.p !== st.progress) st.setProgress(walk.p)
+  if (walk.p !== st.progress) st.lite ? useStore.setState({ progress: walk.p, activeStation: liteStation() }) : st.setProgress(walk.p)
   loop.render(loop.t)
 }
 const tick = (_t: number, dtMs: number) => void (loop.paused || (step(dtMs / 1000), snap()))
@@ -92,7 +95,7 @@ const expoInOut = gsap.parseEase('expo.inOut')
 // WORK lands in front of the project block, CONTACT at the very end where the crate opens.
 export const scrollToStation = (i: number) =>
   document.documentElement.classList.contains('no-webgl')
-    ? lenis.scrollTo(i ? '#' + stations[i].id : 0, { duration: 1.2 })
+    ? lenis.scrollTo(i ? '#' + stations[i].id : 0, { duration: 1.2, offset: -96 }) // clear of the fixed top bar
     : lenis.scrollTo(i ? Math.ceil(toS(i === 4 ? (isMobile ? stations[4].start : WORK_LAND) : i === 5 ? 1 : stations[i].start) * lenis.limit) + 1 : 0, { duration: 1.8, easing: expoInOut })
 // Footer "Back to top": the camera flies the whole line back in 2.5 s.
 export const backToTop = () => lenis.scrollTo(0, { duration: document.documentElement.classList.contains('no-webgl') ? 1.2 : 2.5, easing: expoInOut })

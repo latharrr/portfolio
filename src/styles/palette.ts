@@ -93,8 +93,6 @@ export const ROOMS: Room[] = [
   { name: 'Sun', room: SUN_LIGHT, accent: INK_L, key: SUN_LIGHT, ev: -0.6, deep: OCHRE },
   { name: 'Coral→Gold', room: CORAL, to: GOLD, accent: COBALT, deep: EMBER },
 ]
-// placeholder media / categories
-export const CAT: Record<string, LCH> = { PRODUCT: COBALT, AI: MAGENTA, 'INTERNAL TOOLS': TANGERINE, 'CLIENT WEB': VIOLET, '3D': SUN }
 
 const S = stations.map((s) => s.start)
 export const FADE = 10 / LINE_LENGTH_M // crossfade: 10 m centred on each station's doorway arch

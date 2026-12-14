@@ -14,5 +14,14 @@ const gpu = (() => {
   }
 })()
 // Lite: no WebGL2, a low-tier GPU or reduced motion. Skip the 3D chunk and the loader; the stations, a WORK poster grid
-// and the contact card become a plain page (html.no-webgl in styles.css).
-export const lite = gpu !== 'ok' || matchMedia('(prefers-reduced-motion: reduce)').matches
+// and the contact card become a plain page (html.no-webgl in styles.css). The footer's Reduce motion toggle stores
+// '1' / '0', which overrides the OS setting; useStore.lite is the live value, this is only the one at load.
+export const canMotion = gpu === 'ok'
+const stored = (() => {
+  try {
+    return localStorage.getItem('reduce-motion')
+  } catch {
+    return null
+  }
+})()
+export const lite = !canMotion || (stored ? stored === '1' : matchMedia('(prefers-reduced-motion: reduce)').matches)

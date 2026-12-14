@@ -7,6 +7,7 @@ import '@fontsource-variable/sora'
 import './styles.css'
 import { INK, contrast, css, hex, lch, lin, roomAt, textOn } from './styles/palette'
 import { useStore } from './store/useStore'
+import './lib/meta'
 
 if (import.meta.env.DEV) import('./data/check')
 

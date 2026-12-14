@@ -4,7 +4,7 @@ import { SplitText } from 'gsap/SplitText'
 import { EMAIL, LINE_LENGTH_M, WORK_TITLE, about, contact, expFocus, experience, stack, stations } from '../data/content'
 import { useStore } from '../store/useStore'
 import { scrollToStation } from '../lib/lenis'
-import { finePointer, isMobile, lite } from '../lib/device'
+import { finePointer, isMobile } from '../lib/device'
 import { CATEGORIES, catLine, complete, media } from '../data/projects'
 import { openCase } from '../lib/route'
 import { openList, workCount } from './WorkUI'
@@ -164,15 +164,16 @@ const FILTERS = ['ALL', ...CATEGORIES] as const
 function WorkGrid({ on }: { on: boolean }) {
   const list = useRef<HTMLUListElement>(null)
   const filter = useStore((s) => s.workFilter)
+  const lite = useStore((s) => s.lite)
   useEffect(() => {
-    if (lite) return
+    if (lite) return void (list.current!.style.transform = '')
     const [a, b] = [stations[4].start + 0.01, stations[5].start - 0.02]
     return useStore.subscribe((s) => {
       const el = list.current!
       const k = Math.min(1, Math.max(0, (s.progress - a) / (b - a)))
       el.style.transform = `translateY(${-k * Math.max(0, el.scrollHeight - el.parentElement!.clientHeight)}px)`
     })
-  }, [])
+  }, [lite])
   const shown = complete.filter((p) => filter === 'ALL' || (p.cats as string[]).includes(filter))
   return (
     <section id="work" className="station work-grid" data-on={on || undefined} aria-labelledby="work-h">
@@ -280,6 +281,7 @@ export function Stations() {
   const a = useStore((s) => (s.entered ? s.activeStation : -1))
   const shipped = useStore((s) => s.shipped)
   const caseOpen = useStore((s) => !!s.caseSlug)
+  const lite = useStore((s) => s.lite)
   return (
     <div className="stations">
       <About on={a === 1} />

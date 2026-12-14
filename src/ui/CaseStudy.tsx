@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import * as THREE from 'three'
 import { archive, catLine, complete, filled, media, type Project } from '../data/projects'
-import { isMobile, lite } from '../lib/device'
+import { isMobile } from '../lib/device'
 import { closeCase, showCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { sfx } from '../lib/sound'
@@ -292,7 +292,7 @@ export default function CaseStudy() {
         <List />
       ) : (
         <>
-          <div className="stage-case">{lite ? <img key={slug} className="device-img fade" src={still(p)} alt="" /> : <Slider slug={slug} />}</div>
+          <div className="stage-case">{useStore.getState().lite ? <img key={slug} className="device-img fade" src={still(p)} alt="" /> : <Slider slug={slug} />}</div>
           <div className="case-title" key={slug}>
             <p className="case-tag">{catLine(p)}</p>
             <h2>{p.name}</h2>

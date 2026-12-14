@@ -1,4 +1,17 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { complete } from './src/data/projects.ts'
 
-export default defineConfig({ plugins: [react()] })
+const SITE = 'https://deepanshulathar.com'
+// sitemap.xml at build: / plus one route per complete case study, so a project that turns complete is listed on the next build
+const sitemap: Plugin = {
+  name: 'sitemap',
+  apply: 'build',
+  generateBundle() {
+    const urls = ['/', ...complete.map((p) => `/work/${p.slug}`)].map((u) => `  <url><loc>${SITE}${u}</loc></url>`).join('\n')
+    this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n` })
+  },
+}
+
+// three (680 kB) and the scene chunk (712 kB) are lazy and load behind the boot bar; splitting them further adds requests, not speed
+export default defineConfig({ plugins: [react(), sitemap], build: { chunkSizeWarningLimit: 800 } })
