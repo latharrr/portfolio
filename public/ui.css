@@ -1,20 +1,23 @@
-/* Shared stylesheet. Design: La Boite a Slides system (tokens below). Motion: its scroll and motion skill. */
-@font-face{font-family:"Anton";src:url(/fonts/anton-400.woff2) format("woff2");font-weight:400;font-display:swap}
+/* Shared stylesheet for the static pages. Light Rooms re-skin of the old La Boite a Slides system: the old token names stay, their values now follow src/styles.css. */
+@font-face{font-family:"Sora";src:url(/fonts/sora-var.woff2) format("woff2");font-weight:100 800;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(/fonts/plex-mono-500.woff2) format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:"Inter";src:url(/fonts/inter-var.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{
-  --violet:#6630FF; --navy:#120042; --white:#FFFFFF;
-  --lime:#70F74A; --cyan:#29DAFF; --pink:#FF61F8; --red:#D00000;
-  --lavender:#F0ECFA; --muted:#ACA6BD; --grey:#5F5F5F; --border:#CECECE;
-  --navy-50:#12004280; --navy-20:#12004233; --white-50:#ffffff80; --white-05:#ffffff0d;
-  --navy-2:#1e0d4b;
-  --display:"Anton","Arial Narrow",Impact,sans-serif;
+  /* old names, Light Rooms values: violet = room blue, navy = ink, lime = accent yellow, lavender = deep paper */
+  --violet:#2F4BFF; --navy:#14141A; --white:#FFFFFF;
+  --lime:#FFD23F; --cyan:#2F4BFF; --pink:#FF61F8; --red:#C62828;
+  --lavender:#EFECE4; --muted:#5B6270; --grey:#5B6270; --border:rgba(17,19,23,.12);
+  --navy-50:#14141A80; --navy-20:rgba(17,19,23,.14); --white-50:#ffffff80; --white-05:#ffffff0d;
+  --navy-2:#FFFFFF; --paper:#F7F5F0; --line:rgba(17,19,23,.08);
+  --display:"Sora",system-ui,sans-serif;
   --body:"Inter",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
   --soft:cubic-bezier(.13,.93,.13,.93);
   --snap:cubic-bezier(.87,.07,.87,.07);
   --drift:cubic-bezier(.06,.93,.07,.93);
   --gutter:clamp(16px,4vw,56px);
   /* aliases read by oss.js */
-  --link:var(--lime); --ink-3:var(--muted);
+  --link:var(--violet); --ink-3:var(--muted);
 }
 @property --loaderR{syntax:"<percentage>";inherits:false;initial-value:0%}
 @property --button-hover-y{syntax:"<percentage>";inherits:false;initial-value:0%}
@@ -22,10 +25,10 @@
 *,*::before,*::after{box-sizing:border-box}
 html,body{scroll-behavior:smooth;overscroll-behavior:none}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--navy);color:var(--white);font:400 17px/1.6 var(--body);overflow-x:hidden}
+body{margin:0;background:var(--paper);color:var(--navy);font:400 17px/1.6 var(--body);overflow-x:hidden}
 img{max-width:100%;display:block}
 a{color:inherit}
-h1,h2,h3{margin:0;font-family:var(--display);font-weight:400;text-transform:uppercase;line-height:.92;letter-spacing:.005em}
+h1,h2,h3{margin:0;font-family:var(--display);font-weight:600;line-height:1.02;letter-spacing:-.03em}
 p{margin:0}
 .wrap{max-width:1440px;margin:0 auto;padding:0 var(--gutter)}
 .narrow{max-width:880px}
@@ -490,3 +493,52 @@ footer{padding:72px 0 40px;border-top:1px solid var(--white-05)}
   .final-fill,.progress-bar{display:none}
   *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+/* ---------- Light Rooms: what the token swap alone gets wrong (the old pages assumed a navy body and condensed Anton) ---------- */
+/* Sora is far wider than Anton: headline sizes come down, caps go */
+.hero h1{font-size:clamp(40px,min(7.5vw,13vh),136px)}
+.phero h1{font-size:clamp(40px,6.8vw,112px)}
+.h2{font-size:clamp(34px,5.2vw,84px)}
+.h2--s{font-size:clamp(32px,4.2vw,64px)}
+.final h2{font-size:clamp(48px,9vw,160px)}
+.card h3{font-size:clamp(28px,2.8vw,40px)}
+.row h3,.row b{font-size:clamp(26px,3.4vw,48px)}
+.stat b{font-size:clamp(56px,7vw,112px);font-weight:600}
+.tile b{font-size:clamp(36px,3.6vw,56px);font-weight:600;color:var(--violet)}
+.proj--type .type-face{font-size:clamp(48px,5.5vw,88px)}
+.prose h2,.longform h3{font-size:clamp(28px,3vw,40px)}
+.menu nav a{font-size:clamp(36px,min(6vw,7.5vh),84px);font-weight:600;letter-spacing:-.03em}
+.logo{font-weight:700;font-size:22px;letter-spacing:-.02em}
+.header .logo{font-size:20px}
+.menu nav a,.marquee li,.statement p,.logo{text-transform:none}
+.marquee li{font-weight:600;letter-spacing:-.02em}
+/* labels in mono, like the 3D site's HUD */
+.eyebrow,.card-n,.proj .meta,.foot h4,.tile span,.panel h3,.facts dt,.fgroup span,.pill,.chip,.legal{font-family:var(--mono);font-weight:500}
+/* pills and hairlines */
+.btn,.btn::before{border-radius:999px}
+.btn{height:52px}
+.btn--light{box-shadow:inset 0 0 0 1px var(--line)}
+.btn--ghost{color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy-20)}
+.card,.skill,.badge,.contact-card,.tile,.panel,.proj--type{box-shadow:inset 0 0 0 1px var(--line)}
+/* was white text on the navy body */
+.hl,.hl-lime{color:var(--violet)}
+.hero-sub strong{color:var(--navy)}
+.menu{color:var(--white)}
+.proj{color:var(--navy);box-shadow:inset 0 0 0 1px var(--line)}
+.progress-bar{background:var(--violet)}
+.facts a,.status button,.foot a:hover,.legal a:hover,.on-navy a.row:hover h3{color:var(--violet)}
+.chipbtn{color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy-20)}
+.chipbtn:hover{background:var(--line)}
+.chipbtn[aria-pressed="true"]{background:var(--navy);color:var(--paper)}
+.chip{box-shadow:inset 0 0 0 1px var(--navy-20)}
+footer,.facts div+div,.on-navy .rows>.row:last-child{border-color:var(--line)}
+.cal i{background:var(--line)}
+.cal i.l1{background:#2f4bff4d}.cal i.l2{background:#2f4bff99}.cal i.l3{background:var(--violet)}.cal i.l4{background:#1a2a9e}
+/* the closing band stays a coloured room: blue with white type */
+.final{background:var(--violet);color:var(--white)}
+.final .eyebrow,.final .lede{color:#ffffffd9}
+.final .hl,.final .hl-lime{color:var(--lime)}
+.final .btn--ghost{color:var(--white);box-shadow:inset 0 0 0 1px var(--white-50)}
+.final .btn--light{box-shadow:none}
+::selection{background:var(--lime);color:var(--navy)}
+

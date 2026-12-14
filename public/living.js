@@ -1,7 +1,6 @@
 // living.js: the living motion layer, shared by every page (home has its own extra choreography).
-// Lenis drives scroll; gsap.ticker runs Lenis, the section choreography and one fixed WebGL scene
-// (glass shards that morph between formations, a planet that wipes each section into the next colour,
-// and a sphere of project thumbnails). Sections declare data-bg, data-theme and data-shape in the markup.
+// Lenis drives scroll; gsap.ticker runs Lenis and the section choreography. The WebGL glass-shard layer
+// was dropped in the Light Rooms re-skin: sections paint their own colour. Sections declare data-bg, data-theme and data-shape in the markup.
 const d = document, root = d.documentElement, body = d.body;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PHONE = matchMedia('(max-width: 759px)').matches;
@@ -193,12 +192,6 @@ async function start() {
   addEventListener('pagehide', () => { ScrollTrigger.getAll().forEach((t) => t.kill()); lenis.destroy(); });
   ScrollTrigger.refresh();
 
-  /* ---------- the WebGL layer: lazy, after first paint, never blocking LCP ---------- */
-  if (!secs.length) return;
-  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
-  const go = () => idle(() => initGL(secs, shared, V, rectOf).catch(() => {}), { timeout: 1500 });
-  if (d.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
-
   /* ===== section choreographies ===== */
 
   /* home hero: lines rise in on load, slice out on scroll while pinned, then the white planet wipes */
@@ -348,7 +341,7 @@ function tilt(c) {
 function tagSections() {
   if ($('.ls')) return;
   $$('main > section, main > a.next').forEach((el) => {
-    let bg = el.classList.contains('final') ? '#6630ff' : toHex(getComputedStyle(el).backgroundColor) || '#120042';
+    let bg = el.classList.contains('final') ? '#2f4bff' : toHex(getComputedStyle(el).backgroundColor) || '#f7f5f0';
     el.classList.add('ls'); el.dataset.bg = bg; el.style.setProperty('--bg', bg);
     el.dataset.theme = lum(bg) > .5 ? 'light' : 'dark';
     el.dataset.shape = el.matches('.phero, .hero, .final, .next') ? 'scatter'
@@ -374,187 +367,4 @@ function mix(a, b, t) {
   const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const A = p(a), B = p(b);
   return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
-}
-
-/* =====================================================================
-   WebGL: glass shards, planet wipe, thumbnail sphere
-   ===================================================================== */
-async function initGL(secs, shared, V, rectOf) {
-  const THREE = await import('three');
-  const { RoomEnvironment } = await import('/vendor/RoomEnvironment.js');
-  const canvas = d.createElement('canvas'); canvas.id = 'gl'; canvas.setAttribute('aria-hidden', 'true');
-  body.prepend(canvas);
-  let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !PHONE, powerPreference: 'high-performance' }); }
-  catch (e) { canvas.remove(); return; }
-  renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-
-  const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
-  const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, .1, 300);
-  camera.position.set(0, 0, 14);
-  const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(5, 8, 6); scene.add(sun);
-
-  /* shards */
-  const N = PHONE ? 20 : 50;
-  const tri = new THREE.Shape(); tri.moveTo(0, 1); tri.lineTo(-.866, -.5); tri.lineTo(.866, -.5); tri.closePath();
-  const geo = new THREE.ExtrudeGeometry(tri, { depth: .28, bevelEnabled: true, bevelThickness: .06, bevelSize: .06, bevelSegments: 2 });
-  geo.center();
-  const mat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: .9, roughness: .12, thickness: .6, ior: 1.4,
-    clearcoat: 1, clearcoatRoughness: .08, metalness: 0, envMapIntensity: 1.2, attenuationDistance: 2.5, attenuationColor: new THREE.Color('#6b2fff') });
-  let seed = 7; const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * (seed / 2147483647); };
-  const shards = [];
-  for (let i = 0; i < N; i++) {
-    const m = new THREE.Mesh(geo, mat); scene.add(m);
-    shards.push({ m, sx: rnd(-11, 11), sy: rnd(-6.5, 6.5), sz: rnd(-9, 2), rx: rnd(0, 6.28), ry: rnd(0, 6.28), rz: rnd(0, 6.28),
-      ss: rnd(.5, 1.15) * (PHONE ? .8 : 1), spx: rnd(.1, .35), spy: rnd(.1, .35), ph: rnd(0, 6.28), bob: rnd(.1, .25) });
-  }
-  const pose = (shape, s, i, out) => {
-    if (shape === 'scatter') { out[0] = s.sx * (PHONE ? .55 : 1); out[1] = s.sy; out[2] = s.sz; out[3] = s.rx; out[4] = s.ry; out[5] = s.rz; out[6] = s.ss; return; }
-    if (shape === 'domino') {
-      const DN = PHONE ? 12 : 22;
-      if (i < DN) { const t = i / (DN - 1); out[0] = PHONE ? -2.5 + t * 5 : -9 + t * 16; out[1] = -3.4 + t * 5; out[2] = 4 - t * 18; out[3] = .12; out[4] = -.85; out[5] = 0; out[6] = 1.25; return; }
-    }
-    if (shape === 'pinwheel' && i < 4) {
-      const a = shared.pinAngle + i * Math.PI / 2, cx = PHONE ? 0 : -5.4, rr = PHONE ? 1.2 : 1.9;
-      out[0] = cx + Math.cos(a) * rr; out[1] = Math.sin(a) * rr; out[2] = 0; out[3] = 0; out[4] = 0; out[5] = a + Math.PI / 2; out[6] = PHONE ? 1.5 : 2.4; return;
-    }
-    out[0] = s.sx * 1.3; out[1] = s.sy * 1.3; out[2] = s.sz; out[3] = s.rx; out[4] = s.ry; out[5] = s.rz; out[6] = 0; // hidden
-  };
-  const SHAPES = ['scatter', 'domino', 'pinwheel', 'hidden'];
-  const W = { scatter: 1, domino: 0, pinwheel: 0, hidden: 0 };
-  const TINT = { '#12003d': '#a98bff', '#ffffff': '#6b2fff', '#6bff45': '#12003d', '#6b2fff': '#ffffff', '#6630ff': '#ffffff', '#050505': '#8a63ff' };
-  const tintFor = (bg) => TINT[bg] || (lum(bg) > .5 ? '#6b2fff' : '#a98bff');
-  const tint = new THREE.Color('#a98bff'), tmpC = new THREE.Color(), tmpD = new THREE.Color();
-
-  /* planet: one big flat-coloured sphere, retinted per transition, rising from below the camera */
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(40, 96, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
-  sphere.position.z = -80; sphere.visible = false; scene.add(sphere);
-  let alpha = .6;
-  const fit = () => {
-    const w = innerWidth, h = innerHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), thz = tv * camera.aspect;
-    alpha = Math.atan(Math.hypot(tv, thz)) + .1;
-    const D = camera.position.z - sphere.position.z; sphere.scale.setScalar((D * Math.sin(alpha)) / 40);
-  };
-  fit(); addEventListener('resize', fit);
-
-  /* thumbnail sphere (desktop only, textures load when the section is near) */
-  const orbitSec = secs.find((s) => s.el.id === 'orbit');
-  let orbit = null, orbitVis = 0;
-  if (!PHONE && orbitSec) {
-    const imgs = ['tile-proofmart-800', 'tile-gapl-800', 'tile-lputv-800', 'tile-labs-2-800', 'proofmart-1-800', 'proofmart-2-800', 'gapl-1-800', 'gapl-2-800'];
-    const M = 36, group = new THREE.Group(), plane = new THREE.PlaneGeometry(1.6, 1);
-    const mats = imgs.map(() => new THREE.MeshBasicMaterial({ color: 0x222233, side: THREE.DoubleSide, toneMapped: false, transparent: true }));
-    const items = [];
-    for (let i = 0; i < M; i++) {
-      const y = 1 - 2 * (i + .5) / M, r = Math.sqrt(1 - y * y), phi = i * 2.39996;
-      const dir = new THREE.Vector3(Math.cos(phi) * r, y, Math.sin(phi) * r);
-      const mesh = new THREE.Mesh(plane, mats[i % mats.length]);
-      mesh.position.copy(dir).multiplyScalar(4);
-      mesh.lookAt(dir.clone().multiplyScalar(10));
-      items.push({ mesh, dir, q0: mesh.quaternion.clone(), jit: new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)) });
-      group.add(mesh);
-    }
-    group.position.y = 1.4; group.scale.setScalar(.001); scene.add(group);
-    orbit = { group, items, mats, imgs, loaded: false, qCam: new THREE.Quaternion() };
-  }
-  const loadOrbit = () => {
-    if (!orbit || orbit.loaded) return; orbit.loaded = true;
-    const loader = new THREE.TextureLoader();
-    orbit.imgs.forEach((name, i) => loader.load(`/assets/${name}.webp`, (tx) => { tx.colorSpace = THREE.SRGBColorSpace; orbit.mats[i].map = tx; orbit.mats[i].color.set(0xffffff); orbit.mats[i].needsUpdate = true; }));
-  };
-
-  /* pointer parallax */
-  const mouse = { x: 0, y: 0 };
-  if (FINE) addEventListener('pointermove', (e) => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = e.clientY / innerHeight * 2 - 1; }, { passive: true });
-
-  const out = new Float32Array(7);
-  const clear = new THREE.Color();
-  let time = 0, running = !d.hidden;
-  d.addEventListener('visibilitychange', () => { running = !d.hidden; });
-
-  function frame(t, dtMs) {
-    if (!running) return;
-    const dt = Math.min(.05, dtMs / 1000); time += dt;
-    const vh = innerHeight, c = vh / 2;
-    const rects = secs.map((s) => rectOf(s.el));
-
-    /* which section owns the centre, and how far we are into handing over to the next */
-    let k = 0;
-    for (let i = 0; i < rects.length; i++) if (rects[i].top <= c) k = i;
-    const f = k < secs.length - 1 ? clamp01((c - (rects[k].bottom - .6 * vh)) / (.6 * vh)) : 0;
-    const target = { scatter: 0, domino: 0, pinwheel: 0, hidden: 0 };
-    target[secs[k].shape] += 1 - f;
-    if (k < secs.length - 1) target[secs[k + 1].shape] += f;
-    const ease = 1 - Math.exp(-dt * 3.5);
-    SHAPES.forEach((s) => { W[s] += (target[s] - W[s]) * ease; });
-    tmpC.set(tintFor(secs[k].bg));
-    if (k < secs.length - 1) tmpC.lerp(tmpD.set(tintFor(secs[k + 1].bg)), f);
-    tint.lerp(tmpC, ease); mat.color.copy(tint).lerp(tmpD.set('#ffffff'), .55); mat.attenuationColor.copy(tint);
-
-    /* shards: weighted blend of formations, plus idle spin, bobbing and velocity spin */
-    const spinV = V.v * .0015;
-    shards.forEach((s, i) => {
-      let px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0, sc = 0, tw = 0;
-      SHAPES.forEach((shape) => {
-        const w = W[shape]; if (w < .001) return;
-        pose(shape, s, i, out); tw += w;
-        px += out[0] * w; py += out[1] * w; pz += out[2] * w; rx += out[3] * w; ry += out[4] * w; rz += out[5] * w; sc += out[6] * w;
-      });
-      tw = tw || 1;
-      s.ix = (s.ix || 0) + dt * s.spx + spinV; s.iy = (s.iy || 0) + dt * s.spy + spinV;
-      const idleK = 1 - W.pinwheel * (i < 4 ? .85 : 0);
-      s.m.position.set(px / tw, py / tw + Math.sin(time * 1.2 + s.ph) * s.bob, pz / tw);
-      s.m.rotation.set(rx / tw + s.ix * idleK, ry / tw + s.iy * idleK, rz / tw);
-      const scl = sc / tw; s.m.scale.setScalar(scl); s.m.visible = scl > .01;
-    });
-
-    /* camera parallax */
-    camera.position.x += (mouse.x * .3 - camera.position.x) * .05;
-    camera.position.y += (-mouse.y * .3 - camera.position.y) * .05;
-    camera.lookAt(0, 0, 0);
-
-    /* colour and planet wipe */
-    const { idx, active, ap } = shared.bounds(rects);
-    clear.set(secs[idx].bg); renderer.setClearColor(clear);
-    if (active >= 0 && active === idx) {
-      sphere.visible = true; sphere.material.color.set(secs[active + 1].bg);
-      const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      const ndc = -1.15 + 3.55 * ap, thetaTop = Math.atan(ndc * tv), thetaC = thetaTop - alpha;
-      const D = camera.position.z - sphere.position.z;
-      sphere.position.x = camera.position.x; sphere.position.y = camera.position.y + D * Math.tan(thetaC);
-    } else sphere.visible = false;
-
-    /* thumbnail sphere */
-    if (orbit) {
-      const r = rectOf(orbitSec.el);
-      if (r.top < vh * 2.5 && r.bottom > -vh) loadOrbit();
-      const on = secs[k] === orbitSec ? 1 - f : (secs[k + 1] === orbitSec ? clamp01((f - .6) / .4) : 0);
-      orbitVis += (on - orbitVis) * ease;
-      orbit.group.visible = orbitVis > .01;
-      if (orbit.group.visible) {
-        orbit.group.scale.setScalar(Math.max(.001, orbitVis));
-        orbit.group.rotation.y += dt * (.25 + Math.abs(V.v) * .01);
-        orbit.group.rotation.x = .18;
-        const e = shared.orbitE;
-        orbit.group.updateMatrixWorld();
-        orbit.qCam.copy(orbit.group.quaternion).invert();
-        orbit.items.forEach((it) => {
-          it.mesh.position.copy(it.dir).multiplyScalar(4 + e * 9).addScaledVector(it.jit, e * 2.2);
-          it.mesh.quaternion.copy(it.q0).slerp(orbit.qCam, e * .8);
-        });
-        orbit.mats.forEach((m) => { m.opacity = Math.min(1, orbitVis * 1.4) * (1 - e * .25); });
-      }
-    }
-
-    renderer.render(scene, camera);
-  }
-  gsap.ticker.add(frame);
-  root.classList.add('gl');
-  addEventListener('pagehide', () => { gsap.ticker.remove(frame); renderer.dispose(); pmrem.dispose(); });
 }

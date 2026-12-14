@@ -8,6 +8,7 @@ import { primeAudio } from '../lib/audio'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
 import { useScramble } from './Scramble'
 import { useClock } from './useClock'
+import { deep } from '../lib/route'
 import { ROOMS, hex } from '../styles/palette'
 
 const SWATCH = ROOMS.map((r) => hex(r.room)) // the six rooms, in walking order: doubles as the palette preview
@@ -50,9 +51,10 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   const [reduced] = useState(prefersReducedMotion)
   const [el, setEl] = useState(0)
   const [pct, setPct] = useState(0)
-  const [skip, setSkip] = useState(short)
+  // a /work/:slug link skips the Enter gate: the visitor came for that case, so the loader hands over as soon as the scene is ready
+  const [skip, setSkip] = useState(short || !!deep)
   const [leaving, setLeaving] = useState(false)
-  const skipRef = useRef(short)
+  const skipRef = useRef(short || !!deep)
   const shownRef = useRef(0) // the same number the bar draws, for the hard deadline below
   const leavingRef = useRef(false)
   const root = useRef<HTMLDivElement>(null)

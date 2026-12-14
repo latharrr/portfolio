@@ -8,7 +8,7 @@ const slugAt = (path: string) => {
   const s = path.match(/^\/work\/([\w-]+)\/?$/)?.[1]
   return s && complete.some((p) => p.slug === s) ? s : null
 }
-const deep = slugAt(location.pathname)
+export const deep = slugAt(location.pathname)
 
 const show = (slug: string, flip = false, viewMode: 'slider' | 'list' = 'slider') => {
   useStore.setState({ caseSlug: slug, flip, viewMode })
