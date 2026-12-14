@@ -1,4 +1,4 @@
-// Placeholder media for the WORK wall + case studies: flat palette colour blocks + name (Sora 800) + mono tag, drawn in Chrome, encoded by ffmpeg.
+// Placeholder media for the WORK wall + case studies: an editorial poster (golden-ratio colour block, Sora 800 name, mono metadata), drawn in Chrome, encoded by ffmpeg.
 // Writes only missing files, so real media dropped into public/media/<slug>/ is never overwritten.
 // Run: PUPPETEER=<path to puppeteer-core> node tools/make-placeholders.mjs   (needs Google Chrome + ffmpeg with libsvtav1/libx264)
 import fs from 'node:fs'
@@ -26,29 +26,23 @@ await pg.evaluate(async (fonts) => {
     const f = new FontFace(fam, Uint8Array.from(atob(data), (c) => c.charCodeAt(0)))
     document.fonts.add(await f.load())
   }
-  // one frame at loop phase t (0..1): Paper ground, two big flat blocks (room colour + accent) drifting once per loop
-  window.frame = (p, w, h, t, label, named) => {
+  // one frame at loop phase t (0..1), editorial grid: Paper ground, one solid category block in a golden-ratio crop
+  // (right 0.618 of the width, top 0.618 of the height, its edge breathing once per loop), mono metadata top-left, Ink name bottom-left
+  window.frame = (p, w, h, t, label) => {
     const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d')
-    const s = Math.min(w, h) / 800, TAU = Math.PI * 2, R = Math.max(w, h)
+    const s = Math.min(w, h) / 800, PHI = 0.618, pad = 56 * s
     g.fillStyle = '#F7F5F0'
     g.fillRect(0, 0, w, h)
-    g.fillStyle = p.room // big disc bleeding off the top right, clear of the name
-    g.beginPath(), g.arc(w * (0.8 + 0.03 * Math.cos(TAU * t)), h * (0.2 + 0.03 * Math.sin(TAU * t)), 0.4 * R, 0, TAU), g.fill()
-    g.fillStyle = p.accent // accent slab, rotating slightly
-    g.save(), g.translate(w * 0.25, h * 0.5), g.rotate(-0.18 + 0.06 * Math.sin(TAU * t))
-    g.fillRect(-0.2 * R, -0.07 * R, 0.4 * R, 0.14 * R), g.restore()
-    const pad = 56 * s
+    g.fillStyle = p.room
+    const x0 = w * (1 - PHI) + 0.015 * w * Math.sin(Math.PI * 2 * t)
+    g.fillRect(x0, 0, w - x0, h * PHI)
     g.fillStyle = '#14141A'
-    g.font = `500 ${22 * s}px Plex`
+    g.font = `500 ${20 * s}px Plex`
     g.textBaseline = 'top'
-    g.fillText(`${p.num} — ${p.cats.join(' · ')} / ${p.year}`, pad, pad)
-    g.textAlign = 'right'
-    g.fillText(label, w - pad, pad)
-    g.textAlign = 'left'
+    const meta = [p.num, p.cats.join(' · '), p.year, label]
+    meta.forEach((m, i) => g.fillText(m, pad, pad + i * 30 * s))
     g.textBaseline = 'alphabetic'
-    if (!named) return c.toDataURL('image/png') // wall poster/loop: the wall draws its own caption (three/Wall.tsx)
-    g.fillStyle = '#14141A'
-    let size = 132 * s
+    let size = 140 * s
     g.font = `800 ${size}px Sora`
     while (g.measureText(p.name).width > w - 2 * pad) g.font = `800 ${(size *= 0.92)}px Sora`
     g.fillText(p.name, pad, h - pad)
@@ -57,8 +51,8 @@ await pg.evaluate(async (fonts) => {
 }, fonts)
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR ?? '/tmp', 'ph-'))
-const png = async (p, w, h, t, label, file, named = false) => {
-  const url = await pg.evaluate((p, w, h, t, label, named) => window.frame(p, w, h, t, label, named), p, w, h, t, label, named)
+const png = async (p, w, h, t, label, file) => {
+  const url = await pg.evaluate((p, w, h, t, label) => window.frame(p, w, h, t, label), p, w, h, t, label)
   fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'))
 }
 const ff = (...a) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...a])
@@ -74,7 +68,7 @@ for (const [i, pr] of projects.entries()) {
     if (!want(`${n}.avif`)) continue
     // phone projects get portrait shots for the phone frame
     const [w, h] = p.device === 'phone' ? [720, 1560] : [1280, 800]
-    await png(p, w, h, +n / 3, `SHOT ${n}`, `${tmp}/s.png`, true)
+    await png(p, w, h, +n / 3, `SHOT ${n}`, `${tmp}/s.png`)
     avif(`${tmp}/s.png`, path.join(dir, `${n}.avif`))
   }
   if (want('loop.mp4')) {

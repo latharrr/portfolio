@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import { MeshReflectorMaterial, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
-import { PAPER } from '../styles/palette'
+import { PAPER, deepOwn, lin } from '../styles/palette'
+import { CRATE, lineAt } from './CameraRig'
+import { finGlow } from './Corridor'
 
 const W = 90
 const L = 340
@@ -26,6 +28,31 @@ function seams() {
   return t
 }
 
+// 8.7: a 1.2 m DEEP runner down the walked line (it leads the eye forward), widening into a DEEP pad under the crate.
+function runner() {
+  const N = 600, pos: number[] = [], col: number[] = [], idx: number[] = []
+  const p = new THREE.Vector3(), t = new THREE.Vector3(), c = new THREE.Color()
+  for (let i = 0; i <= N; i++) {
+    const u = i / N
+    lineAt(u, p, t)
+    const sx = -t.z, sz = t.x, k = 0.6 / Math.hypot(sx, sz)
+    c.setRGB(...lin(deepOwn(u)))
+    pos.push(p.x + sx * k, 0, p.z + sz * k, p.x - sx * k, 0, p.z - sz * k)
+    col.push(c.r, c.g, c.b, c.r, c.g, c.b)
+    if (i) idx.push(2 * i - 2, 2 * i, 2 * i - 1, 2 * i - 1, 2 * i, 2 * i + 1)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+const runnerMat = Object.assign(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }), { onBeforeCompile: finGlow })
+// unlit: under the orange light a lit DEEP pad goes red, and the low sun's long crate shadow turns it black; the crate brings its own contact shadow
+const padMat = new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2 })
+padMat.color.setRGB(...lin([0.56, 0.12, 48])) // shortcut: unlit EMBER (L 0.36) grades to black under AgX, so the pad is lifted to read as warm brown
+
 // Matte paper-white concrete: it takes the room's light, with a low blurred sheen so colour pools softly, tile seams, the concrete normal/roughness maps. Takes the sun's shadows.
 export function Floor({ low }: { low: boolean }) {
   const [normal, rough] = useTexture(['/textures/concrete-normal.webp', '/textures/concrete-rough.webp'], (ts) =>
@@ -36,7 +63,13 @@ export function Floor({ low }: { low: boolean }) {
   )
   rough.colorSpace = normal.colorSpace = THREE.NoColorSpace
   const map = useMemo(seams, [])
+  const run = useMemo(runner, [])
   return (
+    <>
+    <mesh geometry={run} material={runnerMat} position-y={0.004} receiveShadow />
+    <mesh material={padMat} position={[CRATE.x, 0.004, CRATE.z]} rotation-x={-Math.PI / 2}>
+      <circleGeometry args={[5, 64]} />
+    </mesh>
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -L / 2 + 25]} receiveShadow>
       <planeGeometry args={[W, L]} />
       {low ? (
@@ -59,5 +92,6 @@ export function Floor({ low }: { low: boolean }) {
         />
       )}
     </mesh>
+    </>
   )
 }

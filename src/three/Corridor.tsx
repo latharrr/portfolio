@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { LINE_LENGTH_M, stations } from '../data/content'
 import { useStore } from '../store/useStore'
 import { lineAt, rig } from './CameraRig'
-import { INK, PAPER, lin, roomOwn, type LCH } from '../styles/palette'
+import { INK, PAPER, deepOwn, lin, roomOwn, type LCH } from '../styles/palette'
 import { isMobile } from '../lib/device'
 
 const SPACING_M = 8
@@ -153,7 +153,11 @@ function Flood() {
 }
 const ss = THREE.MathUtils.smoothstep
 
-// Krupowies-style rhythm: matte white wall panels with thin vertical fins every metre between portals; they take the room's light.
+// a little self-light in the DEEP colour (instance/vertex colour): L≈0.35 albedos under the room light otherwise crush to black
+export const finGlow = (sh: THREE.WebGLProgramParametersWithUniforms) => {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * 3.5;')
+}
+// Krupowies-style rhythm: matte white wall panels (MID under the room light) with thin DEEP fins every metre between portals.
 const FIN_STEP = 1
 const slots = Array.from({ length: Math.floor(LINE_LENGTH_M * 0.95) }, (_, i) => toU(i * FIN_STEP + 0.5)).filter((u) =>
   arches.every((a) => Math.abs(a.u - u) > toU(0.9)),
@@ -162,8 +166,12 @@ function Walls() {
   const fins = useRef<THREE.InstancedMesh>(null!)
   const panels = useRef<THREE.InstancedMesh>(null!)
   useLayoutEffect(() => {
+    const c = new THREE.Color()
     slots.forEach((u, i) => {
       const { p, yaw, side } = frame(u)
+      c.setRGB(...lin(deepOwn(u)))
+      fins.current.setColorAt(i * 2, c)
+      fins.current.setColorAt(i * 2 + 1, c)
       const { w, h } = dims(u)
       for (const s of [0, 1]) {
         const sign = s ? 1 : -1
@@ -172,13 +180,13 @@ function Walls() {
         place(panels.current, i * 2 + s, p.clone().addScaledVector(side, sign * (w + 1.25)), yaw, (h + 0.6) / 2, 1, h + 0.6, 1)
       }
     })
-    fins.current.instanceMatrix.needsUpdate = panels.current.instanceMatrix.needsUpdate = true
+    fins.current.instanceMatrix.needsUpdate = panels.current.instanceMatrix.needsUpdate = fins.current.instanceColor!.needsUpdate = true
   }, [])
   return (
     <>
       <instancedMesh ref={fins} args={[undefined, undefined, slots.length * 2]} castShadow receiveShadow>
         <boxGeometry args={[0.6, 1, 0.06]} />
-        <meshStandardMaterial color={paper} roughness={0.85} />
+        <meshStandardMaterial roughness={0.85} onBeforeCompile={finGlow} />
       </instancedMesh>
       <instancedMesh ref={panels} args={[undefined, undefined, slots.length * 2]} castShadow receiveShadow>
         <boxGeometry args={[0.1, 1, FIN_STEP + 0.02]} />

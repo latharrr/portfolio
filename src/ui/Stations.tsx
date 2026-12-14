@@ -18,7 +18,8 @@ const focusWalk = (i: number) => () => useStore.getState().activeStation !== i &
 
 // [data-reveal] boxes clip in from the top while [data-split] lines rise (stagger 0.03, expo.out 0.9 s; exit expo.in 0.5 s);
 // they blur and fade as the station passes. Panels on desktop, one bottom sheet per station on mobile.
-function useReveal(root: RefObject<HTMLElement | null>, on: boolean, onFirst?: () => void, delay = 0) {
+// 0.15 s default delay: the room colour settles first, then the content
+function useReveal(root: RefObject<HTMLElement | null>, on: boolean, onFirst?: () => void, delay = 0.15) {
   const seen = useRef(false)
   useLayoutEffect(() => {
     const boxes = root.current!.querySelectorAll<HTMLElement>('[data-reveal]')

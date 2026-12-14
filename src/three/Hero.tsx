@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Center, Float, MeshTransmissionMaterial, Text3D } from '@react-three/drei'
+import { Center, Float, Text3D } from '@react-three/drei'
 import * as THREE from 'three'
-import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { INK, PAPER, SUN, hex } from '../styles/palette'
-import { isMobile } from '../lib/device'
+import { PAPER, SUN, hex } from '../styles/palette'
 import { LINE_LENGTH_M } from '../data/content'
 import { handoff, heroAnchor } from '../lib/handoff'
 import { lineAt, probes, rig } from './CameraRig'
@@ -14,8 +12,7 @@ const AHEAD_M = 10 // the "?" rides this far ahead of the camera…
 const PARK = 0.06 // …until here; then it stays put and the camera flies through the cube
 const Q_HEIGHT = 2.1 // m, Sora 800 "?" at size 3
 const CUBE = 2.4
-const N = 1500
-const ON_Q = 0.7 // share of points that hug the "?" surface; the rest is sparse dust
+const N = 400 // dust motes, all behind/around the "?" (never over its silhouette)
 const TILT = THREE.MathUtils.degToRad(6)
 const ss = THREE.MathUtils.smoothstep // (x, min, max)
 
@@ -29,27 +26,31 @@ const NOISE = /* glsl */ `
   float dzFbm(vec3 p) { return (dzNoise(p) * 0.5 + dzNoise(p * 2.03) * 0.25 + dzNoise(p * 4.01) * 0.125) / 0.875; }
 `
 
-// Frosted glass "?": drei's transmission material with a noise-threshold dissolve patched in (no rim, no glowing edge).
+// Solid matte Paper "?" with a noise-threshold dissolve and a thin sun-yellow fresnel rim patched in.
 const uDissolve = { value: 1 }
+const uRim = { value: new THREE.Color(hex(SUN)).multiplyScalar(1.6) }
 function dissolvable(m: THREE.Material | null) {
   if (!m || m.userData.dz) return
   const base = m.onBeforeCompile.bind(m)
   m.onBeforeCompile = (sh, r) => {
     base(sh, r)
     sh.uniforms.uDissolve = uDissolve
+    sh.uniforms.uRim = uRim
     sh.vertexShader = 'varying vec3 vDzP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDzP = position;')
     sh.fragmentShader =
-      'uniform float uDissolve; varying vec3 vDzP;\n' + NOISE +
-      sh.fragmentShader.replace('void main() {', 'void main() {\n  if (dzFbm(vDzP * 1.6) - mix(-0.05, 1.05, uDissolve) < 0.0) discard;')
+      'uniform float uDissolve; uniform vec3 uRim; varying vec3 vDzP;\n' + NOISE +
+      sh.fragmentShader
+        .replace('void main() {', 'void main() {\n  if (dzFbm(vDzP * 1.6) - mix(-0.05, 1.05, uDissolve) < 0.0) discard;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uRim * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 4.0);')
   }
   m.customProgramCacheKey = () => 'q-dissolve'
   m.userData.dz = true
   m.needsUpdate = true
 }
 
-// 1.5k warm-grey dust motes in one draw call (normal blending on the light scene): 70% sit faintly on the "?" surface, 30% drift; all tween onto the cube's edges.
+// 400 sun-yellow dust motes in one draw call, 1–2 px at 50%, drifting in a shell behind the "?"; all tween onto the cube's edges.
 const ptsMat = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uAlpha: { value: 0 }, uSize: { value: 60 }, uDust: { value: new THREE.Color(hex(SUN)) }, uNavy: { value: new THREE.Color(INK) } },
+  uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uAlpha: { value: 0 }, uSize: { value: 60 }, uDust: { value: new THREE.Color(hex(SUN)) } },
   vertexShader: /* glsl */ `
     uniform float uTime, uMorph, uAlpha, uSize;
     attribute vec3 aCube; attribute float aRand, aDust;
@@ -61,20 +62,20 @@ const ptsMat = new THREE.ShaderMaterial({
                         cos(uTime * 0.19 + p.x * 1.2 + aRand * 4.7)) * mix(0.025, 0.35, aDust);
       float k = smoothstep(aRand * 0.5, aRand * 0.5 + 0.5, uMorph);
       vec4 mv = modelViewMatrix * vec4(mix(p + drift, aCube, k), 1.0);
-      // never below 1.5 px (sub-pixel points twinkle); a clamped point dims to keep its energy
+      // dust is 1–2 px; on the cube the points grow to world size
       float px = uSize * mix(0.035, 0.05, k) * (0.6 + aRand) / -mv.z;
-      gl_PointSize = max(px, 1.5);
-      vA = min(1.0, px * px / 2.25) * uAlpha * mix(mix(0.18, 0.5, aDust), 0.9, k) * (0.4 + 0.6 * aRand) * smoothstep(1.0, 4.0, -mv.z);
+      gl_PointSize = mix(clamp(px, 1.0, 2.0), max(px, 1.5), k);
+      vA = uAlpha * mix(0.5, 0.9, k) * (0.5 + 0.5 * aRand) * smoothstep(1.0, 4.0, -mv.z);
       vK = k;
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: /* glsl */ `
-    uniform vec3 uDust, uNavy;
+    uniform vec3 uDust;
     varying float vA, vK;
     void main() {
       float d = length(gl_PointCoord - 0.5);
       if (d > 0.5) discard;
-      gl_FragColor = vec4(mix(uDust, uNavy, vK), smoothstep(0.5, 0.15, d) * vA);
+      gl_FragColor = vec4(uDust, smoothstep(0.5, 0.15, d) * vA);
     }`,
   transparent: true,
   depthWrite: false,
@@ -88,10 +89,11 @@ function particles() {
   const h = CUBE / 2
   for (let i = 0; i < N; i++) {
     rand[i] = Math.random()
-    dust[i] = i >= N * ON_Q ? 1 : 0 // surface points get their start on the "?" once its geometry exists (Hero)
-    const r = Math.sqrt(Math.random()) * 5
+    dust[i] = 1
+    // a shell behind the "?" (local −z is away from the camera), wider than the glyph so motes ring its outline
+    const r = 1.6 + Math.sqrt(Math.random()) * 3
     const th = Math.random() * Math.PI * 2
-    start.set([Math.cos(th) * r, -2.3 + Math.random() ** 2 * 4.2, Math.sin(th) * r * 0.6], i * 3)
+    start.set([Math.cos(th) * r, Math.sin(th) * r * 0.8, -0.6 - Math.random() * 2.4], i * 3)
     // 12 edges = 3 axes × 4 sign pairs; the point slides along its edge's axis
     const e = i % 12, axis = e % 3, k = (e / 3) | 0
     const v = [0, 0, 0]
@@ -108,7 +110,7 @@ function particles() {
   return g
 }
 const ptsGeo = particles()
-// the built cube: 12 matte white beams (they cast shadows) outlined in navy
+// the built cube: 12 matte Paper beams (they cast shadows) outlined in sun yellow
 const BEAM = 0.05
 const beamsGeo = mergeGeometries(
   Array.from({ length: 12 }, (_, e) => {
@@ -120,7 +122,16 @@ const beamsGeo = mergeGeometries(
 )
 const beamsMat = new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.85, transparent: true, opacity: 0 })
 const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(CUBE + BEAM, CUBE + BEAM, CUBE + BEAM))
-const edgesMat = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0 })
+const edgesMat = new THREE.LineBasicMaterial({ color: hex(SUN), transparent: true, opacity: 0 })
+// a setting-sun glow disc behind the "?": radial falloff, 40% at the core
+const glowMat = new THREE.ShaderMaterial({
+  uniforms: { uC: { value: new THREE.Color(hex(SUN)) }, uA: { value: 0 } },
+  vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform vec3 uC; uniform float uA; varying vec2 vU; void main() { float d = length(vU - 0.5) * 2.0; gl_FragColor = vec4(uC, uA * 0.4 * smoothstep(1.0, 0.55, d)); }',
+  transparent: true,
+  depthWrite: false,
+  toneMapped: false,
+})
 
 const mouse = { x: 0, y: 0 }
 const tan = new THREE.Vector3()
@@ -133,26 +144,9 @@ export function Hero() {
   const q = useRef<THREE.Group>(null!)
   probes.hero = { root, q }
   const cube = useRef<THREE.Group>(null!)
-  const glyph = useRef<THREE.Mesh>(null!)
   const beams = useRef<THREE.Mesh>(null!)
   const rim = useRef<THREE.PointLight>(null!)
-  // the transmission pass re-renders the scene every frame: mount the glass only while the hero is on screen
-  const [live, setLive] = useState(true)
-  const glass = useCallback((m: unknown) => dissolvable(m as THREE.Material | null), [])
-
-  // Seed the surface points on the "?" mesh, in root space (Center shifts it by its bbox centre).
-  useLayoutEffect(() => {
-    const geo = glyph.current.geometry
-    geo.computeBoundingBox()
-    const c = geo.boundingBox!.getCenter(new THREE.Vector3())
-    const sampler = new MeshSurfaceSampler(glyph.current).build()
-    const pos = ptsGeo.attributes.position as THREE.BufferAttribute
-    for (let i = 0; i < N * ON_Q; i++) {
-      sampler.sample(v)
-      pos.setXYZ(i, v.x - c.x, v.y - c.y, v.z - c.z)
-    }
-    pos.needsUpdate = true
-  }, [])
+  const solid = useCallback((m: unknown) => dissolvable(m as THREE.Material | null), [])
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -166,7 +160,6 @@ export function Hero() {
   useFrame(({ camera, size, clock }, dt) => {
     const t = rig.t
     root.current.visible = t < 0.12
-    if (root.current.visible !== live) setLive(root.current.visible)
     const u = Math.min(t, PARK) + AHEAD_M / LINE_LENGTH_M
     lineAt(u, root.current.position, tan).setY(2.5)
     root.current.rotation.y = Math.atan2(tan.x, tan.z) + Math.PI
@@ -184,6 +177,7 @@ export function Hero() {
     const time = clock.elapsedTime
     uDissolve.value = dissolve
     q.current.visible = dissolve < 1
+    glowMat.uniforms.uA.value = handoff.intro * (1 - dissolve)
     ptsMat.uniforms.uTime.value = time
     ptsMat.uniforms.uMorph.value = morph
     ptsMat.uniforms.uAlpha.value = handoff.intro
@@ -211,26 +205,17 @@ export function Hero() {
         <Float speed={1} rotationIntensity={0.15} floatIntensity={0.3}>
           <group ref={q}>
             <Center>
-              <Text3D ref={glyph} font="/fonts/sora-800-q.typeface.json" size={3} height={0.5} bevelEnabled bevelSize={0.04} bevelThickness={0.04} curveSegments={16} castShadow>
+              <Text3D font="/fonts/sora-800-q.typeface.json" size={3} height={0.5} bevelEnabled bevelSize={0.04} bevelThickness={0.04} curveSegments={16} castShadow>
                 ?
-                {live && (
-                  <MeshTransmissionMaterial
-                    ref={glass}
-                    transmission={1}
-                    thickness={0.6}
-                    roughness={0.15}
-                    chromaticAberration={0.02}
-                    ior={1.3}
-                    color={PAPER}
-                    resolution={isMobile ? 256 : 512}
-                    samples={isMobile ? 4 : 10}
-                  />
-                )}
+                <meshStandardMaterial ref={solid} color={PAPER} emissive={PAPER} emissiveIntensity={0.55} roughness={0.9} />
               </Text3D>
             </Center>
           </group>
         </Float>
       </group>
+      <mesh material={glowMat} position-z={-1.2} renderOrder={-1}>
+        <planeGeometry args={[6.4, 6.4]} />
+      </mesh>
       <group ref={cube}>
         <points geometry={ptsGeo} material={ptsMat} frustumCulled={false} />
         <mesh ref={beams} geometry={beamsGeo} material={beamsMat} castShadow />
