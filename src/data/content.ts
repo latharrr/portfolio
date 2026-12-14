@@ -23,7 +23,7 @@ export const contact = {
   links: [
     { label: 'LinkedIn', href: 'https://linkedin.com/in/deepanshulathar' },
     { label: 'GitHub', href: 'https://github.com/latharrr' },
-    { label: 'Resume', href: 'https://cv.143.lat' },
+    { label: 'Resume', href: '/resume' },
     { label: 'Freelance', href: 'https://143.lat' },
   ],
   note: "Delhi NCR · open to founder's office & product roles · replies within 24h",

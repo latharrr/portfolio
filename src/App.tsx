@@ -10,6 +10,7 @@ import { WorkUI } from './ui/WorkUI'
 import { SCROLL_VH, enterSite, lenis, scrollToStation } from './lib/lenis'
 import { isMobile } from './lib/device'
 import { useStore } from './store/useStore'
+import { StageBoundary } from './ui/StageBoundary'
 
 const Experience = lazy(() => import('./three/Experience'))
 const CaseStudy = lazy(() => import('./ui/CaseStudy'))
@@ -36,9 +37,11 @@ export default function App() {
     <>
       {!lite && (
         <div className="stage" ref={stage}>
-          <Suspense fallback={null}>
-            <Experience />
-          </Suspense>
+          <StageBoundary>
+            <Suspense fallback={null}>
+              <Experience />
+            </Suspense>
+          </StageBoundary>
         </div>
       )}
       <HeroCopy />
