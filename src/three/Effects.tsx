@@ -1,29 +1,18 @@
-import { Bloom, ChromaticAberration, EffectComposer, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
-import { BlendFunction, ToneMappingMode, type BloomEffect } from 'postprocessing'
-import { useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
-import * as THREE from 'three'
-import { rig } from './CameraRig'
+import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { ToneMappingMode } from 'postprocessing'
+import { isMobile } from '../lib/device'
 
-const CA = new THREE.Vector2(0.0006, 0.0006)
-
-// Film look. Canvas is `flat`, so ACES here is the only tone mapping. `low` drops bloom when fps sinks.
+// Daylight post: AO, a whisper of bloom that only the warm strips pass, a soft vignette, AgX. No grain, no fringing.
+// Canvas is `flat`, so AgX here is the only tone mapping. `low` (fps < 45) drops bloom and AO quality.
 // MSAA ×4 plus SMAA on the tone-mapped image: thin strips and text edges stop crawling while the camera moves.
 export function Effects({ low }: { low: boolean }) {
-  const bloom = useRef<BloomEffect>(null)
-  // the crate's lid glow blooms less: threshold climbs 0.6 → 0.8 over the last ~20 m
-  useFrame(() => {
-    if (bloom.current) bloom.current.luminanceMaterial.threshold = THREE.MathUtils.lerp(0.6, 0.8, THREE.MathUtils.smoothstep(rig.t, 0.93, 0.99))
-  })
   return (
     <EffectComposer multisampling={low ? 0 : 4}>
-      {low ? <></> : <Bloom ref={bloom as never} luminanceThreshold={0.6} intensity={1.1} mipmapBlur />}
-      {/* radial: the centre stays sharp, only the edges fringe */}
-      <ChromaticAberration offset={CA} radialModulation modulationOffset={0.3} />
-      {/* faint enough that the per-frame grain reads as texture, not crawl */}
-      <Noise opacity={0.03} premultiply blendFunction={BlendFunction.SCREEN} />
-      <Vignette darkness={0.6} offset={0.3} />
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      {/* contact shadows in every corner: this is what makes it read rendered, not flat */}
+      <N8AO aoRadius={1.2} intensity={2.5} distanceFalloff={1} quality={low || isMobile ? 'performance' : 'medium'} halfRes={low || isMobile} />
+      {low ? <></> : <Bloom luminanceThreshold={0.95} intensity={0.25} mipmapBlur />}
+      <Vignette darkness={0.2} offset={0.3} />
+      <ToneMapping mode={ToneMappingMode.AGX} />
       <SMAA />
     </EffectComposer>
   )
