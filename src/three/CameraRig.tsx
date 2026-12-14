@@ -45,7 +45,7 @@ export const CRATE_YAW = Math.atan2(END_DIR.x, END_DIR.z) + Math.PI / 4
 // Where the camera settles its gaze: left of the crate on desktop (the crate sits right of centre, the contact card
 // takes the left column), below it on phones (crate at the top, the card under it).
 const RIGHT = new THREE.Vector3(-END_DIR.z, 0, END_DIR.x)
-const CRATE_LOOK = isMobile ? CRATE.clone().setY(-0.9) : CRATE.clone().addScaledVector(RIGHT, -1.1).setY(0.9)
+const CRATE_LOOK = isMobile ? CRATE.clone().setY(-0.3) : CRATE.clone().addScaledVector(RIGHT, -1.1).setY(0.9)
 // The last 8 m ease to zero speed: arc m → Hermite h(x) = x + x² − x³ (slope 1 in, 0 at the end), so the camera settles.
 const SETTLE_M = 8
 const settle = (t: number) => {
@@ -156,6 +156,12 @@ export function CameraRig() {
     const t = (rig.t = walk.p)
     lineAt(settle(t), camera.position)
     lineAt(Math.min(t + AHEAD, 1), look).lerp(CRATE_LOOK, ss(t, 0.93, 1))
+    if (isMobile) {
+      // phones: widen to 75° over the finale so the whole crate and its ✓ fit above the contact card
+      const fov = 50 + 25 * ss(t, 0.93, 1)
+      const cam = camera as THREE.PerspectiveCamera
+      if (Math.abs(cam.fov - fov) > 0.01) ((cam.fov = fov), cam.updateProjectionMatrix())
+    }
     aim.position.copy(camera.position)
     aim.lookAt(look)
     aim.rotateX(-Math.max(pitchAt(t * LINE_LENGTH_M) * PITCH, hallPitch(t * LINE_LENGTH_M)))
