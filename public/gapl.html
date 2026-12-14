@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en" data-motion="gsap">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gapl · Deepanshu Lathar</title>
+<meta name="description" content="Gapl is a résumé-readiness engine that simulates a recruiter&#x27;s screen of your résumé against a target role and company tier: ATS fit, readiness, the exact gaps, and a week-by-week roadmap to close them." />
+<meta name="theme-color" content="#120042" />
+<link rel="canonical" href="https://deepanshulathar.com/gapl" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Deepanshu Lathar" />
+<meta property="og:title" content="Gapl · Deepanshu Lathar" />
+<meta property="og:description" content="Gapl is a résumé-readiness engine that simulates a recruiter&#x27;s screen of your résumé against a target role and company tier: ATS fit, readiness, the exact gaps, and a week-by-week roadmap to close them." />
+<meta property="og:url" content="https://deepanshulathar.com/gapl" />
+<meta property="og:image" content="https://deepanshulathar.com/assets/og-portrait.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="preload" href="/fonts/anton-400.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="/ui.css" />
+<script>(function(r){r.classList.add('js');try{if(sessionStorage.getItem('dl-seen'))r.classList.add('seen')}catch(e){}})(document.documentElement)</script>
+<link rel="stylesheet" href="/vendor/lenis.css" /><link rel="stylesheet" href="/living.css" /><script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script><script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('gsap-wait');setTimeout(function(){document.documentElement.classList.remove('gsap-wait')},4000)}</script>
+</head>
+<body>
+<div class="progress-bar" aria-hidden="true"></div>
+<div class="loader" id="loader" aria-hidden="true"><div class="spinner"><i></i><i></i></div></div>
+<a class="skip" href="#main">Skip to content</a>
+<header class="header">
+  <a class="logo" href="/" aria-label="Deepanshu Lathar, home">Lathar<span>.</span></a>
+  <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menu"><span id="menuLabel">Menu</span> <span class="ico" aria-hidden="true"><b></b><s></s></span></button>
+  <a class="btn btn--light" href="/contact">Hire me</a>
+</header>
+<div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="Site menu">
+  <div class="menu-inner">
+    <nav><a href="/work" aria-current="page">Work</a><a href="/expertise">Expertise</a><a href="/about">About</a><a href="/labs">Labs</a><a href="/sidequests">Sidequests</a><a href="/contact">Contact</a></nav>
+    <div class="menu-foot">
+      <a class="tel" href="tel:+918221016809">+91 82210 16809</a>
+      <div class="ctas"><a class="btn btn--light" href="/Deepanshu-Lathar-Resume.pdf">Résumé (PDF)</a><a class="btn btn--dark" href="/contact">Hire me</a></div>
+    </div>
+  </div>
+</div>
+<main id="main">
+<section class="phero" aria-labelledby="h1">
+  <div class="wrap">
+    <p class="eyebrow in" style="--i:0">Case study · AI, multi-model · 2026</p>
+    <h1 id="h1"><span class="line in" style="--i:1">Ga<span class="hl-lime">pl</span></span></h1>
+    <p class="lede in" style="--i:3">Candidates get rejected without ever learning why. Gapl simulates a recruiter's screen of your résumé against a target role and company tier: ATS fit, readiness, the exact gaps. Then it builds a week-by-week roadmap to close them.</p>
+    <div class="ctas in late"><a class="btn btn--primary" href="https://gapl.143.lat">Open gapl.143.lat</a><a class="btn btn--ghost" href="https://github.com/latharrr">Source on GitHub</a></div>
+  </div>
+</section>
+
+<section class="pt0" aria-label="Project facts" data-reveal data-progress>
+  <div class="wrap">
+    <dl class="facts rv">
+      <div><dt>Status</dt><dd>Live · personal project at <a href="https://gapl.143.lat">gapl.143.lat</a> · 10+ early users, no commercial users</dd></div>
+      <div><dt>Role</dt><dd>Product and engineering</dd></div>
+      <div><dt>Stack</dt><dd>Next.js · TypeScript · Firebase · Firestore · Groq · OpenAI · Anthropic · Gemini · Razorpay · Resend</dd></div>
+      <div><dt>Year</dt><dd>2026</dd></div>
+    </dl>
+    <figure class="shot drift clip mt"><img src="/assets/gapl-1.webp" alt="Gapl: a recruiter's screen of a résumé with ATS fit and gap analysis" /></figure>
+  </div>
+</section>
+
+<section class="white" aria-labelledby="s1" data-reveal>
+  <div class="wrap duo">
+    <div class="prose">
+      <h2 class="rv" id="s1" data-split>If one provider fails, the scan <span class="hl">falls back</span></h2>
+      <p class="rv">Every analysis goes through a multi-model AI gateway that fails over across Groq, OpenAI, Anthropic and Gemini.</p>
+      <p class="rv">Email links are rewritten to a tracking subdomain by Next.js middleware for 30-day last-touch attribution.</p>
+      <p class="rv"><strong>Test result:</strong> evaluated the résumé pipeline on a 44-document synthetic test set. Found and fixed a false-rejection bug: 41/44 to 44/44. Pipeline test result, not real-user accuracy.</p>
+    </div>
+    <figure class="shot clip"><img src="/assets/gapl-2-800.webp" alt="Gapl readiness roadmap: week-by-week plan to close the gaps" loading="lazy" /></figure>
+  </div>
+</section>
+
+<section class="light" aria-labelledby="s2" data-reveal>
+  <div class="wrap">
+    <div class="split">
+      <h2 class="h2 rv" id="s2" data-split>What a scan <span class="hl">returns</span></h2>
+      <p class="lede rv">Four answers, in the order a recruiter would reach them.</p>
+    </div>
+    <div class="cards">
+      <div class="card rv"><div class="card-top"><span class="card-n">01</span></div><h3>ATS fit</h3><p>How the résumé reads to the screening software for that role.</p></div>
+      <div class="card rv"><div class="card-top"><span class="card-n">02</span></div><h3>Readiness</h3><p>Where you stand against the target role and company tier.</p></div>
+      <div class="card rv"><div class="card-top"><span class="card-n">03</span></div><h3>The exact gaps</h3><p>What a recruiter would see missing, named plainly.</p></div>
+      <div class="card rv"><div class="card-top"><span class="card-n">04</span></div><h3>A roadmap</h3><p>A week-by-week plan to close those gaps.</p></div>
+    </div>
+  </div>
+</section>
+
+<a class="next" href="/lputv">
+  <div class="wrap"><p class="eyebrow">Next project</p><h2>LpuTV <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></h2></div>
+</a>
+
+</main>
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div><a class="logo" href="/">Lathar<span>.</span></a><p class="foot-pos">I turn product questions into working software.</p></div>
+      <div><h4>Site</h4><ul><li><a href="/work">Work</a></li><li><a href="/expertise">Expertise</a></li><li><a href="/about">About</a></li><li><a href="/labs">Labs</a></li><li><a href="/sidequests">Sidequests</a></li></ul></div>
+      <div><h4>Contact</h4><ul><li><a href="/contact">Send a brief</a></li><li><a href="tel:+918221016809">+91 82210 16809</a></li><li><a data-email href="/contact">Email</a></li><li>Delhi NCR · IST</li></ul></div>
+      <div><h4>Social</h4><ul><li><a href="https://www.linkedin.com/in/deepanshulathar">LinkedIn</a></li><li><a href="https://github.com/latharrr">GitHub</a></li><li><a href="/Deepanshu-Lathar-Resume.pdf">Résumé (PDF)</a></li></ul></div>
+    </div>
+    <div class="legal">
+      <span>© 2026 Deepanshu Lathar · <a href="/privacy">Privacy</a> · <a href="/support">Support</a></span>
+      <span><span class="chip">4 Oracle Foundations certifications</span> <span class="chip">Exploring Founder's Office and Product internships</span></span>
+    </div>
+  </div>
+</footer>
+<script src="/ui.js" defer></script>
+<script src="/vendor/gsap.min.js" defer></script><script src="/vendor/ScrollTrigger.min.js" defer></script><script src="/vendor/SplitText.min.js" defer></script><script src="/vendor/lenis.min.js" defer></script><script type="module" src="/living.js"></script>
+
+</body>
+</html>

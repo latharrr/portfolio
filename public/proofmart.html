@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" data-motion="gsap">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ProofMart · Deepanshu Lathar</title>
+<meta name="description" content="ProofMart is a document-forensics API that checks a document&#x27;s own maths: running balances, cross-page carry-forwards, duplicate transactions. Live beta at proofmart.shop." />
+<meta name="theme-color" content="#120042" />
+<link rel="canonical" href="https://deepanshulathar.com/proofmart" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Deepanshu Lathar" />
+<meta property="og:title" content="ProofMart · Deepanshu Lathar" />
+<meta property="og:description" content="ProofMart is a document-forensics API that checks a document&#x27;s own maths: running balances, cross-page carry-forwards, duplicate transactions. Live beta at proofmart.shop." />
+<meta property="og:url" content="https://deepanshulathar.com/proofmart" />
+<meta property="og:image" content="https://deepanshulathar.com/assets/og-portrait.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="preload" href="/fonts/anton-400.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="/ui.css" />
+<script>(function(r){r.classList.add('js');try{if(sessionStorage.getItem('dl-seen'))r.classList.add('seen')}catch(e){}})(document.documentElement)</script>
+<link rel="stylesheet" href="/vendor/lenis.css" /><link rel="stylesheet" href="/living.css" /><script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script><script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('gsap-wait');setTimeout(function(){document.documentElement.classList.remove('gsap-wait')},4000)}</script>
+</head>
+<body>
+<div class="progress-bar" aria-hidden="true"></div>
+<div class="loader" id="loader" aria-hidden="true"><div class="spinner"><i></i><i></i></div></div>
+<a class="skip" href="#main">Skip to content</a>
+<header class="header">
+  <a class="logo" href="/" aria-label="Deepanshu Lathar, home">Lathar<span>.</span></a>
+  <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menu"><span id="menuLabel">Menu</span> <span class="ico" aria-hidden="true"><b></b><s></s></span></button>
+  <a class="btn btn--light" href="/contact">Hire me</a>
+</header>
+<div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="Site menu">
+  <div class="menu-inner">
+    <nav><a href="/work" aria-current="page">Work</a><a href="/expertise">Expertise</a><a href="/about">About</a><a href="/labs">Labs</a><a href="/sidequests">Sidequests</a><a href="/contact">Contact</a></nav>
+    <div class="menu-foot">
+      <a class="tel" href="tel:+918221016809">+91 82210 16809</a>
+      <div class="ctas"><a class="btn btn--light" href="/Deepanshu-Lathar-Resume.pdf">Résumé (PDF)</a><a class="btn btn--dark" href="/contact">Hire me</a></div>
+    </div>
+  </div>
+</div>
+<main id="main">
+<section class="phero" aria-labelledby="h1">
+  <div class="wrap">
+    <p class="eyebrow in" style="--i:0">Case study · Document forensics API · 2026</p>
+    <h1 id="h1"><span class="line in" style="--i:1">Proof<span class="hl-lime">Mart</span></span></h1>
+    <p class="lede in" style="--i:3">Edited bank statements and invoices pass a visual check. ProofMart is a document-forensics API: upload a PDF and get back a structured report of findings, each pinned to its place on the page, each with the arithmetic that proves it.</p>
+    <div class="ctas in late"><a class="btn btn--primary" href="https://proofmart.shop">Open proofmart.shop</a><a class="btn btn--ghost" href="https://github.com/latharrr">Source on GitHub</a></div>
+  </div>
+</section>
+
+<section class="pt0" aria-label="Project facts" data-reveal data-progress>
+  <div class="wrap">
+    <dl class="facts rv">
+      <div><dt>Status</dt><dd>Live · beta at <a href="https://proofmart.shop">proofmart.shop</a></dd></div>
+      <div><dt>Role</dt><dd>Product and engineering</dd></div>
+      <div><dt>Stack</dt><dd>Next.js · TypeScript · Supabase · pdf.js · Tesseract.js · Vercel Blob · Razorpay</dd></div>
+      <div><dt>Year</dt><dd>2026</dd></div>
+    </dl>
+    <figure class="shot drift clip mt"><img src="/assets/proofmart-1.webp" alt="ProofMart report: annotated bank statement with verification ticks" /></figure>
+  </div>
+</section>
+
+<section class="white" aria-labelledby="s1" data-reveal>
+  <div class="wrap duo">
+    <div class="prose">
+      <h2 class="rv" id="s1" data-split>Check the document's <span class="hl">own maths</span></h2>
+      <p class="rv">Instead of guessing at pixels, ProofMart checks the document's own maths: running balances, cross-page carry-forwards, duplicate transactions. So every flag is explainable.</p>
+      <p class="rv">Tesseract OCR covers scanned pages; Next.js route handlers expose it all as an API.</p>
+    </div>
+    <figure class="shot clip"><img src="/assets/proofmart-2-800.webp" alt="ProofMart finding detail, pinned to the page with its arithmetic" loading="lazy" /></figure>
+  </div>
+</section>
+
+<section class="light" aria-labelledby="s2" data-reveal>
+  <div class="wrap">
+    <div class="split">
+      <h2 class="h2 rv" id="s2" data-split>Built like <span class="hl">infrastructure</span></h2>
+      <p class="lede rv">Reports are signed with Ed25519; webhooks are HMAC-verified.</p>
+    </div>
+    <div class="stats">
+      <div class="stat rv"><b data-count>9,200</b><p>lines of TypeScript, approximately.<small>Codebase</small></p></div>
+      <div class="stat rv"><b data-count>15</b><p>Vitest suites covering the checks.<small>Unit tests</small></p></div>
+      <div class="stat rv"><b data-count>4</b><p>Playwright end-to-end specs.<small>E2E</small></p></div>
+    </div>
+  </div>
+</section>
+
+<a class="next" href="/gapl">
+  <div class="wrap"><p class="eyebrow">Next project</p><h2>Gapl <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></h2></div>
+</a>
+
+</main>
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div><a class="logo" href="/">Lathar<span>.</span></a><p class="foot-pos">I turn product questions into working software.</p></div>
+      <div><h4>Site</h4><ul><li><a href="/work">Work</a></li><li><a href="/expertise">Expertise</a></li><li><a href="/about">About</a></li><li><a href="/labs">Labs</a></li><li><a href="/sidequests">Sidequests</a></li></ul></div>
+      <div><h4>Contact</h4><ul><li><a href="/contact">Send a brief</a></li><li><a href="tel:+918221016809">+91 82210 16809</a></li><li><a data-email href="/contact">Email</a></li><li>Delhi NCR · IST</li></ul></div>
+      <div><h4>Social</h4><ul><li><a href="https://www.linkedin.com/in/deepanshulathar">LinkedIn</a></li><li><a href="https://github.com/latharrr">GitHub</a></li><li><a href="/Deepanshu-Lathar-Resume.pdf">Résumé (PDF)</a></li></ul></div>
+    </div>
+    <div class="legal">
+      <span>© 2026 Deepanshu Lathar · <a href="/privacy">Privacy</a> · <a href="/support">Support</a></span>
+      <span><span class="chip">4 Oracle Foundations certifications</span> <span class="chip">Exploring Founder's Office and Product internships</span></span>
+    </div>
+  </div>
+</footer>
+<script src="/ui.js" defer></script>
+<script src="/vendor/gsap.min.js" defer></script><script src="/vendor/ScrollTrigger.min.js" defer></script><script src="/vendor/SplitText.min.js" defer></script><script src="/vendor/lenis.min.js" defer></script><script type="module" src="/living.js"></script>
+
+</body>
+</html>
