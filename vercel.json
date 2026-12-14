@@ -90,7 +90,7 @@
   "rewrites": [
     {
       "source": "/work/:slug+",
-      "destination": "/index.html"
+      "destination": "/"
     }
   ],
   "headers": [
