@@ -103,9 +103,9 @@ export function ShippedCrate() {
     const h = hinge.current!, sh = shaft.current!, ck = check.current!
     tl.to(h.position, { y: '+=0.4', duration: 0.9, ease: 'expo.out' }, 0)
       .to(h.rotation, { x: THREE.MathUtils.degToRad(25), duration: 0.9, ease: 'expo.out' }, 0)
-      .to(sh.scale, { y: 2.6, duration: 1.2, ease: 'power2.out' }, 0.1)
-      .to(spill.uniforms.uGain, { value: 0.16, duration: 1.2, ease: 'power2.out' }, 0.1)
-      .to(sparks.uniforms.uBurst, { value: 1, duration: 2.4, ease: 'power2.out' }, 0.2)
+      .to(sh.scale, { y: 2.6, duration: 1.2, ease: 'expo.out' }, 0.1)
+      .to(spill.uniforms.uGain, { value: 0.16, duration: 1.2, ease: 'expo.out' }, 0.1)
+      .to(sparks.uniforms.uBurst, { value: 1, duration: 2.4, ease: 'expo.out' }, 0.2)
       .to(ck.position, { y: BODY_H + 0.95, duration: 1.1, ease: 'expo.out' }, 0.35)
       .to(tick, { opacity: 1, duration: 0.5 }, 0.35)
     return () => void tl.revert()

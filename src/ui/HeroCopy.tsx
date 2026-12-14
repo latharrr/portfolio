@@ -19,8 +19,8 @@ export function HeroCopy() {
     const title = SplitText.create(el.querySelector('h1')!, { type: 'lines,chars', mask: 'lines' })
     const sub = SplitText.create(el.querySelector('p')!, { type: 'lines', mask: 'lines', aria: 'none' }) // lines keep real text; an aria-label on <p> is invalid
     const tl = gsap.timeline()
-    tl.from(title.chars, { yPercent: 110, stagger: 0.02, duration: 1, ease: 'expo.out' })
-    tl.from(sub.lines, { yPercent: 110, duration: 1, ease: 'expo.out' }, 0.35)
+    tl.from(title.chars, { yPercent: 110, stagger: 0.03, duration: 0.9, ease: 'expo.out' })
+    tl.from(sub.lines, { yPercent: 110, duration: 0.9, ease: 'expo.out' }, 0.35)
     return () => (tl.kill(), title.revert(), sub.revert())
   }, [entered])
 

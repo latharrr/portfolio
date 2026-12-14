@@ -16,21 +16,21 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 // Tabbing into a station that isn't on screen walks the camera there first.
 const focusWalk = (i: number) => () => useStore.getState().activeStation !== i && scrollToStation(i)
 
-// [data-reveal] boxes clip in from the top while [data-split] lines rise (stagger 0.05, expo.out 0.9 s);
+// [data-reveal] boxes clip in from the top while [data-split] lines rise (stagger 0.03, expo.out 0.9 s; exit expo.in 0.5 s);
 // they blur and fade as the station passes. Panels on desktop, one bottom sheet per station on mobile.
 function useReveal(root: RefObject<HTMLElement | null>, on: boolean, onFirst?: () => void, delay = 0) {
   const seen = useRef(false)
   useLayoutEffect(() => {
     const boxes = root.current!.querySelectorAll<HTMLElement>('[data-reveal]')
     gsap.killTweensOf(boxes)
-    if (!on) return void gsap.to(boxes, { opacity: 0, filter: 'blur(12px)', duration: reduced ? 0 : 0.6, ease: 'power2.in' })
+    if (!on) return void gsap.to(boxes, { opacity: 0, filter: 'blur(12px)', duration: reduced ? 0 : 0.5, ease: 'expo.in' })
     if (!seen.current) (seen.current = true), onFirst?.()
     gsap.set(boxes, { opacity: 1, filter: 'none', clipPath: 'none' })
     if (reduced) return
     const split = SplitText.create(root.current!.querySelectorAll('[data-split]'), { type: 'lines', mask: 'lines', aria: 'none' })
     const tl = gsap.timeline({ delay })
     tl.fromTo(boxes, { clipPath: 'inset(0% 0% 100% 0% round 20px)' }, { clipPath: 'inset(0% 0% 0% 0% round 20px)', duration: 0.9, ease: 'expo.out' })
-    tl.from(split.lines, { yPercent: 110, stagger: 0.05, duration: 0.9, ease: 'expo.out', clearProps: 'transform' }, 0.1)
+    tl.from(split.lines, { yPercent: 110, stagger: 0.03, duration: 0.9, ease: 'expo.out', clearProps: 'transform' }, 0.1)
     tl.set(boxes, { clipPath: 'none' })
     return () => (tl.kill(), split.revert())
   }, [on])
@@ -52,7 +52,7 @@ function About({ on }: { on: boolean }) {
     if (reduced) return
     nums.current.forEach((el, i) => {
       const o = { v: 0 }
-      gsap.to(o, { v: about.stats[i].value, duration: 1.2, ease: 'power3.out', onUpdate: () => void (el.textContent = fmt(Math.round(o.v))) })
+      gsap.to(o, { v: about.stats[i].value, duration: 0.9, ease: 'expo.out', onUpdate: () => void (el.textContent = fmt(Math.round(o.v))) })
     })
   })
   return (
@@ -216,9 +216,9 @@ function Contact({ on }: { on: boolean }) {
   const pull = (e: React.MouseEvent) => {
     if (!finePointer || reduced) return
     const r = cta.current!.getBoundingClientRect()
-    gsap.to(cta.current, { x: (e.clientX - r.left - r.width / 2) * 0.22, y: (e.clientY - r.top - r.height / 2) * 0.3, duration: 0.4, ease: 'power3.out' })
+    gsap.to(cta.current, { x: (e.clientX - r.left - r.width / 2) * 0.22, y: (e.clientY - r.top - r.height / 2) * 0.3, duration: 0.4, ease: 'expo.out' })
   }
-  const release = () => gsap.to(cta.current, { x: 0, y: 0, duration: 0.7, ease: 'elastic.out(1, 0.45)' })
+  const release = () => gsap.to(cta.current, { x: 0, y: 0, duration: 0.9, ease: 'expo.out' })
   const copy = () => void navigator.clipboard?.writeText(EMAIL).then(() => setCopied(true), () => {})
   return (
     <section id="contact" ref={root} className="station contact" data-on={on || undefined} aria-labelledby="contact-h" onFocus={focusWalk(5)}>
