@@ -72,7 +72,9 @@ html::-webkit-scrollbar { display: none; }
 /* Hero copy: bottom-left, narrow, max 2 lines each */
 .hero-copy { position: fixed; left: 40px; bottom: 56px; z-index: 2; pointer-events: none; }
 .hero-copy h1 { margin: 0 0 18px; max-width: 14em; font: 700 clamp(28px, 3vw, 44px)/1.06 var(--display); letter-spacing: -0.03em; }
-.hero-copy p { margin: 0; max-width: 44ch; font: 400 12px/1.6 var(--mono); letter-spacing: 0.08em; opacity: 0.7; }
+.hero-copy p { margin: 0; max-width: 44ch; font: 400 12px/1.6 var(--mono); letter-spacing: 0.08em; color: var(--secondary); }
+/* a soft paper wash keeps ink ≥ 4.5:1 over the bright scene */
+.hero-copy::before { content: ''; position: absolute; inset: -80px -120px -60px -80px; z-index: -1; background: radial-gradient(closest-side, rgb(246 247 248 / 0.85), rgb(246 247 248 / 0)); }
 
 /* ---------- 5.1+ UI chrome: overlays ignore the pointer, controls take it ---------- */
 .bar, .foot, .chrome-fade { pointer-events: none; }
