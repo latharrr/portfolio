@@ -33,7 +33,13 @@ export const useStore = create<State>((set) => ({
   loadProgress: 0,
   loading: false,
   activeStation: 0,
-  sound: false,
+  sound: (() => {
+    try {
+      return localStorage.getItem('sound') === '1'
+    } catch {
+      return false
+    }
+  })(),
   viewMode: 'slider',
   chip: stack.defaultChip,
   tip: null,
@@ -44,6 +50,14 @@ export const useStore = create<State>((set) => ({
   covered: false,
   shipped: false,
   setProgress: (progress) => set({ progress, activeStation: stationAt(progress) }),
-  toggleSound: () => set((s) => ({ sound: !s.sound })),
+  toggleSound: () =>
+    set((s) => {
+      try {
+        localStorage.setItem('sound', s.sound ? '0' : '1')
+      } catch {
+        // private mode: the choice lasts this visit only
+      }
+      return { sound: !s.sound }
+    }),
   setViewMode: (viewMode) => set({ viewMode }),
 }))

@@ -5,6 +5,7 @@ import { Billboard, RoundedBox } from '@react-three/drei'
 import gsap from 'gsap'
 import { CRATE, CRATE_SIZE as S, CRATE_YAW, END_DIR, rig } from './CameraRig'
 import { useStore } from '../store/useStore'
+import { sfx } from '../lib/sound'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
 
 // Finale: dark metal crate, green seams, lid ajar with warm light. At p ≥ 0.97 it ships: the lid lifts and tips back,
@@ -113,6 +114,7 @@ export function ShippedCrate() {
       open.current = want
       tl.timeScale(reduced ? 100 : want ? 1 : 1.6)[want ? 'play' : 'reverse']()
       useStore.setState({ shipped: want })
+      if (want) sfx('open')
     }
     if (tl.progress() > 0) sparks.uniforms.uTime.value += dt
     // soft pulse once settled

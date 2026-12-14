@@ -5,6 +5,7 @@ import { useStore } from '../store/useStore'
 import { lenis, scrollToStation } from '../lib/lenis'
 import { isMobile } from '../lib/device'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
+import '../lib/sound' // drone + UI one-shots follow the store
 import { useScramble } from './Scramble'
 
 const reduced = prefersReducedMotion()
@@ -62,12 +63,12 @@ function useActivePill(active: number) {
   return { links, parts }
 }
 
-function Speaker({ on }: { on: boolean }) {
+// 3-bar equalizer when on, a flat line when off
+function Eq({ on }: { on: boolean }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
-      <path d="M2.5 6h2.5l3.5-3v10L5 10H2.5z" fill="currentColor" stroke="none" />
-      {on ? <path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.6a6 6 0 0 1 0 8.8" /> : <path d="M11 6l4 4M15 6l-4 4" />}
-    </svg>
+    <span className="eq" data-on={on || undefined} aria-hidden>
+      <i /><i /><i />
+    </span>
   )
 }
 
@@ -143,7 +144,7 @@ export function TopBar() {
       {!isMobile && (
         <div className="bar-right">
           <button className="pill" aria-pressed={sound} onClick={toggleSound}>
-            <Speaker on={sound} />
+            <Eq on={sound} />
             {sound ? chrome.soundOn : chrome.soundOff}
           </button>
           <a className="pill status" href="#contact" onClick={(e) => go(e, stations.length - 1)}>

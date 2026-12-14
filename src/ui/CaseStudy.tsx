@@ -5,6 +5,7 @@ import { catLine, media, projects, type Project } from '../data/projects'
 import { isMobile, webgl } from '../lib/device'
 import { closeCase, showCase } from '../lib/route'
 import { useStore } from '../store/useStore'
+import { sfx } from '../lib/sound'
 
 const N = projects.length
 const idx = (slug: string) => projects.findIndex((p) => p.slug === slug)
@@ -120,6 +121,7 @@ function Slider({ slug }: { slug: string }) {
       }
       u.uTex1.value = t
       fit()
+      sfx('whoosh')
       tw = gsap.fromTo(u.uProgress, { value: 0 }, {
         value: 1, duration: 1.1, ease: 'expo.inOut',
         onUpdate: () => ((u.uRgbShift.value = 0.012 * Math.sin(Math.PI * u.uProgress.value)), (dirty = true)),
