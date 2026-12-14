@@ -24,10 +24,10 @@ export function WorkUI() {
           </button>
         ))}
       </div>}
-      <div className="work-head" data-on={on || undefined}>
+      {!isMobile && <div className="work-head" data-on={on || undefined}>
         <p>{workCount}</p>
         <button className="chip" tabIndex={on ? 0 : -1} onClick={openList}>Full list →</button>
-      </div>
+      </div>}
       <p className="readout tr" data-on={on || undefined} aria-hidden ref={(e) => void (hud.readTop = e)} />
       <p className="tile-label" aria-hidden ref={(e) => void (hud.label = e)} />
       <div className="ticker" data-on={tick || undefined}>
