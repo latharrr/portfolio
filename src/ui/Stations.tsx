@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import gsap from 'gsap'
 import { SplitText } from 'gsap/SplitText'
-import { EMAIL, LINE_LENGTH_M, about, contact, expFocus, experience, stack, stations } from '../data/content'
+import { EMAIL, LINE_LENGTH_M, WORK_TITLE, about, contact, expFocus, experience, stack, stations } from '../data/content'
 import { useStore } from '../store/useStore'
 import { scrollToStation } from '../lib/lenis'
-import { finePointer, isMobile } from '../lib/device'
+import { finePointer, isMobile, lite } from '../lib/device'
+import { CATEGORIES, catLine, media, projects } from '../data/projects'
+import { openCase } from '../lib/route'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
 import { useScramble } from './Scramble'
 
@@ -155,6 +157,49 @@ function Experience({ on }: { on: boolean }) {
   )
 }
 
+// 05 WORK without the wall (lite page, and phones): a 2-column poster grid with the same filters; a poster opens the case.
+// On a phone over the 3D line it is a full-screen sheet whose list the WORK stretch of scroll moves through.
+const FILTERS = ['ALL', ...CATEGORIES] as const
+function WorkGrid({ on }: { on: boolean }) {
+  const list = useRef<HTMLUListElement>(null)
+  const filter = useStore((s) => s.workFilter)
+  useEffect(() => {
+    if (lite) return
+    const [a, b] = [stations[4].start + 0.01, stations[5].start - 0.02]
+    return useStore.subscribe((s) => {
+      const el = list.current!
+      const k = Math.min(1, Math.max(0, (s.progress - a) / (b - a)))
+      el.style.transform = `translateY(${-k * Math.max(0, el.scrollHeight - el.parentElement!.clientHeight)}px)`
+    })
+  }, [])
+  const shown = projects.filter((p) => filter === 'ALL' || (p.cats as string[]).includes(filter))
+  return (
+    <section id="work" className="station work-grid" data-on={on || undefined} style={color(4)} aria-labelledby="work-h">
+      <div className="wg-head">
+        <Kicker i={4} />
+        <h2 id="work-h">{WORK_TITLE}</h2>
+        <div className="wg-filter" role="group" aria-label="Filter projects">
+          {FILTERS.map((f) => (
+            <button key={f} className="chip" aria-pressed={filter === f} tabIndex={on ? 0 : -1} onClick={() => useStore.setState({ workFilter: f })}>{f}</button>
+          ))}
+        </div>
+      </div>
+      <div className="wg-view">
+        <ul ref={list} className="wg-list">
+          {shown.map((p) => (
+            <li key={p.slug}>
+              <button className="poster" tabIndex={on ? 0 : -1} onClick={() => openCase(p.slug)}>
+                <img src={media(p.slug, 'poster.avif')} alt="" width={640} height={400} loading="lazy" decoding="async" />
+                <span className="cap"><b>{p.name}</b><small>{catLine(p)}</small></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
 // 06 CONTACT: enters 0.7 s after the crate lid opens (ShippedCrate sets `shipped`). The email pill scrambles and
 // leans toward the pointer on hover; a click opens mail and also copies the address, with a toast.
 function Contact({ on }: { on: boolean }) {
@@ -211,12 +256,14 @@ function Tip() {
 export function Stations() {
   const a = useStore((s) => (s.entered ? s.activeStation : -1))
   const shipped = useStore((s) => s.shipped)
+  const caseOpen = useStore((s) => !!s.caseSlug)
   return (
     <div className="stations">
       <About on={a === 1} />
       <Stack on={a === 2} />
       <Experience on={a === 3} />
-      <Contact on={shipped} />
+      {(lite || isMobile) && <WorkGrid on={lite || (a === 4 && !caseOpen)} />}
+      <Contact on={lite || shipped} />
       <Tip />
     </div>
   )

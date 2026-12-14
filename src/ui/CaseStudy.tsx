@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import * as THREE from 'three'
 import { catLine, media, projects, type Project } from '../data/projects'
-import { isMobile, webgl } from '../lib/device'
+import { isMobile, lite } from '../lib/device'
 import { closeCase, showCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { sfx } from '../lib/sound'
@@ -213,9 +213,13 @@ export default function CaseStudy() {
   const step = (d: number) => showCase(projects[(i + d + N) % N].slug)
 
   useEffect(() => {
+    const from = document.activeElement as HTMLElement | null // the poster that opened it (3D tiles leave body)
     requestAnimationFrame(() => setOn(true)) // next frame, so the fade-in transition runs
     close.current?.focus({ preventScroll: true })
-    return () => useStore.setState({ covered: false, flip: false })
+    return () => {
+      useStore.setState({ covered: false, flip: false })
+      if (from?.isConnected) from.focus({ preventScroll: true })
+    }
   }, [])
 
   // wheel, drag, arrows, Esc; a wheel gesture turns one page then locks until the transition is done
@@ -225,6 +229,12 @@ export default function CaseStudy() {
     const slider = () => useStore.getState().viewMode === 'slider'
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeCase()
+      else if (e.key === 'Tab') {
+        const f = root.current!.querySelectorAll<HTMLElement>('button, a[href], [tabindex="0"]')
+        const [a, z] = [f[0], f[f.length - 1]]
+        const at = document.activeElement
+        if (e.shiftKey ? at === a || !root.current!.contains(at) : at === z || !root.current!.contains(at)) (e.preventDefault(), (e.shiftKey ? z : a).focus())
+      }
       else if (slider() && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) step(e.key === 'ArrowRight' ? 1 : -1)
     }
     const wheel = (e: WheelEvent) => {
@@ -277,7 +287,7 @@ export default function CaseStudy() {
         <List />
       ) : (
         <>
-          <div className="stage-case">{webgl ? <Slider slug={slug} /> : <img className="device-img" src={still(p)} alt="" />}</div>
+          <div className="stage-case">{lite ? <img key={slug} className="device-img fade" src={still(p)} alt="" /> : <Slider slug={slug} />}</div>
           <div className="case-title" key={slug}>
             <p className="case-tag">{catLine(p)}</p>
             <h2>{p.name}</h2>
