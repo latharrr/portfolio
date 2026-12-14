@@ -307,11 +307,9 @@ export default function CaseStudy() {
             )}
           </aside>
           <nav className="pager" aria-label="Projects">
-            {complete.map((q, k) => (
-              <button key={q.slug} aria-label={q.name} aria-current={k === i || undefined} onClick={() => showCase(q.slug)}>
-                {k === i ? pad(k + 1) : null}
-              </button>
-            ))}
+            <button onClick={() => step(-1)}>← Prev</button>
+            <span aria-current="page">{pad(i + 1)} / {pad(N)}</span>
+            <button onClick={() => step(1)}>Next →</button>
           </nav>
         </>
       )}
