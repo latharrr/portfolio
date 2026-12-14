@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { stack, stations } from '../data/content'
 import type { Category } from '../data/projects'
+import { lite } from '../lib/device'
 
 export const stationAt = (p: number) => stations.findLastIndex((s) => p >= s.start)
 
@@ -20,6 +21,7 @@ type State = {
   caseSlug: string | null // open case study (lib/route.ts)
   flip: boolean // the case opened from a wall tile: the overlay waits for the WebGL FLIP
   covered: boolean // case overlay fully opaque: the 3D frame is skipped
+  lite: boolean // the static 2D page (lib/device.ts); the footer toggle can switch it on live
   shipped: boolean // finale: the crate lid is open (p ≥ 0.97); the contact card follows it
   setProgress: (p: number) => void
   toggleSound: () => void
@@ -48,6 +50,7 @@ export const useStore = create<State>((set) => ({
   caseSlug: null,
   flip: false,
   covered: false,
+  lite,
   shipped: false,
   setProgress: (progress) => set({ progress, activeStation: stationAt(progress) }),
   toggleSound: () =>
