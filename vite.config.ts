@@ -3,8 +3,8 @@ import react from '@vitejs/plugin-react'
 import { complete } from './src/data/projects.ts'
 
 const SITE = 'https://deepanshulathar.com'
-// Pages carried over unchanged from the previous site (public/); /about, /work and /contact now redirect into the stations
-const KEPT = ['/expertise', '/sidequests', '/proofmart', '/gapl', '/lputv', '/labs', '/labs/whatsapp-receptionist', '/labs/privacy', '/privacy', '/support']
+// Pages carried over unchanged from the previous site (public/); /about, /work, /contact and the old /proofmart, /gapl, /lputv pages now redirect into the new site
+const KEPT = ['/expertise', '/sidequests', '/labs', '/labs/whatsapp-receptionist', '/labs/privacy', '/privacy', '/support']
 // sitemap.xml at build: / plus one route per complete case study, so a project that turns complete is listed on the next build
 const sitemap: Plugin = {
   name: 'sitemap',
