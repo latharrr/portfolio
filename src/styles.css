@@ -343,10 +343,10 @@ html.no-webgl .tags { margin-bottom: 16px; }
 .case-close { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line) !important; font-size: 14px !important; }
 .case-close:hover { border-color: var(--fg) !important; }
 
-.stage-case { position: absolute; inset: 0; display: grid; place-items: center; padding: 90px 64px 130px 340px; box-sizing: border-box; touch-action: pan-y; cursor: grab; }
+.stage-case { position: absolute; inset: 0; display: grid; place-items: center; padding: 90px 64px 200px 340px; /* bottom keeps the 120px title clear of the device */ box-sizing: border-box; touch-action: pan-y; cursor: grab; }
 .device { position: relative; z-index: 3; transition: width 0.9s var(--expo), height 0.9s var(--expo); }
-.device[data-kind='laptop'] { width: min(100%, (100vh - 280px) * 1.6, 980px); aspect-ratio: 16 / 10.6; }
-.device[data-kind='phone'] { width: min(300px, (100vh - 240px) * 0.4615); aspect-ratio: 720 / 1560; }
+.device[data-kind='laptop'] { width: min(100%, (100vh - 340px) * 1.6, 980px); aspect-ratio: 16 / 10.6; }
+.device[data-kind='phone'] { width: min(300px, (100vh - 320px) * 0.4615); aspect-ratio: 720 / 1560; }
 .device .screen { position: absolute; overflow: hidden; background: #000; }
 .device[data-kind='laptop'] .screen { inset: 2.2% 2% 6% 2%; border-radius: 4px; }
 .device[data-kind='laptop'] { border-radius: 14px 14px 4px 4px; background: #16171a; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
