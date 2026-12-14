@@ -4,14 +4,15 @@ const narrow = matchMedia('(max-width: 767px)')
 export const isMobile = narrow.matches
 export const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches
 if (finePointer) narrow.addEventListener('change', () => location.reload())
-// shortcut: low tier = software/old-mobile renderer string or ≤ 2 cores, no GPU benchmark; upgrade to detect-gpu if real devices misclassify.
+// shortcut: low tier = software/old-mobile renderer string, no GPU benchmark; upgrade to detect-gpu if real devices misclassify.
+// No core count: Brave randomises navigator.hardwareConcurrency (down to 2), which sent fast machines to the static page.
 const LOW_GPU = /swiftshader|llvmpipe|software|mali-[34]|adreno \(tm\) [2-4]\d\d|powervr sgx/i
 const gpu = (() => {
   try {
     const g = document.createElement('canvas').getContext('webgl2')
     if (!g) return 'none'
     const r = String(g.getParameter(g.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER))
-    return LOW_GPU.test(r) || navigator.hardwareConcurrency <= 2 ? 'low' : 'ok'
+    return LOW_GPU.test(r) ? 'low' : 'ok'
   } catch {
     return 'none'
   }
