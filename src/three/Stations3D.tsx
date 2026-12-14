@@ -23,10 +23,11 @@ const fwd = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
 // shoulders), matte cobalt, on a 1.2 m-wide Paper plinth, left of the path, turning ±20° ----------
 // a little self-light so a yellow- or orange-lit underside stays blue
 const cobaltMat = new THREE.MeshStandardMaterial({ color: hex(COBALT), emissive: hex(COBALT), emissiveIntensity: 0.12, roughness: 0.85 })
+const facetMat = Object.assign(cobaltMat.clone(), { flatShading: true })
 // The ABOUT eye is 2.9 m up, so a head below that sits under the horizon (~46% down the frame): the plinth is tall
 // enough (2.1 m) to lift the head top to ~35% down the frame.
 const PLINTH_H = 2.1
-const HEAD_TOP = PLINTH_H + 0.42 + 0.16 + 0.95 // shoulders, neck, head (capsule r 0.35 + 0.25)
+const HEAD_TOP = PLINTH_H + 1.03 + 0.37 // head centre + its half-height
 // plinth + bust, unscaled, with room for the ±20° turn
 const BUST_BOX = new THREE.Box3(new THREE.Vector3(-0.66, 0, -0.55), new THREE.Vector3(0.66, HEAD_TOP, 0.55))
 // Placed from the frustum of the settled ABOUT landing camera, per aspect: in front of the first arch past the station
@@ -88,13 +89,27 @@ export function AboutBust() {
   return (
     <group ref={g}>
       <group ref={bust} position-y={PLINTH_H}>
-        <RoundedBox args={[1.1, 0.42, 0.55]} radius={0.16} smoothness={4} position-y={0.21} material={cobaltMat} castShadow receiveShadow />
-        <mesh position-y={0.5} material={cobaltMat} castShadow receiveShadow>
-          <cylinderGeometry args={[0.14, 0.17, 0.3, 32]} />
-        </mesh>
-        <mesh position-y={0.42 + 0.16 + 0.475} material={cobaltMat} castShadow receiveShadow>
-          <capsuleGeometry args={[0.35, 0.25, 12, 32]} />
-        </mesh>
+        {/* low-poly person, not a pawn: tapered shoulders leaning in, a Paper collar line, a faceted head with a flat face plane (−z) */}
+        <group rotation-x={-0.1}>
+          <mesh position-y={0.23} scale-z={0.5} material={facetMat} castShadow receiveShadow>
+            <cylinderGeometry args={[0.4, 0.58, 0.46, 8]} />
+          </mesh>
+          <mesh position-y={0.465} rotation-x={Math.PI / 2}>
+            <torusGeometry args={[0.19, 0.014, 6, 40]} />
+            <meshStandardMaterial color={PAPER} roughness={0.85} />
+          </mesh>
+          <mesh position-y={0.58} material={facetMat} castShadow receiveShadow>
+            <cylinderGeometry args={[0.12, 0.14, 0.3, 7]} />
+          </mesh>
+          <group position-y={1.03} rotation-x={-0.06}>
+            <mesh scale={[0.8, 1.08, 0.9]} material={facetMat} castShadow receiveShadow>
+              <icosahedronGeometry args={[0.34, 1]} />
+            </mesh>
+            <mesh position={[0, -0.03, -0.27]} rotation-x={0.12} material={facetMat} castShadow>
+              <boxGeometry args={[0.34, 0.42, 0.05]} />
+            </mesh>
+          </group>
+        </group>
       </group>
       <mesh position-y={PLINTH_H / 2} castShadow receiveShadow>
         <boxGeometry args={[1.2, PLINTH_H, 1]} />
