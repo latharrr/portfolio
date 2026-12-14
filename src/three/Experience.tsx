@@ -14,6 +14,7 @@ import { ShippedCrate } from './ShippedCrate'
 import { AboutBust, ExperienceCards, StackTags } from './Stations3D'
 import { Wall } from './Wall'
 import { Sky } from './Sky'
+import { Sun } from './Sun'
 import { T } from '../styles/tokens'
 
 const debugMotion = new URLSearchParams(location.search).get('debug') === 'motion'
@@ -36,6 +37,7 @@ export default function Experience() {
 
   return (
     <Canvas
+      shadows
       frameloop="never"
       flat
       dpr={[1, isMobile ? 1.25 : 1.5]}
@@ -49,15 +51,12 @@ export default function Experience() {
       <color attach="background" args={[T.fog]} />
       <fog attach="fog" args={[T.fog, T.fogNear, T.fogFar]} />
       <Sky />
-      <ambientLight intensity={0.15} />
-      <directionalLight color="#cfe0ff" position={[-8, 14, 6]} intensity={1.2} />
+      <Sun />
       <Suspense fallback={null}>
-        <Environment files="/env/night-1k.hdr" environmentIntensity={0.3} resolution={256} frames={1}>
-          {/* strip-coloured cards so metal and the floor pick up warm/green highlights */}
-          <Lightformer form="rect" color="#ffb86b" intensity={12} position={[0, 6, -6]} scale={[12, 0.4, 1]} />
-          <Lightformer form="rect" color="#ffb86b" intensity={8} position={[0, 6, 6]} scale={[12, 0.4, 1]} rotation={[0, Math.PI, 0]} />
-          <Lightformer form="rect" color="#ffffff" intensity={6} position={[-8, 3, 0]} scale={[0.3, 6, 1]} rotation={[0, Math.PI / 2, 0]} />
-          <Lightformer form="rect" color="#9fb8ff" intensity={4} position={[8, 4, 0]} scale={[4, 4, 1]} rotation={[0, -Math.PI / 2, 0]} />
+        {/* soft daylight for reflections only: a bright overhead softbox and a pale horizon ring */}
+        <Environment environmentIntensity={0.6} resolution={128} frames={1}>
+          <Lightformer form="rect" color="#ffffff" intensity={1} position={[0, 10, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 14, 1]} />
+          <Lightformer form="ring" color="#FFF4E5" intensity={0.6} position={[0, 2, -12]} scale={8} />
         </Environment>
         <Floor low={low || isMobile} />
         <FloorLabels />
