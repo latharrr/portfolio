@@ -8,6 +8,9 @@ import { primeAudio } from '../lib/audio'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
 import { useScramble } from './Scramble'
 import { useClock } from './useClock'
+import { ROOMS, hex } from '../styles/palette'
+
+const SWATCH = ROOMS.map((r) => hex(r.room)) // the six rooms, in walking order: doubles as the palette preview
 
 const TYPE_MS = 28
 const LINE_MS = 180
@@ -157,6 +160,11 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
             ))}
           </span>
         </p>
+        <span className="boot-swatch" aria-hidden>
+          {SWATCH.map((c, i) => (
+            <i key={c} style={{ background: c, transform: `scaleX(${Math.min(1, Math.max(0, ((pct - (i * 100) / 6) * 6) / 100))})` }} />
+          ))}
+        </span>
         <button
           ref={enterBtn}
           className="boot-enter"

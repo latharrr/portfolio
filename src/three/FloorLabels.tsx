@@ -6,7 +6,7 @@ import fontUrl from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
 import { LINE_LENGTH_M, stations } from '../data/content'
 import { LABEL_AT_M, rig } from './CameraRig'
 import { frame } from './Corridor'
-import { T } from '../styles/tokens'
+import { INK } from '../styles/palette'
 
 const ss = THREE.MathUtils.smoothstep
 
@@ -37,7 +37,7 @@ export function FloorLabels() {
       letterSpacing={0.04}
       anchorX="center"
       anchorY="middle"
-      color={T.ink}
+      color={INK}
       position={[l.p.x, 0.02, l.p.z]}
       rotation={[-Math.PI / 2, 0, l.rot]}
     >

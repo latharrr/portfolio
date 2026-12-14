@@ -11,11 +11,11 @@ import { Floor } from './Floor'
 import { FloorLabels } from './FloorLabels'
 import { Hero } from './Hero'
 import { ShippedCrate } from './ShippedCrate'
-import { AboutBust, ExperienceCards, StackTags } from './Stations3D'
+import { AboutBust, ExperienceCards, StackTags, WorkSculpture } from './Stations3D'
 import { Wall } from './Wall'
 import { Sky } from './Sky'
 import { Sun } from './Sun'
-import { T } from '../styles/tokens'
+import { PAPER, T } from '../styles/palette'
 
 const debugMotion = new URLSearchParams(location.search).get('debug') === 'motion'
 const MotionProbe = lazy(() => import('./MotionProbe'))
@@ -48,13 +48,13 @@ export default function Experience() {
       onCreated={() => useStore.setState({ sceneReady: true })}
     >
       <PerformanceMonitor bounds={() => [45, 240]} onDecline={() => debugMotion || setLow(true)} />
-      <color attach="background" args={[T.fog]} />
-      <fog attach="fog" args={[T.fog, T.fogNear, T.fogFar]} />
+      <color attach="background" args={[PAPER]} />
+      <fog attach="fog" args={[PAPER, T.fogNear, T.fogFar]} /* recoloured per frame by Sun */ />
       <Sky />
       <Sun />
       <Suspense fallback={null}>
-        {/* soft daylight for reflections only: a bright overhead softbox and a pale horizon ring */}
-        <Environment environmentIntensity={0.6} resolution={128} frames={1}>
+        {/* a faint softbox for gloss only: any stronger and white IBL washes the room colour out */}
+        <Environment environmentIntensity={0.12} resolution={128} frames={1}>
           <Lightformer form="rect" color="#ffffff" intensity={1} position={[0, 10, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 14, 1]} />
           <Lightformer form="ring" color="#FFF4E5" intensity={0.6} position={[0, 2, -12]} scale={8} />
         </Environment>
@@ -66,6 +66,7 @@ export default function Experience() {
         {!isMobile && <Wall />}
       </Suspense>
       <AboutBust />
+      <WorkSculpture />
       <CameraRig />
       <Corridor />
       <ShippedCrate />

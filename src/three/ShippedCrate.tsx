@@ -8,10 +8,10 @@ import { CRATE, CRATE_SIZE as S, CRATE_YAW, END_DIR, rig } from './CameraRig'
 import { useStore } from '../store/useStore'
 import { sfx } from '../lib/sound'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
-import { T } from '../styles/tokens'
+import { COBALT, GOLD, INK, hex, lin, roomAt } from '../styles/palette'
 
-// Finale: pale birch crate with a navy "SHIPPED 2026" stencil, lid ajar with warm light. At p ≥ 0.97 it ships: the lid
-// lifts and tips back, the warm shaft rises, 300 motes of warm-grey dust lift and drift, a solid navy ✓ rises.
+// Finale: pale birch crate with an ink "SHIPPED 2026" stencil, lid ajar with coral→gold light (the room colour). At p ≥ 0.97 it ships: the lid
+// lifts and tips back, the warm shaft rises, 300 gold motes lift and drift, a solid cobalt ✓ rises.
 // Scrolling back reverses it.
 const OPEN_AT = 0.97
 const BODY_H = S * 0.84
@@ -20,13 +20,13 @@ const BACK = CRATE.clone().addScaledVector(END_DIR, 1.8).setY(S + 1.6)
 const metal = new THREE.MeshStandardMaterial({ color: '#EDE3D2', roughness: 0.6 }) // birch
 const seam = new THREE.MeshStandardMaterial({ color: '#D6C7AE', roughness: 0.75 }) // plank bands
 // Glow kept to ≤ 1.5× white (half the old 3×), so with the finale bloom threshold (Effects.tsx) it never clips.
-const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb86b').multiplyScalar(1.5), toneMapped: false })
-// navy self-light keeps the mark navy under the golden-hour key and the warm spill (lit alone it reads brown)
-const tick = new THREE.MeshStandardMaterial({ color: '#05070d', emissive: T.navy, emissiveIntensity: 1.4, roughness: 0.5, transparent: true, opacity: 0 })
+const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(), toneMapped: false }) // room colour ×1.5, per frame
+// cobalt self-light keeps the mark cobalt under the golden-hour key and the warm spill (lit alone it reads brown)
+const tick = new THREE.MeshStandardMaterial({ color: '#05070d', emissive: hex(COBALT), emissiveIntensity: 1.4, roughness: 0.5, transparent: true, opacity: 0 })
 
 // Light shaft rising out of the gap: bright at the lid, gone at the top, soft where seen edge-on.
 const spill = new THREE.ShaderMaterial({
-  uniforms: { uColor: { value: new THREE.Color('#ffb86b') }, uGain: { value: 0.105 } },
+  uniforms: { uColor: { value: new THREE.Color() }, uGain: { value: 0.105 } },
   vertexShader: /* glsl */ `
     varying float vA;
     void main() {
@@ -55,7 +55,7 @@ const sparkGeo = (() => {
   return g
 })()
 const sparks = new THREE.ShaderMaterial({
-  uniforms: { uBurst: { value: 0 }, uTime: { value: 0 }, uDust: { value: new THREE.Color(T.dust) } },
+  uniforms: { uBurst: { value: 0 }, uTime: { value: 0 }, uDust: { value: new THREE.Color(hex(GOLD)) } },
   vertexShader: /* glsl */ `
     attribute vec4 aR; uniform float uBurst; uniform float uTime; varying float vA;
     void main() {
@@ -96,6 +96,8 @@ export function ShippedCrate() {
   const hinge = useRef<THREE.Group>(null)
   const shaft = useRef<THREE.Mesh>(null)
   const check = useRef<THREE.Group>(null)
+  const l0 = useRef<THREE.PointLight>(null!)
+  const l1 = useRef<THREE.PointLight>(null!)
   const open = useRef(false)
   // One timeline: played when the camera passes OPEN_AT, reversed when it comes back.
   const tl = useMemo(() => gsap.timeline({ paused: true }), [])
@@ -119,6 +121,11 @@ export function ShippedCrate() {
       if (want) sfx('open')
     }
     if (tl.progress() > 0) sparks.uniforms.uTime.value += dt
+    const room = lin(roomAt(rig.t).room) // golden hour: coral → gold toward the end
+    spill.uniforms.uColor.value.setRGB(...room)
+    warm.color.setRGB(...room).multiplyScalar(1.5)
+    l0.current.color.setRGB(...room)
+    l1.current.color.setRGB(...room)
     // soft pulse once settled
     check.current!.scale.setScalar(tl.progress() >= 1 && !reduced ? 1 + Math.sin(performance.now() / 420) * 0.06 : 1)
   })
@@ -128,7 +135,7 @@ export function ShippedCrate() {
       <RoundedBox args={[S, BODY_H, S]} radius={0.05} smoothness={3} position-y={BODY_H / 2} material={metal} castShadow receiveShadow />
       {/* stencil on the two faces the camera sees (-z, +x in crate space) */}
       {([[0, -S / 2 - 0.004, Math.PI], [S / 2 + 0.004, 0, Math.PI / 2]] as const).map(([x, z, ry]) => (
-        <Text key={ry} font={plex} fontSize={0.13} letterSpacing={0.12} lineHeight={1.2} textAlign="center" color={T.navy} position={[x, BODY_H * 0.3, z]} rotation-y={ry}>
+        <Text key={ry} font={plex} fontSize={0.13} letterSpacing={0.12} lineHeight={1.2} textAlign="center" color={INK} position={[x, BODY_H * 0.3, z]} rotation-y={ry}>
           {'SHIPPED\n2026'}
         </Text>
       ))}
@@ -157,8 +164,8 @@ export function ShippedCrate() {
           <mesh geometry={checkGeo} material={tick} castShadow />
         </Billboard>
       </group>
-      <pointLight position-y={BODY_H + 0.5} color="#ffb86b" intensity={2.1} distance={6} />
-      <pointLight position={BACK.clone().sub(CRATE).setY(S + 1.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), -CRATE_YAW)} color="#ffb86b" intensity={20} distance={10} />
+      <pointLight ref={l0} position-y={BODY_H + 0.5} intensity={2.1} distance={6} />
+      <pointLight position={BACK.clone().sub(CRATE).setY(S + 1.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), -CRATE_YAW)} ref={l1} intensity={20} distance={10} />
     </group>
   )
 }

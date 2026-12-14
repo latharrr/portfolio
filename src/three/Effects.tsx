@@ -1,19 +1,53 @@
-import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
-import { ToneMappingMode } from 'postprocessing'
+import { useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { Bloom, EffectComposer, N8AO, SMAA, Vignette } from '@react-three/postprocessing'
+import { Effect } from 'postprocessing'
+import { Uniform } from 'three'
 import { isMobile } from '../lib/device'
+import { roomAt } from '../styles/palette'
+import { rig } from './CameraRig'
 
-// Daylight post: AO, a whisper of bloom that only the warm strips pass, a soft vignette, AgX. No grain, no fringing.
-// Canvas is `flat`, so AgX here is the only tone mapping. `low` (fps < 45) drops bloom and AO quality.
+// AgX with Blender's "Punchy" look, plus a per-room exposure (WORK's yellow sits 0.3 stops down so it never clips).
+// Same maths as three's AgXToneMapping (its matrices and sigmoid come from the included chunk), look after the sigmoid.
+class Grade extends Effect {
+  constructor() {
+    super(
+      'Grade',
+      /* glsl */ `
+      #include <tonemapping_pars_fragment>
+      uniform float uExposure;
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+        const mat3 inset = mat3(vec3(0.856627153315983, 0.137318972929847, 0.11189821299995), vec3(0.0951212405381588, 0.761241990602591, 0.0767994186031903), vec3(0.0482516061458583, 0.101439036467562, 0.811302368396859));
+        const mat3 outset = mat3(vec3(1.1271005818144368, -0.1413297634984383, -0.14132976349843826), vec3(-0.11060664309660323, 1.157823702216272, -0.11060664309660294), vec3(-0.016493938717834573, -0.016493938717834257, 1.2519364065950405));
+        vec3 c = inset * (LINEAR_SRGB_TO_LINEAR_REC2020 * (inputColor.rgb * uExposure));
+        c = clamp((log2(max(c, 1e-10)) + 12.47393) / 16.499999, 0.0, 1.0);
+        c = agxDefaultContrastApprox(c);
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); // Punchy: power 1.35, saturation 1.4
+        c = pow(c, vec3(1.35));
+        c = max(vec3(0.0), l + 1.4 * (c - l));
+        c = LINEAR_REC2020_TO_LINEAR_SRGB * pow(outset * c, vec3(2.2));
+        outputColor = vec4(clamp(c, 0.0, 1.0), inputColor.a);
+      }`,
+      { uniforms: new Map([['uExposure', new Uniform(1)]]) },
+    )
+  }
+}
+
+// Light Rooms post: AO, bloom only on the light panels (threshold 0.85), a soft vignette, AgX Punchy. No grain or fringing.
+// Canvas is `flat`, so Grade is the only tone mapping. `low` (fps < 45) drops bloom and AO quality.
 // MSAA ×4 plus SMAA on the tone-mapped image: thin strips and text edges stop crawling while the camera moves.
 export function Effects({ low }: { low: boolean }) {
+  const grade = useMemo(() => new Grade(), [])
+  useFrame(() => void (grade.uniforms.get('uExposure')!.value = EXPOSURE * 2 ** roomAt(rig.t).ev))
   return (
     <EffectComposer multisampling={low ? 0 : 4}>
       {/* contact shadows in every corner: this is what makes it read rendered, not flat */}
-      <N8AO aoRadius={1.2} intensity={2.5} distanceFalloff={1} quality={low || isMobile ? 'performance' : 'medium'} halfRes={low || isMobile} />
-      {low ? <></> : <Bloom luminanceThreshold={0.95} intensity={0.25} mipmapBlur />}
+      <N8AO aoRadius={1.2} intensity={1} distanceFalloff={1} quality={low || isMobile ? 'performance' : 'medium'} halfRes={low || isMobile} />
+      {low ? <></> : <Bloom luminanceThreshold={0.85} intensity={0.5} mipmapBlur />}
       <Vignette darkness={0.2} offset={0.3} />
-      <ToneMapping mode={ToneMappingMode.AGX} />
+      <primitive object={grade} />
       <SMAA />
     </EffectComposer>
   )
 }
+const EXPOSURE = 1.6

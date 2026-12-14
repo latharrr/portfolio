@@ -1,4 +1,4 @@
-// Placeholder media for the WORK wall + case studies: gradient + name (Sora 800) + mono tag, drawn in Chrome, encoded by ffmpeg.
+// Placeholder media for the WORK wall + case studies: flat palette colour blocks + name (Sora 800) + mono tag, drawn in Chrome, encoded by ffmpeg.
 // Writes only missing files, so real media dropped into public/media/<slug>/ is never overwritten.
 // Run: PUPPETEER=<path to puppeteer-core> node tools/make-placeholders.mjs   (needs Google Chrome + ffmpeg with libsvtav1/libx264)
 import fs from 'node:fs'
@@ -14,7 +14,8 @@ const projects = [...src.matchAll(/slug: '([^']+)', name: (['"])(.+?)\2, cats: \
   (m) => ({ slug: m[1], name: m[3], cats: m[4].replace(/'/g, '').split(', '), year: m[5], device: m[6] }),
 )
 console.assert(projects.length === 14, `expected 14 projects, parsed ${projects.length}`)
-const HUE = { PRODUCT: '#7cff4f', 'INTERNAL TOOLS': '#ffb86b', AI: '#8b6bff', 'CLIENT WEB': '#5fd4ff', '3D': '#ff6bb5' }
+// category → [room colour, its accent] from src/styles/palette.ts
+const HUE = { PRODUCT: ['#2F4BFF', '#FFD23F'], AI: ['#FF2D87', '#C6FF3D'], 'INTERNAL TOOLS': ['#FF6A2B', '#2F4BFF'], 'CLIENT WEB': ['#7A3CFF', '#FFB38A'], '3D': ['#FFD23F', '#14141A'] }
 const font = (f) => fs.readFileSync(path.join(root, 'node_modules/@fontsource', f)).toString('base64')
 const fonts = { sora: font('sora/files/sora-latin-800-normal.woff2'), mono: font('ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2') }
 
@@ -25,40 +26,19 @@ await pg.evaluate(async (fonts) => {
     const f = new FontFace(fam, Uint8Array.from(atob(data), (c) => c.charCodeAt(0)))
     document.fonts.add(await f.load())
   }
-  // one frame at loop phase t (0..1): two hue blobs orbiting, static grain, faint 0.3 m-style grid, name + tags
-  const grain = document.createElement('canvas')
-  grain.width = grain.height = 256
-  const gg = grain.getContext('2d'), gi = gg.createImageData(256, 256)
-  for (let k = 0; k < gi.data.length; k += 4) gi.data[k] = gi.data[k + 1] = gi.data[k + 2] = Math.random() * 255, (gi.data[k + 3] = 14)
-  gg.putImageData(gi, 0, 0)
+  // one frame at loop phase t (0..1): Paper ground, two big flat blocks (room colour + accent) drifting once per loop
   window.frame = (p, w, h, t, label, named) => {
     const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d')
-    const s = Math.min(w, h) / 800, TAU = Math.PI * 2
-    g.fillStyle = '#0b0d14'
+    const s = Math.min(w, h) / 800, TAU = Math.PI * 2, R = Math.max(w, h)
+    g.fillStyle = '#F7F5F0'
     g.fillRect(0, 0, w, h)
-    const blob = (x, y, r, col) => {
-      const rg = g.createRadialGradient(x, y, 0, x, y, r)
-      rg.addColorStop(0, col)
-      rg.addColorStop(1, 'transparent')
-      g.fillStyle = rg
-      g.fillRect(0, 0, w, h)
-    }
-    g.globalAlpha = 0.85
-    blob(w * (0.68 + 0.12 * Math.cos(TAU * t)), h * (0.35 + 0.1 * Math.sin(TAU * t)), 620 * s, p.hue)
-    g.globalAlpha = 0.45
-    blob(w * (0.25 + 0.1 * Math.sin(TAU * t)), h * (0.85 + 0.08 * Math.cos(TAU * t)), 520 * s, '#5b3bff')
-    g.globalAlpha = 1
-    g.fillStyle = g.createPattern(grain, 'repeat')
-    g.fillRect(0, 0, w, h)
-    g.strokeStyle = 'rgba(232,232,232,0.06)'
-    g.lineWidth = 1
-    for (let x = 0; x < w; x += 80 * s) g.beginPath(), g.moveTo(x + 0.5, 0), g.lineTo(x + 0.5, h), g.stroke()
-    for (let y = 0; y < h; y += 80 * s) g.beginPath(), g.moveTo(0, y + 0.5), g.lineTo(w, y + 0.5), g.stroke()
-    // scan line sweeping once per loop
-    g.fillStyle = 'rgba(232,232,232,0.07)'
-    g.fillRect(0, h * t - 40 * s, w, 80 * s)
+    g.fillStyle = p.room // big disc bleeding off the top right, clear of the name
+    g.beginPath(), g.arc(w * (0.8 + 0.03 * Math.cos(TAU * t)), h * (0.2 + 0.03 * Math.sin(TAU * t)), 0.4 * R, 0, TAU), g.fill()
+    g.fillStyle = p.accent // accent slab, rotating slightly
+    g.save(), g.translate(w * 0.25, h * 0.5), g.rotate(-0.18 + 0.06 * Math.sin(TAU * t))
+    g.fillRect(-0.2 * R, -0.07 * R, 0.4 * R, 0.14 * R), g.restore()
     const pad = 56 * s
-    g.fillStyle = 'rgba(232,232,232,0.62)'
+    g.fillStyle = '#14141A'
     g.font = `500 ${22 * s}px Plex`
     g.textBaseline = 'top'
     g.fillText(`${p.num} — ${p.cats.join(' · ')} / ${p.year}`, pad, pad)
@@ -67,7 +47,7 @@ await pg.evaluate(async (fonts) => {
     g.textAlign = 'left'
     g.textBaseline = 'alphabetic'
     if (!named) return c.toDataURL('image/png') // wall poster/loop: the wall draws its own caption (three/Wall.tsx)
-    g.fillStyle = '#e8e8e8'
+    g.fillStyle = '#14141A'
     let size = 132 * s
     g.font = `800 ${size}px Sora`
     while (g.measureText(p.name).width > w - 2 * pad) g.font = `800 ${(size *= 0.92)}px Sora`
@@ -85,7 +65,7 @@ const ff = (...a) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error
 const avif = (inp, out) => ff('-i', inp, '-c:v', 'libsvtav1', '-crf', '38', '-pix_fmt', 'yuv420p', '-frames:v', '1', out)
 const made = []
 for (const [i, pr] of projects.entries()) {
-  const p = { ...pr, hue: HUE[pr.cats[0]], num: `05.${String(i + 1).padStart(2, '0')}` }
+  const p = { ...pr, room: HUE[pr.cats[0]][0], accent: HUE[pr.cats[0]][1], num: `05.${String(i + 1).padStart(2, '0')}` }
   const dir = path.join(root, 'public/media', p.slug)
   fs.mkdirSync(dir, { recursive: true })
   const want = (f) => !fs.existsSync(path.join(dir, f)) && made.push(`${p.slug}/${f}`)

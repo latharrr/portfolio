@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { MeshReflectorMaterial, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
-import { T } from '../styles/tokens'
+import { PAPER } from '../styles/palette'
 
 const W = 90
 const L = 340
@@ -26,7 +26,7 @@ function seams() {
   return t
 }
 
-// Light polished concrete: a soft blurred sheen, tile seams, the concrete normal/roughness maps. Takes the sun's shadows.
+// Matte paper-white concrete: it takes the room's light, with a low blurred sheen so colour pools softly, tile seams, the concrete normal/roughness maps. Takes the sun's shadows.
 export function Floor({ low }: { low: boolean }) {
   const [normal, rough] = useTexture(['/textures/concrete-normal.webp', '/textures/concrete-rough.webp'], (ts) =>
     (ts as THREE.Texture[]).forEach((t) => {
@@ -40,17 +40,17 @@ export function Floor({ low }: { low: boolean }) {
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -L / 2 + 25]} receiveShadow>
       <planeGeometry args={[W, L]} />
       {low ? (
-        <meshStandardMaterial color={T.floor} map={map} roughness={0.55} metalness={0.05} normalMap={normal} roughnessMap={rough} />
+        <meshStandardMaterial color={PAPER} map={map} roughness={0.85} metalness={0.05} normalMap={normal} roughnessMap={rough} />
       ) : (
         <MeshReflectorMaterial
           resolution={1024}
           blur={[600, 200]}
           mixBlur={1}
-          // drei multiplies albedo by (1 − mirror + reflection × mixStrength): 6 whites out a light floor; this keeps a soft gloss
-          mixStrength={0.6}
-          roughness={0.55}
+          // drei multiplies albedo by (1 − mirror + reflection × mixStrength): 6 whites out a light floor; 0.4 lets coloured light pool softly
+          mixStrength={0.4}
+          roughness={0.85}
           metalness={0.05}
-          color={T.floor}
+          color={PAPER}
           map={map}
           normalMap={normal}
           normalScale={new THREE.Vector2(0.35, 0.35)}
