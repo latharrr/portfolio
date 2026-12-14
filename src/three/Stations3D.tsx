@@ -457,7 +457,8 @@ export function ExperienceCards() {
 
   useFrame(({ camera }, dt) => {
     const m = camM()
-    root.current.visible = m > M(3) - 12 && m < M(4) + 3 // not from STACK: the cards belong to EXPERIENCE
+    // not while STACK's panels are up: they would sit over the first card
+    root.current.visible = m > M(3) - 12 && m < M(4) + 3 && useStore.getState().activeStation >= 3
     if (!root.current.visible) return
     const f = expFocus(m)
     const focus = m > M(3) - 10 && expCardM(f) - m > 4.5 ? f : -1

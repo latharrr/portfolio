@@ -28,7 +28,6 @@ export function WorkUI() {
         <p>{workCount}</p>
         <button className="chip" tabIndex={on ? 0 : -1} onClick={openList}>Full list →</button>
       </div>}
-      <p className="readout tr" data-on={on || undefined} aria-hidden ref={(e) => void (hud.readTop = e)} />
       <p className="tile-label" aria-hidden ref={(e) => void (hud.label = e)} />
       <div className="ticker" data-on={tick || undefined}>
         <div className="ticker-track">

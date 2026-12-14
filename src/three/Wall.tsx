@@ -167,7 +167,6 @@ function vid(slug: string) {
 const ptr = { x: 0, y: 0, free: false }
 const ndc = new THREE.Vector2()
 const ray = new THREE.Raycaster()
-const fmt = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(2).padStart(6, '0')
 
 export function Wall() {
   const posters = useTexture(complete.map((p) => media(p.slug, 'poster.avif')))
@@ -347,12 +346,6 @@ export function Wall() {
         const text = `${p.name}\n${catLine(p)}`
         if (hud.label.textContent !== text) hud.label.textContent = text
       }
-    }
-    // readout (top right) follows the camera
-    if (on && hud.readTop) {
-      const c = camera.position, m = rig.t * L
-      const row = SLOTS.filter((x) => x.m <= m + 1).length
-      hud.readTop.textContent = `X ${fmt(c.x)}  Y ${fmt(c.y)}  Z ${fmt(c.z)}\nNO. ${String(row).padStart(2, '0')}/${String(complete.length).padStart(2, '0')} · ${m.toFixed(1)} M`
     }
   })
 
