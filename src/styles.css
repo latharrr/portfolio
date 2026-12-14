@@ -295,9 +295,12 @@ html:not(.no-webgl) .vh { position: absolute; width: 1px; height: 1px; overflow:
 }
 /* no WebGL: a plain page */
 html.no-webgl main, html.no-webgl .meter, html.no-webgl .meter-h, html.no-webgl .foot .hint, html.no-webgl .hint-line { display: none; }
-html.no-webgl .hero-copy { position: relative !important; inset: auto !important; padding: 140px var(--gutter) 40px; }
-html.no-webgl .stations { position: relative; z-index: 4; display: grid; gap: 24px; padding: 0 var(--gutter) 120px; }
+html.no-webgl .hero-copy { position: relative !important; inset: auto !important; padding: 140px var(--gutter) 40px; color: var(--fg); } /* --room-fg is paper: the 3D sits behind it */
+.play-3d { margin-top: 24px; padding: 12px 18px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font: 500 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; pointer-events: auto; transition: background 0.2s, color 0.2s; }
+.play-3d:hover, .play-3d:focus-visible { background: var(--fg); color: var(--bg); }
+html.no-webgl .stations { position: relative; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 0 var(--gutter) 120px; }
 html.no-webgl .sheet { display: block; position: static; max-height: none; }
+html.no-webgl .foot { left: 0; right: 0; bottom: 0; padding: 12px var(--gutter); color: var(--fg); background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
 html.no-webgl :is(.panel, .sheet) { position: static; translate: none; width: auto; max-width: 720px; opacity: 1 !important; filter: none !important; clip-path: none !important; pointer-events: auto !important; }
 html.no-webgl .panel + .panel { margin-top: 16px; }
 html.no-webgl .exp li + li { margin-top: 22px; }

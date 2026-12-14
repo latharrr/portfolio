@@ -28,11 +28,67 @@ export const filled = (s: string) => (real(s) ? s : '') // case-study fields: TO
 
 export const projects: Project[] = [
   {
+    slug: 'proofmart', name: 'ProofMart', cats: ['PRODUCT'], year: '2026',
+    problem: 'Fintech risk teams re-check PDF bank statements by hand, and an LLM verdict on a document is not something you can audit.',
+    built: 'An explainable document-forensics API: deterministic checks on balances and duplicate rows, every finding pinned to its page, row and box, returning REVIEW or INCONCLUSIVE rather than guessing.',
+    result: 'In production use at one company for document verification.',
+    stack: ['Next.js', 'Supabase', 'Vercel'],
+    links: [{ label: 'Live', href: 'https://proofmart.shop' }, { label: 'GitHub', href: 'https://github.com/latharrr/Proofmart.shop' }],
+    device: 'laptop', realPoster: true, status: 'complete',
+  },
+  {
+    slug: 'gapl', name: 'Gapl', cats: ['PRODUCT'], year: '2025',
+    problem: 'Recruiters give a resume about six seconds, and the candidate never finds out what sank it.',
+    built: 'Resume intelligence SaaS: ATS scoring, a recruiter simulation, gap detection, a four-week roadmap and Razorpay checkout.',
+    result: 'Live and self-serve at gapl.143.lat, built solo to learn payments end to end.',
+    stack: ['Razorpay'],
+    links: [{ label: 'Live', href: 'https://gapl.143.lat' }],
+    device: 'laptop', realPoster: true, status: 'complete',
+  },
+  {
+    slug: 'spraykart', name: 'Spraykart', cats: ['CLIENT WEB'], year: '2026',
+    problem: 'A perfume retailer needed a storefront that sells the smell through a screen.',
+    built: 'Scroll-driven Shopify storefront: custom theme sections, product storytelling and launch campaigns for the store.',
+    result: 'Live and selling at spraykart.com.',
+    stack: ['Shopify', 'Liquid'],
+    links: [{ label: 'Live', href: 'https://spraykart.com' }],
+    device: 'laptop', realPoster: true, status: 'complete',
+  },
+  {
+    slug: 'lputv', name: 'LpuTV', cats: ['PRODUCT'], year: '2026',
+    problem: 'A campus holds thousands of strangers and offers no low-stakes way to meet one.',
+    built: 'Anonymous ten-minute video calls between college students; WhatsApp OTP sign-in; nobody sees who you are until both say yes.',
+    result: 'Live at tv.143.lat.',
+    stack: ['Node.js', 'WhatsApp OTP'],
+    links: [{ label: 'Live', href: 'https://tv.143.lat' }],
+    device: 'phone', realPoster: true, status: 'complete',
+  },
+  {
+    slug: 'saathi', name: 'Saathi', cats: ['AI'], year: '2026',
+    problem: 'Students chase results, marks, notices and leave balance across a dozen college portals.',
+    built: 'A personal agent that reads your own LPU account and answers in plain words in one WhatsApp chat, and sends nothing until you tap yes. Hackathon build (team Bingo).',
+    result: 'Live at saathi.143.lat.',
+    stack: ['WhatsApp API'],
+    links: [{ label: 'Live', href: 'https://saathi.143.lat' }, { label: 'GitHub', href: 'https://github.com/latharrr/nextgen-hackathon-saathi' }],
+    device: 'phone', realPoster: true, status: 'complete',
+  },
+  {
     slug: 'picapool-ops', name: 'Picapool Ops Suite', cats: ['INTERNAL TOOLS'], year: '2025–26',
     problem: 'Campus launches ran on spreadsheets and WhatsApp chaos.',
     built: 'A role-based CRM, a WhatsApp API dashboard, deduped link attribution synced to Sheets, and merchant onboarding.',
     result: 'Powered a 2-month campus push reaching 3,000+ students; a flat-launch drive collected 1,000+ submissions in 72 hours.',
-    stack: ['Next.js', 'Supabase', 'Railway', 'WhatsApp API', 'Vercel'], links: [], device: 'laptop', status: 'complete',
+    stack: ['Next.js', 'Supabase', 'Railway', 'WhatsApp API', 'Vercel'],
+    links: [{ label: 'Live', href: 'https://plan.picapool.tech' }],
+    device: 'laptop', realPoster: true, status: 'complete',
+  },
+  {
+    slug: 'sola', name: 'Sola', cats: ['3D'], year: '2026',
+    problem: 'Freelancers are paid in lump sums and then pay tax out of the same account the rent comes from.',
+    built: 'A scroll-driven product site for a freelancer bank account that sets aside tax and savings the moment money lands: a film, how it works, and the cards.',
+    result: 'Live at sola.143.lat.',
+    stack: ['Three.js', 'GSAP'],
+    links: [{ label: 'Live', href: 'https://sola.143.lat' }],
+    device: 'laptop', realPoster: true, status: 'complete',
   },
   {
     slug: 'picapool-ai-analyst', name: 'AI Data Analyst', cats: ['AI'], year: '2026',
@@ -42,34 +98,11 @@ export const projects: Project[] = [
     stack: ['Supabase', 'Postgres', 'Telegram'], links: [], device: 'laptop',
   },
   {
-    slug: 'proofmart', name: 'ProofMart', cats: ['PRODUCT'], year: '2026',
-    problem: 'TODO',
-    built: 'Document-fraud and KYC verification API for fintech risk teams.',
-    result: 'In progress.',
-    stack: [], links: [{ label: 'GitHub', href: 'https://github.com/latharrr/Proofmart.shop' }], device: 'laptop',
-  },
-  {
-    slug: 'saathi', name: 'Saathi', cats: ['AI'], year: '2026',
-    problem: 'TODO',
-    built: 'Personal AI agent for students, run from one WhatsApp chat. Hackathon build (team Bingo).',
-    result: 'TODO',
-    stack: ['WhatsApp API'],
-    links: [{ label: 'Live', href: 'https://saathi.143.lat' }, { label: 'GitHub', href: 'https://github.com/latharrr/nextgen-hackathon-saathi' }],
-    device: 'phone', status: 'complete',
-  },
-  {
     slug: 'linkedin-autopilot', name: 'LinkedIn Autopilot', cats: ['AI'], year: '2026',
     problem: 'TODO',
     built: 'Telegram brief → research → 2 drafts + images → human approval → auto-post.',
     result: 'TODO',
     stack: ['Python', 'Claude', 'Tavily', 'gpt-image-1', 'Supabase', 'LinkedIn Posts API'], links: [], device: 'phone',
-  },
-  {
-    slug: 'gapl', name: 'Gapl', cats: ['PRODUCT'], year: '2025',
-    problem: 'TODO',
-    built: 'Resume intelligence SaaS: ATS scoring, recruiter simulation, gap detection, 4-week roadmap, Razorpay 4-tier pricing, admin funnel dashboard.',
-    result: 'Solo build to learn payments.',
-    stack: ['Razorpay'], links: [{ label: 'Live', href: 'https://gapl.deepanshulathar.com' }], device: 'laptop', status: 'complete',
   },
   {
     slug: 'sangsafar', name: 'SangSafar', cats: ['PRODUCT'], year: '2026',
@@ -80,24 +113,21 @@ export const projects: Project[] = [
   },
   {
     slug: 'meridian', name: 'Meridian', cats: ['3D'], year: '2026',
-    problem: 'TODO',
-    built: 'Scroll-driven space launch from Earth through the Solar System.',
-    result: 'TODO',
-    stack: [], links: [{ label: 'GitHub', href: 'https://github.com/latharrr/Meridian-website' }], device: 'laptop',
-  },
-  {
-    slug: 'spraykart', name: 'Spraykart', cats: ['CLIENT WEB', '3D'], year: '2026',
-    problem: 'TODO',
-    built: 'Immersive scroll-driven perfume store.',
-    result: 'TODO',
-    stack: [], links: [{ label: 'Live', href: 'https://spraykart-future.vercel.app' }], device: 'laptop',
+    problem: 'A solar system cannot be pictured honestly: every diagram cheats the distances, so nothing feels as far away as it is.',
+    built: 'A scroll-driven flight from the launch pad through all seven planets, with sizes and distances to scale, light times that are real, and planet positions computed for the actual date.',
+    result: 'Live at meridian.143.lat.',
+    stack: ['Three.js', 'GSAP'],
+    links: [{ label: 'Live', href: 'https://meridian.143.lat' }, { label: 'GitHub', href: 'https://github.com/latharrr/Meridian-website' }],
+    device: 'laptop', realPoster: true, status: 'complete',
   },
   {
     slug: 'second-crack', name: 'Second Crack', cats: ['3D'], year: '2026',
-    problem: 'TODO',
-    built: 'Scroll-effect coffee brand site.',
-    result: 'TODO',
-    stack: [], links: [], device: 'laptop',
+    problem: 'Coffee reads as a commodity online; the story of a roast does not survive a product grid.',
+    built: 'A scroll-driven roaster site built on one idea, coffee is a fruit: the cherry splits as you scroll, then roast, origins, brew and the shop.',
+    result: 'Live at second-crack.vercel.app.',
+    stack: ['Three.js', 'GSAP'],
+    links: [{ label: 'Live', href: 'https://second-crack.vercel.app' }],
+    device: 'laptop', realPoster: true, status: 'complete',
   },
   {
     slug: 'sunstar', name: 'Sunstar Sales', cats: ['CLIENT WEB'], year: '2026',
@@ -125,11 +155,12 @@ export const projects: Project[] = [
     problem: 'TODO',
     built: 'Freelance studio site.',
     result: 'TODO',
-    stack: [], links: [], device: 'laptop', status: 'complete',
+    stack: [], links: [{ label: 'Live', href: 'https://143.lat' }], device: 'laptop',
   },
 ]
 
-// shortcut: status 'complete' is set by hand on the four the owner named (2026-12-14); drop each override once its fields pass meetsRule.
+// shortcut: the six the owner named as his strongest live work (2026-12-14) carry status: 'complete' by hand; the rule
+// takes over as each of the others gets real copy. Real posters replaced the generated placeholders for those six.
 export const complete = projects.filter((p) => status(p) === 'complete') // the WORK wall, case-study pager, sitemap
 // WORK hall: one hero easel per complete project, their hero metres spread evenly from the landing to 226 m (where the
 // hall pitch lifts), so the hall is always filled: 4 projects stand 14.4 m apart, more stand closer.
