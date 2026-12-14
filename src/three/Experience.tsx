@@ -14,6 +14,7 @@ import { ShippedCrate } from './ShippedCrate'
 import { AboutBust, ExperienceCards, StackTags, WorkSculpture } from './Stations3D'
 import { Wall } from './Wall'
 import { Sky } from './Sky'
+import { StageGuard } from './StageGuard'
 import { Sun } from './Sun'
 import { PAPER, T } from '../styles/palette'
 
@@ -47,6 +48,7 @@ export default function Experience() {
       eventPrefix="client"
       onCreated={() => useStore.setState({ sceneReady: true })}
     >
+      <StageGuard />
       <PerformanceMonitor bounds={() => [45, 240]} onDecline={() => debugMotion || setLow(true)} />
       <color attach="background" args={[PAPER]} />
       <fog attach="fog" args={[PAPER, T.fogNear, T.fogFar]} /* recoloured per frame by Sun */ />
