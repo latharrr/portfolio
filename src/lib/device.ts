@@ -1,6 +1,9 @@
-// shortcut: read once at load; a phone rotating past 768 px keeps its first layout. Upgrade to a listener if that matters.
-export const isMobile = matchMedia('(max-width: 767px)').matches
+// Read once at load; the 3D scene and several components are built for one layout. A phone rotating past 768 px keeps
+// its first layout, but a desktop window (or DevTools device mode) crossing it reloads, or CSS and JS disagree.
+const narrow = matchMedia('(max-width: 767px)')
+export const isMobile = narrow.matches
 export const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches
+if (finePointer) narrow.addEventListener('change', () => location.reload())
 // shortcut: low tier = software/old-mobile renderer string or ≤ 2 cores, no GPU benchmark; upgrade to detect-gpu if real devices misclassify.
 const LOW_GPU = /swiftshader|llvmpipe|software|mali-[34]|adreno \(tm\) [2-4]\d\d|powervr sgx/i
 const gpu = (() => {

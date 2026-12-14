@@ -35,7 +35,8 @@ function spring(to: number, dt: number) {
 // Scroll fraction ↔ walk p. WORK (p 0.55–0.82) takes a bigger share of the scroll: 0.75× speed at a 12 m easel pitch, slower
 // as fewer projects stand wider apart. SCROLL_VH grows to match, so every other section keeps its feel (900 vh at 1×).
 const [WA, WB] = [stations[4].start, stations[5].start]
-const SLOW = Math.max(1 / 0.75, WORK_PITCH / 9)
+// Phones show WORK as one grid sheet, not the walk past the easels: about one screen of scroll is enough there.
+const SLOW = isMobile ? 0.35 : Math.max(1 / 0.75, WORK_PITCH / 9)
 const SPAN = WA + (WB - WA) * SLOW + (1 - WB)
 export const SCROLL_VH = Math.round(900 * SPAN)
 export const toP = (s: number) => {

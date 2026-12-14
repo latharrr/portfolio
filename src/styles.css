@@ -285,6 +285,11 @@ html:not(.no-webgl) .vh { position: absolute; width: 1px; height: 1px; overflow:
   .detail h3 { font-size: 16px; margin-bottom: 8px; }
   .detail .body { font-size: 14px; margin-bottom: 12px !important; }
   .tags li:not([data-hot]), .hint-line { display: none; }
+  /* STACK stays short so the EXPERIENCE cards ahead show above it: the chip names the panel, the tools swipe in one row */
+  .detail h3 { display: none; }
+  .tags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 32px), transparent); }
+  .tags::-webkit-scrollbar { display: none; }
+  .tags li { flex: none; white-space: nowrap; }
   html:not(.no-webgl) .exp li:not([data-current]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .exp li[data-current] { animation: swap 0.5s var(--expo); }
 }
@@ -518,4 +523,10 @@ html:not(.no-webgl) .work-grid {
 html:not(.no-webgl) .work-grid[data-on] { opacity: 1; pointer-events: auto; }
 .work-grid .wg-view { flex: 1; min-height: 0; overflow: hidden; }
 .work-grid .wg-list { will-change: transform; }
+.wg-next { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; font: 500 10px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.wg-next span { animation: nudge 1.4s ease-in-out infinite; }
+.wg-next i { flex: 1; height: 2px; background: var(--line); }
+.wg-next b { display: block; height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: left; }
+@keyframes nudge { 50% { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .wg-next span { animation: none; } }
 @media (max-width: 767px) { .wg-list { gap: 10px; } .poster .cap b { font-size: 12px; } }

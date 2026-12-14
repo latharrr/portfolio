@@ -41,3 +41,22 @@ for (const how of ['Enter', 'scroll'] as const) {
     await expect(page.locator('.boot')).toHaveCount(0, { timeout: 5_000 })
   })
 }
+
+// Walking through STACK steps the chips: PRODUCT on arrival, then each one in order, WEB & 3D last.
+test('scrolling through STACK switches to the next chip', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.boot-bar')).toHaveAttribute('aria-valuenow', '100', { timeout: 45_000 })
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.boot')).toHaveCount(0, { timeout: 5_000 })
+  await page.keyboard.press('3')
+  const sel = page.locator('#stack .chip[aria-selected="true"]')
+  await expect(sel).toHaveText('PRODUCT', { timeout: 5_000 })
+  const seen = ['PRODUCT']
+  for (let i = 0; i < 60 && seen.at(-1) !== 'WEB & 3D'; i++) {
+    await page.mouse.wheel(0, 120)
+    await page.waitForTimeout(150)
+    const t = (await sel.textContent())!.trim()
+    if (t !== seen.at(-1)) seen.push(t)
+  }
+  expect(seen).toEqual(['PRODUCT', 'GROWTH', 'INTERNAL TOOLS', 'AI AUTOMATION', 'WEB & 3D'])
+})
