@@ -86,10 +86,22 @@ function About({ on }: { on: boolean }) {
 function Stack({ on }: { on: boolean }) {
   const root = useRef<HTMLElement>(null)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
+  const tagRow = useRef<HTMLUListElement>(null)
   const chip = useStore((s) => s.chip)
+  useEffect(() => void (tagRow.current && (tagRow.current.scrollLeft = 0)), [chip]) // phone: a new chip's tools start at the left
   const c = stack.chips[chip]
   const title = useScramble(c.label, reduced ? 'static' : 'in', 420, 18, chip)
   useReveal(root, on)
+  // Walking through STACK steps the chips in order (five equal bands); a tap holds until the walk crosses a band.
+  useEffect(() => {
+    const n = stack.chips.length, a = stations[2].start, z = stations[3].start
+    let last = -1
+    return useStore.subscribe(({ progress: p }) => {
+      if (p < a || p >= z) return void (last = -1)
+      const i = Math.min(n - 1, Math.floor(((p - a) / (z - a)) * n))
+      if (i !== last) (last = i), useStore.setState({ chip: i })
+    })
+  }, [])
   const onKey = (e: React.KeyboardEvent) => {
     const n = stack.chips.length
     const to = ({ ArrowRight: chip + 1, ArrowLeft: chip - 1, Home: 0, End: n - 1 } as Record<string, number>)[e.key]
@@ -118,7 +130,7 @@ function Stack({ on }: { on: boolean }) {
         <div className="panel r detail" id="stack-panel" role="tabpanel" aria-labelledby={`chip-${c.id}`} {...panelR}>
           <h3><span className="sr-only">{c.label}</span><span aria-hidden>{title}</span></h3>
           <p className="body swap" key={chip}>{c.body}</p>
-          <ul className="tags" aria-label="Tools">
+          <ul ref={tagRow} className="tags" aria-label="Tools">
             {stack.tags.map((t) => (
               <li key={t.name} data-hot={t.chips.includes(c.id) || undefined}>
                 {t.name}<span className="vh"> — used in {t.usedIn.join(', ')}</span>
@@ -163,6 +175,7 @@ function Experience({ on }: { on: boolean }) {
 const FILTERS = ['ALL', ...CATEGORIES] as const
 function WorkGrid({ on }: { on: boolean }) {
   const list = useRef<HTMLUListElement>(null)
+  const bar = useRef<HTMLElement>(null)
   const filter = useStore((s) => s.workFilter)
   const lite = useStore((s) => s.lite)
   useEffect(() => {
@@ -172,6 +185,7 @@ function WorkGrid({ on }: { on: boolean }) {
       const el = list.current!
       const k = Math.min(1, Math.max(0, (s.progress - a) / (b - a)))
       el.style.transform = `translateY(${-k * Math.max(0, el.scrollHeight - el.parentElement!.clientHeight)}px)`
+      bar.current!.style.transform = `scaleX(${k})`
     })
   }, [lite])
   const shown = complete.filter((p) => filter === 'ALL' || (p.cats as string[]).includes(filter))
@@ -199,6 +213,7 @@ function WorkGrid({ on }: { on: boolean }) {
           ))}
         </ul>
       </div>
+      {!lite && <p className="wg-next" aria-hidden>Keep scrolling — contact <span>↓</span><i><b ref={bar} /></i></p>}
     </section>
   )
 }
