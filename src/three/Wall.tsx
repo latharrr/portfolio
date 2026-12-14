@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useTexture } from '@react-three/drei'
 import { easing } from 'maath'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import gsap from 'gsap'
 import * as THREE from 'three'
 import { LINE_LENGTH_M, WORK_LAND, stations } from '../data/content'
@@ -12,22 +13,22 @@ import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { hud } from '../ui/hud'
 import { lineAt, rig } from './CameraRig'
-import { COBALT, INK, PAPER, T, hex } from '../styles/palette'
+import { COBALT, INK, PAPER, SUN, T, hex } from '../styles/palette'
 
-// WORK wall: one plane tilted 12° side to side under the camera's S-bend. The 14 projects sit once each in a 7-row × 2-col
-// core block whose first row is 3 m ahead of the WORK landing (WORK_LAND); the rest of the hall is filler: blurred,
-// desaturated, untitled posters at 25%, so the field reads as endless without ever showing a project twice.
-const TW = 3.2
-const TH = 2.0
+// WORK gallery: prints on Ink easels on the yellow gallery floor. Each project stands once in the middle avenue (one a row,
+// alternating the two middle columns) from 3 m before the WORK landing (WORK_LAND); the outer columns hold filler:
+// blurred, washed-out untitled prints, so the field reads as a full gallery without ever showing a project twice.
+const TW = 2.56
+const TH = 1.6
 const GAP = 0.5
 const CP = TW + GAP // column pitch
-const RP = TH + GAP // row pitch
+const RP = TH + GAP + 1 // row pitch: the extra metre keeps an easel clear of the poster in front, seen from the 35° landing camera
 // one titled print every 2nd row, alternating the two middle columns, rows −3…23: every WORK frame (p 0.56–0.82)
 // has ≥ 3 titled prints in front of the camera instead of a filler-only stretch
 const CORE_R0 = -3
 const COLS = isMobile ? 2 : 6 // the core is the middle two
-const TILT = THREE.MathUtils.degToRad(12)
-const Y = 1.4
+const TILT = 0 // the easels stand upright on the gallery floor
+const Y = 0.06 // the gallery plane (local y −0.04) sits 2 cm over the hall floor and is the yellow WORK floor
 const [M0, M1] = [171, 250] // line metres: the filler starts past the WORK floor label and runs under the CONTACT approach (the wall hides at IN[1])
 const v = new THREE.Vector3()
 const z0 = lineAt(M0 / LINE_LENGTH_M, v).z
@@ -36,8 +37,8 @@ const ZC = lineAt(WORK_LAND, v).z - 3 // near edge of core row 0; wall local z =
 const R0 = -Math.floor((z0 - ZC) / RP)
 const R1 = Math.floor((ZC - TH - z1) / RP)
 const WALL = new THREE.Matrix4().compose(new THREE.Vector3(0, Y, ZC), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, TILT)), new THREE.Vector3(1, 1, 1))
-// each print hinges up 25° on its near edge so the poster faces the camera instead of lying flat
-const TU = THREE.MathUtils.degToRad(25)
+// each print stands on an Ink easel, hinged up 65° on its near edge: square to the 25°-pitched WORK camera
+const TU = THREE.MathUtils.degToRad(65)
 const LIFT = Math.sin(TU) * TH / 2
 const Q_UP = new THREE.Quaternion().setFromEuler(new THREE.Euler(TU, 0, 0))
 const Q_TILE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, TILT)).multiply(Q_UP).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)))
@@ -48,7 +49,7 @@ const IN = [stations[4].start + 0.005, stations[5].start + 0.01]
 
 type Tile = { j: number; r: number; c: number; local: THREE.Vector3; to: THREE.Vector3; world: THREE.Vector3 }
 const at = (r: number, c: number) => new THREE.Vector3((c - (COLS - 1) / 2) * CP, 0, -TH / 2 - r * RP)
-const slotRC = (k: number) => [CORE_R0 + 2 * k, (COLS / 2 - 1) + ((k + 1) % 2)] // phase puts 3 prints in the WORK_LAND close-up
+const slotRC = (k: number) => [CORE_R0 + k, (COLS / 2 - 1) + ((k + 1) % 2)] // one print a row, alternating the two middle columns
 const tiles: Tile[] = projects.map((_, j) => {
   const [r, c] = slotRC(j), local = at(r, c)
   return { j, r, c, local, to: local.clone(), world: local.clone().applyMatrix4(WALL) }
@@ -61,7 +62,8 @@ function repack(f: string) {
 const core = new Set(tiles.map((t) => `${t.r}:${t.c}`))
 const filler: THREE.Vector3[][] = projects.map(() => [])
 for (let r = R0, k = 0; r <= R1; r++)
-  for (let c = 0; c < COLS; c++) if (!core.has(`${r}:${c}`)) filler[(k += 5) % projects.length].push(at(r, c))
+  for (let c = 0; c < COLS; c++)
+    if ((r + c) % 2 === 0 && Math.abs(c - (COLS - 1) / 2) > 1) // outer columns only: the middle avenue belongs to the titled prints filler[(k += 5) % projects.length].push(at(r, c))
 console.assert(new Set(tiles.map((t) => t.j)).size === projects.length && tiles.every((t) => t.r >= R0 && t.r <= R1), 'core: each project exactly once, inside the hall')
 
 const PAD = 0.14 // hover-label inset from the tile edge, m
@@ -93,18 +95,16 @@ const gridMat = new THREE.ShaderMaterial({
     }`,
 })
 
-// Filler: the poster read from a deep mip (a colour field, no legible text), 85% desaturated, 25% opaque.
+// Filler: the poster read from a deep mip (a colour field, no legible text), 70% desaturated and washed toward Paper.
 const fillerMat = (map: THREE.Texture) => new THREE.ShaderMaterial({
-  transparent: true,
-  depthWrite: false,
   uniforms: { map: { value: map } },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D map; varying vec2 vUv;
     void main() {
       vec3 c = texture2D(map, vUv, 5.0).rgb;
-      c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), 0.85) * 0.85;
-      gl_FragColor = vec4(c, 0.25);
+      c = mix(mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), 0.7), vec3(0.84), 0.35);
+      gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
     }`,
 })
@@ -119,6 +119,25 @@ const frameMat = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.6 })
 const frameGeo = new THREE.BoxGeometry(TW + 2 * (MAT + FR), 0.03, TH + 2 * (MAT + FR)).translate(0, -0.024, 0)
 // The hovered tile's shadow on the wall turns cobalt (the complement of the yellow gallery).
 const shadeMat = new THREE.MeshBasicMaterial({ color: hex(COBALT), transparent: true, opacity: 0, depthWrite: false })
+
+// Ink easel in tile space (origin = the print's centre on the wall, before the hinge): a ledge under the near edge,
+// two legs leaning with the print, a back strut to the wall. One InstancedMesh for every print, titled and filler.
+const easelGeo = (() => {
+  const c = Math.cos(TU), sn = Math.sin(TU), up = new THREE.Vector3(0, sn, -c)
+  const n = new THREE.Vector3(0, c, sn) // the print's normal
+  const mid = new THREE.Vector3(0, (TH / 2) * sn, 0).addScaledVector(up, 0.2).addScaledVector(n, -0.05) // behind the print, poking 0.45 m over its top
+  const leg = (x: number) => new THREE.CylinderGeometry(0.035, 0.035, TH + 0.5, 8)
+    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up))
+    .translate(x, mid.y, mid.z)
+  const top = new THREE.Vector3(0, TH * 0.8 * sn, TH / 2 * c - TH * 0.8 * c).addScaledVector(n, -0.06)
+  const foot = new THREE.Vector3(0, 0, top.z - 1.1)
+  const strut = new THREE.CylinderGeometry(0.03, 0.03, top.distanceTo(foot), 8)
+    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(foot).normalize()))
+    .translate(...top.clone().add(foot).multiplyScalar(0.5).toArray())
+  const ledge = new THREE.BoxGeometry(TW + 0.3, 0.1, 0.16).translate(0, 0.05, TH / 2 * c + 0.06)
+  return mergeGeometries([ledge, leg(-TW / 2 + 0.35), leg(TW / 2 - 0.35), strut])
+})()
+const easelMat = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.55 })
 
 type Vid = { el: HTMLVideoElement; tex: THREE.VideoTexture }
 const vids = new Map<string, Vid>()
@@ -161,9 +180,19 @@ export function Wall() {
       const m = new THREE.InstancedMesh(geo, fillerMat(posters[j]), list.length)
       list.forEach((p, i) => m.setMatrixAt(i, new THREE.Matrix4().makeRotationX(TU).setPosition(p.x, LIFT, p.z)))
       m.raycast = () => {} // never hoverable
+      m.castShadow = true
       return m
     })
   }, [posters])
+  const easels = useMemo(() => {
+    const spots = [...tiles.map((t) => t.local), ...filler.flat()]
+    const m = new THREE.InstancedMesh(easelGeo, easelMat, spots.length)
+    spots.forEach((p, i) => m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, 0, p.z)))
+    m.castShadow = m.receiveShadow = true
+    m.raycast = () => {}
+    m.frustumCulled = false
+    return m
+  }, [])
   const slots = useMemo(
     () => Array.from({ length: 3 }, () => {
       const m = new THREE.Mesh(meshes[0].geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(0.84) }))
@@ -263,7 +292,9 @@ export function Wall() {
       ;(m.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.85 * s.k[j]
       m.position.y = LIFT - 0.3 * (1 - s.k[j])
       m.children[0].visible = s.k[j] > 0.3 // mount
+      easels.setMatrixAt(j, MT.makeTranslation(t.local.x, -0.3 * (1 - s.k[j]), t.local.z))
     })
+    easels.instanceMatrix.needsUpdate = true
 
     // videos: the 3 nearest matching tiles within 12 m play their loop; every other video pauses
     if ((s.acc += dt) > 0.25) {
@@ -284,7 +315,7 @@ export function Wall() {
     }
     slots.forEach((m) => {
       m.visible = !!m.tile && vid(projects[m.tile.j].slug).el.readyState >= 2
-      if (m.tile) m.position.copy(m.tile.local).setY(LIFT).add(v.set(0, Math.cos(TU), -Math.sin(TU)).multiplyScalar(0.004))
+      if (m.tile) m.position.copy(m.tile.local).setY(LIFT).add(v.set(0, Math.cos(TU), Math.sin(TU)).multiplyScalar(0.004)) // along the print's normal
     })
 
     // hover: raycast the stored pointer every frame, so scrolling under a still pointer updates it too
@@ -344,13 +375,14 @@ export function Wall() {
   return (
     <>
       <group matrixAutoUpdate={false} matrix={WALL}>
-        {/* the gallery wall the prints hang on: Paper, so the prints pop; takes their shadows */}
+        {/* the gallery floor the easels stand on: Sun yellow, takes their shadows */}
         <mesh geometry={gridGeo} position-y={-0.04} receiveShadow>
-          <meshStandardMaterial color={PAPER} emissive={PAPER} emissiveIntensity={0.3} roughness={0.85} />{/* self-light: keeps the gallery wall near Paper under the yellow light, so the prints pop */}
+          <meshStandardMaterial color={hex(SUN)} emissive={hex(SUN)} emissiveIntensity={0.08} roughness={0.85} />
         </mesh>
         {/* the posters carry their own name (tools/make-placeholders.mjs); hover adds the HTML label */}
         {meshes.map((m) => <primitive key={m.uuid} object={m} />)}
         {fill.map((m) => <primitive key={m.uuid} object={m} />)}
+        <primitive object={easels} />
         {slots.map((m) => <primitive key={m.uuid} object={m} />)}
         <mesh material={gridMat} position-y={-0.02} geometry={gridGeo} />
       </group>

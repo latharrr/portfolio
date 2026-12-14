@@ -90,7 +90,7 @@ export const ROOMS: Room[] = [
   { name: 'Tangerine', room: TANGERINE, accent: COBALT },
   { name: 'Magenta', room: MAGENTA, accent: LIME },
   { name: 'Violet', room: VIOLET, accent: PEACH },
-  { name: 'Sun', room: SUN_LIGHT, accent: INK_L, key: PAPER_L, ev: -0.3, deep: OCHRE },
+  { name: 'Sun', room: SUN_LIGHT, accent: INK_L, key: SUN_LIGHT, ev: -0.6, deep: OCHRE },
   { name: 'Coral→Gold', room: CORAL, to: GOLD, accent: COBALT, deep: EMBER },
 ]
 // placeholder media / categories

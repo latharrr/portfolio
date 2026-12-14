@@ -1,5 +1,6 @@
-import { useMemo, useRef } from 'react'
-import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
+import { shallow } from 'zustand/shallow'
 import { ContactShadows, RoundedBox, Text } from '@react-three/drei'
 import { easing } from 'maath'
 import * as THREE from 'three'
@@ -8,7 +9,7 @@ import plex from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal
 import { LINE_LENGTH_M, expCardM, expFocus, experience, stack, stations } from '../data/content'
 import { useStore } from '../store/useStore'
 import { isMobile } from '../lib/device'
-import { lineAt, probes, rig } from './CameraRig'
+import { lineAt, poseAt, probes, rig } from './CameraRig'
 import { frame } from './Corridor'
 import { COBALT, INK as INK_HEX, LIME, PAPER, PEACH, T, VIOLET, hex } from '../styles/palette'
 
@@ -23,18 +24,43 @@ const fwd = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
 const BUST_M = M(1) + 23 // past the floor label, so the label and the bust read one after the other
 // a little self-light so a yellow- or orange-lit underside stays blue
 const cobaltMat = new THREE.MeshStandardMaterial({ color: hex(COBALT), emissive: hex(COBALT), emissiveIntensity: 0.12, roughness: 0.85 })
+// Fit from the frustum: the plinth's lateral offset is solved for the current aspect so the whole bust + plinth sits inside
+// the left third of the frame at the ABOUT landing (nav / key 2), as close to the third's centre as the room allows.
+const BUST_S = 1.15
+const BUST_BOX = new THREE.Box3(new THREE.Vector3(-0.95, 0, -0.65), new THREE.Vector3(0.95, 2.9, 0.65)) // plinth + bust, unscaled
+function fitBust(aspect: number, fov: number) {
+  const cam = poseAt(stations[1].start, new THREE.PerspectiveCamera(fov, aspect, 0.1, 200))
+  cam.updateProjectionMatrix()
+  const { p, side } = frame(BUST_M / L)
+  const v = new THREE.Vector3()
+  let best = 2.9, err = Infinity
+  for (let d = 0.8; d <= 2.8; d += 0.05) { // ABOUT is 4 m half-width: the plinth stays clear of the fins
+    const at = p.clone().addScaledVector(side, -d).setY(0)
+    let x0 = 1, x1 = -1, y0 = 1, y1 = -1
+    for (let k = 0; k < 8; k++) {
+      v.set(k & 1 ? BUST_BOX.max.x : BUST_BOX.min.x, k & 2 ? BUST_BOX.max.y : BUST_BOX.min.y, k & 4 ? BUST_BOX.max.z : BUST_BOX.min.z)
+        .multiplyScalar(BUST_S).add(at).project(cam)
+      ;(x0 = Math.min(x0, v.x)), (x1 = Math.max(x1, v.x)), (y0 = Math.min(y0, v.y)), (y1 = Math.max(y1, v.y))
+    }
+    const fits = x0 > -0.97 && x1 < -1 / 3 - 0.03 && y0 > -0.97 && y1 < 0.9
+    const e = Math.abs((x0 + x1) / 2 + 2 / 3) + (fits ? 0 : 10)
+    if (e < err) (err = e), (best = d)
+  }
+  console.assert(err < 10, `ABOUT bust cannot fit the left third at aspect ${aspect.toFixed(2)}`)
+  return p.addScaledVector(side, -best)
+}
 export function AboutBust() {
   const g = useRef<THREE.Group>(null!)
   const bust = useRef<THREE.Group>(null!)
-  const { p, side } = frame(BUST_M / L)
-  const at = p.addScaledVector(side, -2.9)
-  useFrame((_, dt) => {
+  const { aspect, fov } = useThree((s) => ({ aspect: s.size.width / s.size.height, fov: (s.camera as THREE.PerspectiveCamera).fov }), shallow)
+  const at = useMemo(() => fitBust(aspect, fov), [aspect, fov])
+  useFrame(({ clock }) => {
     const m = camM()
     g.current.visible = m > M(1) - 40 && m < M(2) + 2
-    if (g.current.visible) bust.current.rotation.y += dt * 0.3
+    if (g.current.visible) bust.current.rotation.y = Math.sin(clock.elapsedTime * 0.35) * THREE.MathUtils.degToRad(20) // ±20° only
   })
   return (
-    <group ref={g} position={[at.x, 0, at.z]} scale={1.15}>
+    <group ref={g} position={[at.x, 0, at.z]} scale={BUST_S}>
       <group ref={bust} position-y={1}>
         <RoundedBox args={[1.7, 0.6, 0.8]} radius={0.26} smoothness={4} position-y={0.3} material={cobaltMat} castShadow receiveShadow />
         <mesh position-y={0.75} material={cobaltMat} castShadow receiveShadow>
@@ -82,26 +108,45 @@ const TAGS = stack.tags.slice(0, 12).map((t, i, all) => {
   return { ...t, w, x: Math.cos(a) * r * 3.6, y: Math.sin(a) * r * 1.7, z: ((i * 7) % 12) * 1.1 }
 })
 const HOT_Z = 2.5 // a lit tag drifts this far toward the camera
-const DIM_S = 0.75, HOT_S = 1.3 // unselected tags small, the selected ones larger
-// Relaxation at init: from every camera position on the path while the cloud shows (approach to p 0.36, every 2 m,
-// placed exactly as the frame loop places the root), no two pills may touch, for every chip.
-// Overlapping pairs are pushed apart on the screen plane along their smaller overlap, each by the same screen amount.
+const DIM_S = 0.7, HOT_S = 1 // unselected tags small, the selected ones larger
+// Relaxation: from every camera position on the path through the station (to p 0.36, every 2 m, placed exactly as the
+// frame loop places the root), no two lit pills may touch, for every chip. Overlapping pairs are pushed apart on the
+// screen plane along their smaller overlap, each by the same screen amount. Every pill also stays inside the arch profile
+// (4 m half-width, 6 m tall, rounded top corners) and, seen from the STACK landing camera, clear of the open panels' rects.
+const BX = 3.6, TOP = 5.4, BOT = 0.4 // m: inside the arch (4 m half-width, 6 m tall, 0.8 m corner radius) with margin
+const Y0 = BOT - 3.1 + (PILL_H * HOT_S) / 2, Y1 = TOP - 3.1 - (PILL_H * HOT_S) / 2 // local y range (root at 3.1 m)
+const hx = (t: { w: number }) => BX - (t.w * HOT_S) / 2 // local |x| limit
+const inY = (y: number) => y >= Y0 && y <= Y1
+const hots = stack.chips.map((c) => TAGS.map((t) => t.chips.includes(c.id)))
+const Y = new THREE.Vector3(0, 1, 0)
+const views: number[][] = []
 {
-  const hots = stack.chips.map((c) => TAGS.map((t) => t.chips.includes(c.id)))
-  const views: number[][] = []
-  const rp = new THREE.Vector3(), rt = new THREE.Vector3(), cp = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0)
-  for (let m = S0 - 12; m <= 0.36 * L; m += 2) {
+  const rp = new THREE.Vector3(), rt = new THREE.Vector3(), cp = new THREE.Vector3()
+  for (let m = S0 - 4; m <= 0.36 * L; m += 2) {
     lineAt(THREE.MathUtils.clamp(m + 12, S0 + 12, S1 - 2) / L, rp, rt).setY(3.1)
     views.push(lineAt(m / L, cp).sub(rp).applyAxisAngle(Y, -Math.atan2(rt.x, rt.z)).toArray()) // camera in the root's frame
   }
-  const GAP = 0.08 // m, at the pill's depth
+}
+function relax(panels: DOMRect[] = [], W = 1, H = 1) {
+  const cam = poseAt(stations[2].start, new THREE.PerspectiveCamera(50, W / H, 0.1, 200))
+  cam.updateProjectionMatrix()
+  const root = new THREE.Object3D(), rt = new THREE.Vector3()
+  lineAt((S0 + 12) / L, root.position, rt).setY(3.1)
+  const yaw = Math.atan2(rt.x, rt.z)
+  root.rotation.y = yaw
+  root.updateMatrixWorld()
+  const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1)
+  const v = new THREE.Vector3(), dw = new THREE.Vector3()
+  const k = Math.tan(THREE.MathUtils.degToRad(25)), asp = W / H
+  const GAP = 0.04 // m, at the pill's depth
   let moved = true
   for (let it = 0; it < 400 && moved; it++) {
     moved = false
-    for (const hot of hots)
+    for (const hot of hots) {
       for (const [cx, cy, cz] of views)
         for (let i = 0; i < TAGS.length; i++)
           for (let j = i + 1; j < TAGS.length; j++) {
+            if (!hot[i] || !hot[j]) continue // a dim tag may pass behind a lit one
             const a = TAGS[i], b = TAGS[j]
             const da = a.z - (hot[i] ? HOT_Z : 0) - cz, db = b.z - (hot[j] ? HOT_Z : 0) - cz
             if (da < 3 || db < 3) continue // faded out by distance
@@ -111,21 +156,55 @@ const DIM_S = 0.75, HOT_S = 1.3 // unselected tags small, the selected ones larg
             const wx = (a.w * sa / 2 + GAP) / da + (b.w * sb / 2 + GAP) / db
             const wy = ((PILL_H * sa) / 2 + GAP) / da + ((PILL_H * sb) / 2 + GAP) / db
             const ox = wx - Math.abs(dx), oy = wy - Math.abs(dy)
-            if (ox <= 0 || oy <= 0) continue
+            if (ox / wx <= 0.01 || oy / wy <= 0.01) continue // a hair's touch is fine; it keeps the clamp below from chattering
             moved = true
-            if (ox / wx < oy / wy) {
-              const k = (Math.sign(dx) || 1) * (ox / 2 + 1e-4)
-              a.x -= k * da
-              b.x += k * db
+            const kx = (Math.sign(dx) || 1) * (ox / 2 + 1e-4)
+            const ky = (Math.sign(dy) || 1) * (oy / 2 + 1e-4)
+            // along the smaller overlap, unless the arch clamp would undo it
+            const xOk = Math.abs(a.x - kx * da) <= hx(a) && Math.abs(b.x + kx * db) <= hx(b)
+            const yOk = inY(a.y + ky * da) && inY(b.y - ky * db)
+            if (xOk && (ox / wx < oy / wy || !yOk)) {
+              a.x -= kx * da
+              b.x += kx * db
             } else {
-              const k = (Math.sign(dy) || 1) * (oy / 2 + 1e-4)
-              a.y += k * da
-              b.y -= k * db
+              a.y += ky * da
+              b.y -= ky * db
             }
           }
+      // panels, in CSS px from the landing camera
+      TAGS.forEach((a, i) => {
+        v.set(-a.x, a.y, a.z - (hot[i] ? HOT_Z : 0))
+        root.localToWorld(v).applyMatrix4(cam.matrixWorldInverse)
+        const d = -v.z
+        if (d < 3) return
+        const s = hot[i] ? HOT_S : DIM_S
+        const sx = (v.x / (d * k * asp) + 1) * W / 2, sy = (1 - v.y / (d * k)) * H / 2
+        const hw = (a.w * s / 2 / (d * k * asp)) * W / 2, hh = ((PILL_H * s) / 2 / (d * k)) * H / 2
+        for (const r of panels) {
+          const l = r.left - 16, rr = r.right + 16, t = r.top - 16, bb = r.bottom + 16
+          const ox = Math.min(sx + hw, rr) - Math.max(sx - hw, l), oy = Math.min(sy + hh, bb) - Math.max(sy - hh, t)
+          if (ox <= 0 || oy <= 0) continue
+          moved = true
+          // along the smaller overlap: sideways toward the centre, or up/down when that stays inside the arch
+          const px = (l + rr) / 2 < W / 2 ? rr - (sx - hw) + 1 : l - (sx + hw) - 1
+          const py = sy < (t + bb) / 2 ? t - (sy + hh) - 1 : bb - (sy - hh) + 1
+          const dy = (-py / (H / 2)) * d * k
+          if (inY(a.y + dy) && Math.abs(py) < Math.abs(px)) dw.copy(up).multiplyScalar(dy)
+          else dw.copy(right).multiplyScalar((px / (W / 2)) * d * k * asp)
+          dw.applyAxisAngle(Y, -yaw)
+          a.x -= dw.x
+          a.y += dw.y
+        }
+      })
+    }
+    for (const a of TAGS) {
+      a.x = THREE.MathUtils.clamp(a.x, -hx(a), hx(a))
+      a.y = THREE.MathUtils.clamp(a.y, Y0, Y1)
+    }
   }
   console.assert(!moved, 'STACK tag relaxation did not converge')
 }
+relax()
 const pos = new THREE.Vector3()
 const tan = new THREE.Vector3()
 const local = new THREE.Vector3()
@@ -148,6 +227,9 @@ export function StackTags() {
   })), [])
 
   const ring = useRef<THREE.Mesh>(null!)
+  const { width, height } = useThree((s) => s.size)
+  // re-relax against the real panel rects for this viewport (fixed-position panels lay out even while hidden)
+  useEffect(() => relax([...document.querySelectorAll('#stack .panel')].map((p) => p.getBoundingClientRect()), width, height), [width, height])
   useFrame(({ camera, clock }, dt) => {
     const m = camM()
     const r = root.current
@@ -252,7 +334,8 @@ function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
 }
 
 // Card face drawn to a canvas: paper fill, ink badge (initials until a logo file exists), org, role, dates, body, link.
-function cardTexture(i: number) {
+// compact (cards out of focus): the badge and the company name only, large enough to read ≥ 18 px from down the hall.
+function cardTexture(i: number, compact = false) {
   const e = experience[i]
   const c = document.createElement('canvas')
   const W = CW * PX, H = CH * PX
@@ -272,16 +355,24 @@ function cardTexture(i: number) {
     g.strokeStyle = 'rgba(17,19,23,0.08)'
     g.lineWidth = 2
     g.stroke()
-    rr(g, pad, pad, 88, 88, 18)
+    const bs = compact ? 160 : 88 // badge size
+    rr(g, pad, pad, bs, bs, bs * 0.2)
     g.fillStyle = INK_HEX
     g.fill()
-    if (logo) g.drawImage(logo, pad + 14, pad + 14, 60, 60)
+    if (logo) g.drawImage(logo, pad + bs * 0.16, pad + bs * 0.16, bs * 0.68, bs * 0.68)
     else {
       g.fillStyle = '#ffffff'
-      g.font = '500 30px "IBM Plex Mono"'
+      g.font = `500 ${bs * 0.34}px "IBM Plex Mono"`
       g.textAlign = 'center'
-      g.fillText(e.initials, pad + 44, pad + 55)
+      g.fillText(e.initials, pad + bs / 2, pad + bs * 0.62)
       g.textAlign = 'left'
+    }
+    if (compact) {
+      g.fillStyle = T.ink
+      g.font = '700 84px "Sora Variable"'
+      wrap(g, e.org, pad, pad + bs + 120, W - pad * 2, 92)
+      tex.needsUpdate = true
+      return
     }
     g.fillStyle = T.mono
     g.font = '500 18px "IBM Plex Mono"'
@@ -335,7 +426,8 @@ export function ExperienceCards() {
   probes.cards = cards.current
   const looks = useRef<{ face: THREE.MeshBasicMaterial; line: THREE.MeshBasicMaterial; shade: THREE.MeshBasicMaterial }[]>([])
   const k = useMemo(() => CARDS.map(() => ({ b: 0.5 })), [])
-  const faces = useMemo(() => CARDS.map((_, i) => new THREE.MeshBasicMaterial({ map: cardTexture(i), alphaTest: 0.5 })), [])
+  const maps = useMemo(() => CARDS.map((_, i) => [cardTexture(i, true), cardTexture(i)]), [])
+  const faces = useMemo(() => maps.map(([m]) => new THREE.MeshBasicMaterial({ map: m, alphaTest: 0.5 })), [maps])
 
   useFrame(({ camera }, dt) => {
     const m = camM()
@@ -351,6 +443,7 @@ export function ExperienceCards() {
       easing.dampAngle(g.rotation, 'y', target, 0.45, dt)
       easing.damp(k[i], 'b', on ? 1 : 0.5, 0.35, dt)
       const l = looks.current[i]
+      l.face.map = maps[i][on ? 1 : 0] // only the card in focus carries body text
       // paper under a little less light off focus (≤ 0.84 keeps the white below the bloom threshold)
       l.face.color.setScalar(0.8 + 0.04 * (k[i].b - 0.5) * 2)
       // the card in focus: a peach top edge and a peach offset shadow

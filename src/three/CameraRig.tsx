@@ -140,7 +140,7 @@ const pitchAt = (m: number) => Math.max(...zones.map(([a, b]) => ss(m, a, a + 6)
 const HALL_PITCH = THREE.MathUtils.degToRad(20)
 // At the WORK landing (nav / key 5) nod 15° further, to 35°: the project block's first rows fill the frame.
 const LAND_M = WORK_LAND * LINE_LENGTH_M
-const LAND_PITCH = THREE.MathUtils.degToRad(15)
+const LAND_PITCH = THREE.MathUtils.degToRad(5)
 const hallPitch = (m: number) =>
   ss(m, 164, 176) * (1 - ss(m, 226, 236)) * HALL_PITCH + ss(m, LAND_M - 12, LAND_M - 2) * (1 - ss(m, LAND_M + 3, LAND_M + 15)) * LAND_PITCH
 
@@ -148,6 +148,20 @@ const AHEAD = 6 / LINE_LENGTH_M
 export const look = new THREE.Vector3()
 const aim = new THREE.PerspectiveCamera()
 let aimed = false
+
+function orient(cam: THREE.Object3D, t: number) {
+  cam.lookAt(look)
+  cam.rotateX(-Math.max(pitchAt(t * LINE_LENGTH_M) * PITCH, hallPitch(t * LINE_LENGTH_M)))
+  cam.rotateZ(rollAt(t))
+}
+/** The settled camera pose at walk p = t (no damping): for framing checks at init. */
+export function poseAt<C extends THREE.Object3D>(t: number, cam: C) {
+  lineAt(settle(t), cam.position)
+  lineAt(Math.min(t + AHEAD, 1), look).lerp(CRATE_LOOK, ss(t, 0.93, 1))
+  orient(cam, t)
+  cam.updateMatrixWorld()
+  return cam
+}
 
 // Position comes straight from the walk (already smooth); orientation is aimed 6 m ahead (onto the crate at the end),
 // pitched and banked from the precomputed arrays, then damped as one quaternion.
@@ -163,9 +177,7 @@ export function CameraRig() {
       if (Math.abs(cam.fov - fov) > 0.01) ((cam.fov = fov), cam.updateProjectionMatrix())
     }
     aim.position.copy(camera.position)
-    aim.lookAt(look)
-    aim.rotateX(-Math.max(pitchAt(t * LINE_LENGTH_M) * PITCH, hallPitch(t * LINE_LENGTH_M)))
-    aim.rotateZ(rollAt(t))
+    orient(aim, t)
     if (aimed) easing.dampQ(camera.quaternion, aim.quaternion, 0.12, dt, Infinity, undefined, 1e-6)
     else (camera.quaternion.copy(aim.quaternion), (aimed = true))
   })
