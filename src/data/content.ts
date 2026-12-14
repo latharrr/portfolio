@@ -14,8 +14,9 @@ export const stations = [
   { id: 'contact', n: '06', label: 'CONTACT', floor: 'SHIPPED', start: 0.82 },
 ] as const
 
-// shortcut: placeholder until the owner supplies the real address; the contact CTA mails and copies this.
-export const EMAIL = 'TODO_EMAIL'
+// The contact CTA mails and copies this. While it holds TODO the CTA falls back to LinkedIn, and `npm run build` refuses to run.
+export const EMAIL = 'deepanshu@143.lat'
+export const SHIPPED = 29 // products shipped: the ABOUT stat and the WORK header count
 export const WORK_TITLE = 'Selected work'
 
 export const contact = {
@@ -65,7 +66,7 @@ export const about = {
   title: ['Not just a developer —', 'an operator who builds.'],
   body: "Founder's-office generalist. I find the product question, build the tool, and keep shipping until people use it.",
   stats: [
-    { value: 29, plus: false, label: 'products shipped' },
+    { value: SHIPPED, plus: false, label: 'products shipped' },
     { value: 15, plus: true, label: 'internal tools in 8 weeks' },
     { value: 3000, plus: true, label: 'users acquired in 2 months' },
     { value: 1000, plus: true, label: 'submissions in 72 hours' },
@@ -111,21 +112,22 @@ export const stack = {
 }
 
 // EXPERIENCE cards, in walking order. ghost = the big word at the card's foot.
-type Exp = { id: string; org: string; role: string; when: string; place: string; ghost: string; initials: string; body: string
+// type: 'Part-time' / 'Remote' / 'Volunteer' …, shown beside the dates so overlapping roles read as intended; empty renders nothing.
+type Exp = { id: string; org: string; role: string; when: string; type?: string; place: string; ghost: string; initials: string; body: string
   link?: { label: string; href: string }
   logo?: string } // logo: '/logos/<id>.svg' once the file exists in public/logos; until then the card shows the initials
 export const experience: Exp[] = [
-  { id: 'picapool', org: 'PICAPOOL', role: "Founder's Office", when: 'Jul 2025 – Jul 2026', place: 'Delhi', ghost: '2026', initials: 'PP',
+  { id: 'picapool', org: 'PICAPOOL', role: "Founder's Office", when: 'Jul 2025 – Jul 2026', type: '', place: 'Delhi', ghost: '2026', initials: 'PP',
     body: 'Shipped 15+ production internal tools in 8 weeks — CRM with role-based access, WhatsApp API dashboard, attribution, AI analytics engine.' },
-  { id: 'unilyf', org: 'UNILYF (UK)', role: "Growth & Marketing, Founder's Office", when: 'Jan – May 2026', place: '', ghost: '2026', initials: 'UL',
+  { id: 'unilyf', org: 'UNILYF (UK)', role: "Growth & Marketing, Founder's Office", when: 'Jan – May 2026', type: '', place: '', ghost: '2026', initials: 'UL',
     body: 'Led a team of 6. Validated demand with 200+ beta users and built a 100+ member pre-launch community.' },
-  { id: 'lpu-admissions', org: 'LPU ADMISSIONS', role: 'Intern, SEO content', when: 'Jan 2026 – now', place: '', ghost: 'NOW', initials: 'LA',
+  { id: 'lpu-admissions', org: 'LPU ADMISSIONS', role: 'Intern, SEO content', when: 'Jan 2026 – now', type: '', place: '', ghost: 'NOW', initials: 'LA',
     body: 'SEO-optimised admissions content.' },
-  { id: 'lpu-orgs', org: 'LPU STUDENT ORGANISATIONS', role: 'HR Coordinator', when: 'Mar 2025 – now', place: '', ghost: 'NOW', initials: 'SO',
+  { id: 'lpu-orgs', org: 'LPU STUDENT ORGANISATIONS', role: 'HR Coordinator', when: 'Mar 2025 – now', type: '', place: '', ghost: 'NOW', initials: 'SO',
     body: 'Promoted from Event Coordinator in 4 months.' },
-  { id: 'freelance', org: 'FREELANCE', role: 'Websites, Shopify, automation', when: 'ongoing', place: '', ghost: 'NOW', initials: 'FL',
+  { id: 'freelance', org: 'FREELANCE', role: 'Websites, Shopify, automation', when: 'ongoing', type: '', place: '', ghost: 'NOW', initials: 'FL',
     body: 'Client builds for D2C brands, local businesses and startups.', link: { label: '143.lat', href: 'https://143.lat' } },
-  { id: 'help-trust', org: 'THE HELP CHARITABLE TRUST', role: 'Project Officer (volunteer)', when: 'Jun – Jul 2025', place: '', ghost: '2025', initials: 'HT',
+  { id: 'help-trust', org: 'THE HELP CHARITABLE TRUST', role: 'Project Officer (volunteer)', when: 'Jun – Jul 2025', type: '', place: '', ghost: '2025', initials: 'HT',
     body: 'Community survey fieldwork and cyber-safety sessions for children.' },
 ]
 // Where card i stands on the line, in metres (shared by the 3D cards and the mobile sheet).

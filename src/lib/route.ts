@@ -1,17 +1,17 @@
 import { WORK_LAND } from '../data/content'
-import { projects } from '../data/projects'
+import { complete } from '../data/projects'
 import { useStore } from '../store/useStore'
 import { lenis, toP, toS, walk } from './lenis'
 
 // Case studies live at /work/:slug (pushState). Back, Esc and ✕ close; next/prev replace the URL so one Back always closes.
 const slugAt = (path: string) => {
   const s = path.match(/^\/work\/([\w-]+)\/?$/)?.[1]
-  return s && projects.some((p) => p.slug === s) ? s : null
+  return s && complete.some((p) => p.slug === s) ? s : null
 }
 const deep = slugAt(location.pathname)
 
-const show = (slug: string, flip = false) => {
-  useStore.setState({ caseSlug: slug, flip })
+const show = (slug: string, flip = false, viewMode: 'slider' | 'list' = 'slider') => {
+  useStore.setState({ caseSlug: slug, flip, viewMode })
   lenis.stop()
 }
 const shut = () => {
@@ -19,9 +19,9 @@ const shut = () => {
   lenis.start()
 }
 
-export function openCase(slug: string, flip = false) {
+export function openCase(slug: string, flip = false, viewMode: 'slider' | 'list' = 'slider') {
   if (useStore.getState().caseSlug) return
-  show(slug, flip)
+  show(slug, flip, viewMode)
   history.pushState({ case: true }, '', `/work/${slug}`)
 }
 export function showCase(slug: string) {

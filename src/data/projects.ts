@@ -13,7 +13,16 @@ export type Project = {
   stack: string[]
   links: { label: string; href: string }[]
   device: 'laptop' | 'phone' // phone for the chat-bot builds
+  realPoster?: boolean // true once a real poster.avif replaces the generated placeholder in public/media/<slug>
+  status?: Status // hand override of the rule below; leave unset and the rule decides
 }
+export type Status = 'complete' | 'archive'
+
+const real = (s: string) => s.trim() !== '' && !s.includes('TODO')
+// complete = Problem, What I built and Result are all real, and it has a real poster or a live link
+export const meetsRule = (p: Project) => real(p.problem) && real(p.built) && real(p.result) && (!!p.realPoster || p.links.some((l) => l.label === 'Live'))
+export const status = (p: Project): Status => p.status ?? (meetsRule(p) ? 'complete' : 'archive')
+export const filled = (s: string) => (real(s) ? s : '') // case-study fields: TODO renders as nothing
 
 export const projects: Project[] = [
   {
@@ -21,7 +30,7 @@ export const projects: Project[] = [
     problem: 'Campus launches ran on spreadsheets and WhatsApp chaos.',
     built: 'A role-based CRM, a WhatsApp API dashboard, deduped link attribution synced to Sheets, and merchant onboarding.',
     result: 'Powered a 2-month campus push reaching 3,000+ students; a flat-launch drive collected 1,000+ submissions in 72 hours.',
-    stack: ['Next.js', 'Supabase', 'Railway', 'WhatsApp API', 'Vercel'], links: [], device: 'laptop',
+    stack: ['Next.js', 'Supabase', 'Railway', 'WhatsApp API', 'Vercel'], links: [], device: 'laptop', status: 'complete',
   },
   {
     slug: 'picapool-ai-analyst', name: 'AI Data Analyst', cats: ['AI'], year: '2026',
@@ -44,7 +53,7 @@ export const projects: Project[] = [
     result: 'TODO',
     stack: ['WhatsApp API'],
     links: [{ label: 'Live', href: 'https://saathi.143.lat' }, { label: 'GitHub', href: 'https://github.com/latharrr/nextgen-hackathon-saathi' }],
-    device: 'phone',
+    device: 'phone', status: 'complete',
   },
   {
     slug: 'linkedin-autopilot', name: 'LinkedIn Autopilot', cats: ['AI'], year: '2026',
@@ -58,7 +67,7 @@ export const projects: Project[] = [
     problem: 'TODO',
     built: 'Resume intelligence SaaS: ATS scoring, recruiter simulation, gap detection, 4-week roadmap, Razorpay 4-tier pricing, admin funnel dashboard.',
     result: 'Solo build to learn payments.',
-    stack: ['Razorpay'], links: [{ label: 'Live', href: 'https://gapl.deepanshulathar.com' }], device: 'laptop',
+    stack: ['Razorpay'], links: [{ label: 'Live', href: 'https://gapl.deepanshulathar.com' }], device: 'laptop', status: 'complete',
   },
   {
     slug: 'sangsafar', name: 'SangSafar', cats: ['PRODUCT'], year: '2026',
@@ -114,9 +123,13 @@ export const projects: Project[] = [
     problem: 'TODO',
     built: 'Freelance studio site.',
     result: 'TODO',
-    stack: [], links: [], device: 'laptop',
+    stack: [], links: [], device: 'laptop', status: 'complete',
   },
 ]
+
+// shortcut: status 'complete' is set by hand on the four the owner named (2026-12-14); drop each override once its fields pass meetsRule.
+export const complete = projects.filter((p) => status(p) === 'complete') // the WORK wall, case-study pager, sitemap
+export const archive = projects.filter((p) => status(p) === 'archive') // LIST view only: no case-study page
 
 export const media = (slug: string, file: 'poster.avif' | 'loop.mp4' | '01.avif' | '02.avif' | '03.avif') => `/media/${slug}/${file}`
 export const catLine = (p: Project) => `${p.cats.join(' · ')} / ${p.year}`

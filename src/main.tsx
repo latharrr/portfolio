@@ -8,6 +8,8 @@ import './styles.css'
 import { INK, contrast, css, hex, lch, lin, roomAt, textOn } from './styles/palette'
 import { useStore } from './store/useStore'
 
+if (import.meta.env.DEV) import('./data/check')
+
 const root = document.documentElement.style
 for (const [k, v] of Object.entries(css)) root.setProperty(k, v)
 // UI chrome takes the room colour: the same OKLCH crossfade as the 3D lights, driven by scroll progress.

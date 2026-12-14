@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node tools/check-email.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "playwright test"

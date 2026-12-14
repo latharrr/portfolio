@@ -5,8 +5,9 @@ import { EMAIL, LINE_LENGTH_M, WORK_TITLE, about, contact, expFocus, experience,
 import { useStore } from '../store/useStore'
 import { scrollToStation } from '../lib/lenis'
 import { finePointer, isMobile, lite } from '../lib/device'
-import { CATEGORIES, catLine, media, projects } from '../data/projects'
+import { CATEGORIES, catLine, complete, media } from '../data/projects'
 import { openCase } from '../lib/route'
+import { openList, workCount } from './WorkUI'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
 import { useScramble } from './Scramble'
 
@@ -146,7 +147,7 @@ function Experience({ on }: { on: boolean }) {
           {experience.map((e, i) => (
             <li key={e.id} data-current={i === cur || undefined}>
               <h3>{e.org}</h3>
-              <p className="meta">{[e.role, e.when, e.place].filter(Boolean).join(' · ')}</p>
+              <p className="meta">{[e.role, e.when, e.type, e.place].filter(Boolean).join(' · ')}</p>
               <p className="body">{e.body}</p>
               {e.link && <a href={e.link.href} target="_blank" rel="noreferrer">{e.link.label} ↗</a>}
             </li>
@@ -172,12 +173,13 @@ function WorkGrid({ on }: { on: boolean }) {
       el.style.transform = `translateY(${-k * Math.max(0, el.scrollHeight - el.parentElement!.clientHeight)}px)`
     })
   }, [])
-  const shown = projects.filter((p) => filter === 'ALL' || (p.cats as string[]).includes(filter))
+  const shown = complete.filter((p) => filter === 'ALL' || (p.cats as string[]).includes(filter))
   return (
     <section id="work" className="station work-grid" data-on={on || undefined} aria-labelledby="work-h">
       <div className="wg-head">
         <Kicker i={4} />
         <h2 id="work-h">{WORK_TITLE}</h2>
+        <p className="wg-count">{workCount} · <button className="link" tabIndex={on ? 0 : -1} onClick={openList}>Full list →</button></p>
         <div className="wg-filter" role="group" aria-label="Filter projects">
           {FILTERS.map((f) => (
             <button key={f} className="chip" aria-pressed={filter === f} tabIndex={on ? 0 : -1} onClick={() => useStore.setState({ workFilter: f })}>{f}</button>
@@ -202,12 +204,15 @@ function WorkGrid({ on }: { on: boolean }) {
 
 // 06 CONTACT: enters 0.7 s after the crate lid opens (ShippedCrate sets `shipped`). The email pill scrambles and
 // leans toward the pointer on hover; a click opens mail and also copies the address, with a toast.
+// While EMAIL is a placeholder the CTA reads "Email me →" and opens LinkedIn instead of mailing TODO.
+const MAIL = !EMAIL.includes('TODO')
+const CTA = MAIL ? { text: EMAIL, href: `mailto:${EMAIL}`, label: `Email ${EMAIL}` } : { text: 'Email me', href: contact.links[0].href, label: 'Email me via LinkedIn' }
 function Contact({ on }: { on: boolean }) {
   const root = useRef<HTMLElement>(null)
   const cta = useRef<HTMLAnchorElement>(null)
   const [hover, setHover] = useState(0)
   const [copied, setCopied] = useState(false)
-  const text = useScramble(EMAIL, hover ? 'in' : 'static', 450, 16, hover)
+  const text = useScramble(CTA.text, hover ? 'in' : 'static', 450, 16, hover)
   useReveal(root, on, undefined, 0.7)
   useEffect(() => {
     if (!copied) return
@@ -220,7 +225,7 @@ function Contact({ on }: { on: boolean }) {
     gsap.to(cta.current, { x: (e.clientX - r.left - r.width / 2) * 0.22, y: (e.clientY - r.top - r.height / 2) * 0.3, duration: 0.4, ease: 'expo.out' })
   }
   const release = () => gsap.to(cta.current, { x: 0, y: 0, duration: 0.9, ease: 'expo.out' })
-  const copy = () => void navigator.clipboard?.writeText(EMAIL).then(() => setCopied(true), () => {})
+  const copy = () => MAIL && void navigator.clipboard?.writeText(EMAIL).then(() => setCopied(true), () => {})
   return (
     <section id="contact" ref={root} className="station contact" data-on={on || undefined} aria-labelledby="contact-h" onFocus={focusWalk(5)}>
       <div className="sheet" {...sheetR}>
@@ -230,7 +235,7 @@ function Contact({ on }: { on: boolean }) {
             <span className="ln" data-split>{contact.title[0]}</span>
             <span className="ln dim" data-split>{contact.title[1]}</span>
           </h2>
-          <a ref={cta} className="cta" href={`mailto:${EMAIL}`} data-cursor="SAY HI" aria-label={`Email ${EMAIL}`}
+          <a ref={cta} className="cta" href={CTA.href} data-cursor="SAY HI" aria-label={CTA.label} {...(!MAIL && { target: '_blank', rel: 'noopener noreferrer' })}
             onMouseEnter={() => setHover((n) => n + 1)} onMouseMove={pull} onMouseLeave={release} onClick={copy}>
             <span aria-hidden>{text}</span><span className="arr" aria-hidden>→</span>
           </a>
