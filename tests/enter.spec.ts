@@ -28,3 +28,16 @@ test('titles follow the station; Reduce motion swaps in the static page live and
   await expect(page.locator('html')).toHaveClass(/no-webgl/)
   await expect(page.locator('.foot-motion')).toHaveAttribute('aria-pressed', 'true')
 })
+
+// A visitor's browser stalled on one 3D asset and the loader sat below 100% forever: a hung asset must not lock them out.
+for (const how of ['Enter', 'scroll'] as const) {
+  test(`one asset never finishes: ENTER still appears, ${how} gets in`, async ({ page }) => {
+    await page.route('**/media/gapl/poster.avif', () => {}) // never answered
+    await page.goto('/')
+    await expect(page.locator('.boot-bar')).toHaveAttribute('aria-valuenow', '100', { timeout: 15_000 })
+    await expect(page.locator('.boot-enter')).toBeFocused()
+    if (how === 'Enter') await page.keyboard.press('Enter')
+    else await page.mouse.wheel(0, 400)
+    await expect(page.locator('.boot')).toHaveCount(0, { timeout: 5_000 })
+  })
+}
