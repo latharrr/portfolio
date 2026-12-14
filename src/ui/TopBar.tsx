@@ -117,7 +117,7 @@ export function TopBar() {
   // slide down after the loader hands off
   useLayoutEffect(() => {
     if (!entered || reduced) return
-    const tw = gsap.from(bar.current!.children, { y: -20, opacity: 0, duration: 0.9, stagger: 0.08, ease: 'expo.out' })
+    const tw = gsap.from(bar.current!.children, { y: -20, opacity: 0, duration: 0.9, stagger: 0.03, ease: 'expo.out' })
     return () => void tw.revert()
   }, [entered])
 
@@ -145,11 +145,11 @@ export function TopBar() {
         <div className="bar-right">
           <button className="pill" aria-pressed={sound} onClick={toggleSound}>
             <Eq on={sound} />
-            {sound ? chrome.soundOn : chrome.soundOff}
+            <span className="roll"><span>{sound ? chrome.soundOn : chrome.soundOff}</span></span>
           </button>
           <a className="pill status" href="#contact" onClick={(e) => go(e, stations.length - 1)}>
             <i className="dot" aria-hidden />
-            {chrome.status}
+            <span className="roll"><span>{chrome.status}</span></span>
           </a>
         </div>
       )}

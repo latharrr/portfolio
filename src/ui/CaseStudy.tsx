@@ -32,7 +32,7 @@ function noise() {
 
 const frag = /* glsl */ `
   uniform sampler2D uTex0; uniform sampler2D uTex1; uniform sampler2D uDisp;
-  uniform float uProgress; uniform float uStrength; uniform float uRgbShift;
+  uniform float uProgress; uniform float uStrength;
   uniform vec4 uC0; uniform vec4 uC1; // cover fit per texture: uv scale.xy, offset.zw
   varying vec2 vUv;
   void main() {
@@ -40,8 +40,7 @@ const frag = /* glsl */ `
     d = mix(d, d * (sin(vUv.y * 10.0 + uProgress * 6.28) * 0.5 + 0.5), 0.5);
     vec2 a = (vUv + d * uStrength * uProgress) * uC0.xy + uC0.zw;
     vec2 b = (vUv - d * uStrength * (1.0 - uProgress)) * uC1.xy + uC1.zw;
-    vec4 t0 = vec4(texture2D(uTex0, a + vec2(uRgbShift, 0.0)).r, texture2D(uTex0, a).g, texture2D(uTex0, a - vec2(uRgbShift, 0.0)).b, 1.0);
-    gl_FragColor = mix(t0, texture2D(uTex1, b), smoothstep(0.0, 1.0, uProgress));
+    gl_FragColor = mix(texture2D(uTex0, a), texture2D(uTex1, b), smoothstep(0.0, 1.0, uProgress));
     #include <colorspace_fragment>
   }`
 
@@ -66,7 +65,7 @@ function Slider({ slug }: { slug: string }) {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uTex0: { value: null }, uTex1: { value: null }, uDisp: { value: disp },
-        uProgress: { value: 0 }, uStrength: { value: 0.35 }, uRgbShift: { value: 0 },
+        uProgress: { value: 0 }, uStrength: { value: 0.35 },
         uC0: { value: new THREE.Vector4(1, 1, 0, 0) }, uC1: { value: new THREE.Vector4(1, 1, 0, 0) },
       },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -124,11 +123,11 @@ function Slider({ slug }: { slug: string }) {
       sfx('whoosh')
       tw = gsap.fromTo(u.uProgress, { value: 0 }, {
         value: 1, duration: 1.1, ease: 'expo.inOut',
-        onUpdate: () => ((u.uRgbShift.value = 0.012 * Math.sin(Math.PI * u.uProgress.value)), (dirty = true)),
+        onUpdate: () => void (dirty = true),
         onComplete: () => {
           u.uTex0.value = t
           u.uC0.value.copy(u.uC1.value)
-          u.uProgress.value = u.uRgbShift.value = 0
+          u.uProgress.value = 0
           shown = s
           tw = null
           dirty = true
@@ -170,8 +169,8 @@ function List() {
   const img = useRef<HTMLImageElement>(null)
   const [hot, setHot] = useState<string | null>(null)
   useEffect(() => {
-    const x = gsap.quickTo(img.current, 'x', { duration: 0.5, ease: 'power3' })
-    const y = gsap.quickTo(img.current, 'y', { duration: 0.5, ease: 'power3' })
+    const x = gsap.quickTo(img.current, 'x', { duration: 0.5, ease: 'expo.out' })
+    const y = gsap.quickTo(img.current, 'y', { duration: 0.5, ease: 'expo.out' })
     const move = (e: PointerEvent) => (x(e.clientX), y(e.clientY))
     addEventListener('pointermove', move)
     return () => removeEventListener('pointermove', move)

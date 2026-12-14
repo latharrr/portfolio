@@ -85,7 +85,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
     if (fade) {
       handoff.intro = 1
       tl.set(stage.current, { scale: 1 })
-      tl.to(root.current, { opacity: 0, duration: short ? 0.1 : 0.5, ease: 'power2.out' }, 0)
+      tl.to(root.current, { opacity: 0, duration: short ? 0.1 : 0.5, ease: 'expo.in' }, 0)
       tl.to(stage.current, { opacity: 1, duration: short ? 0.1 : 0.5 }, 0)
       tl.call(enter, [], 0)
     } else {
@@ -99,10 +99,10 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
       const s = heroAnchor.h ? heroAnchor.h / centre(cells[0])[2] : 1
       tl.to(root.current!.querySelectorAll('.boot-enter, .boot-hint, .boot-term, .boot-clock'), { opacity: 0, duration: 0.25 }, 0)
       tl.to(cells, { x: (_, el) => heroAnchor.x - centre(el)[0], y: (_, el) => heroAnchor.y - centre(el)[1], scale: s, duration: 0.95, ease: 'expo.inOut' }, 0.05)
-      tl.to(cells, { opacity: 0, duration: 0.5, ease: 'power1.in' }, 0.4) // thin out before they pile up on the "?"
+      tl.to(cells, { opacity: 0, duration: 0.5, ease: 'expo.in' }, 0.4) // thin out before they pile up on the "?"
       tl.to(bg.current, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.7, ease: 'expo.inOut' }, 0.3)
       tl.to(stage.current, { opacity: 1, scale: 1, duration: 0.8, ease: 'expo.out' }, 0.4)
-      tl.to(handoff, { intro: 1, duration: 1, ease: 'power2.out' }, 0.7)
+      tl.to(handoff, { intro: 1, duration: 0.9, ease: 'expo.out' }, 0.7)
       tl.call(enter, [], 0.8)
     }
   }
@@ -160,7 +160,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
           style={ready && !skip ? undefined : { opacity: 0, pointerEvents: 'none' }}
           onClick={(e) => (e.stopPropagation(), ready ? dismiss(true) : fastForward())}
         >
-          {boot.enter}
+          <span className="roll"><span>{boot.enter}</span></span>
         </button>
         <span className="boot-hint" style={{ visibility: ready && !skip ? 'visible' : 'hidden' }}>
           {boot.hint}
