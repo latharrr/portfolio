@@ -8,7 +8,7 @@ import { primeAudio } from '../lib/audio'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
 import { useScramble } from './Scramble'
 import { useClock } from './useClock'
-import { deep } from '../lib/route'
+import { track } from '@vercel/analytics'
 import { ROOMS, hex } from '../styles/palette'
 
 const SWATCH = ROOMS.map((r) => hex(r.room)) // the six rooms, in walking order: doubles as the palette preview
@@ -51,10 +51,10 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   const [reduced] = useState(prefersReducedMotion)
   const [el, setEl] = useState(0)
   const [pct, setPct] = useState(0)
-  // a /work/:slug link skips the Enter gate: the visitor came for that case, so the loader hands over as soon as the scene is ready
-  const [skip, setSkip] = useState(short || !!deep)
+  // a /work/:slug link keeps the Enter gate too: its Enter must enter, not land on the case's close button (route.ts opens the case after)
+  const [skip, setSkip] = useState(short)
   const [leaving, setLeaving] = useState(false)
-  const skipRef = useRef(short || !!deep)
+  const skipRef = useRef(short)
   const shownRef = useRef(0) // the same number the bar draws, for the hard deadline below
   const leavingRef = useRef(false)
   const root = useRef<HTMLDivElement>(null)
@@ -118,6 +118,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
     setLeaving(true)
     if (gesture) primeAudio()
     markSeen()
+    if (!short) track('enter_clicked') // a repeat visit in the same tab dismisses itself
     const fade = reduced || short
     const enter = () => useStore.setState({ entered: true })
     const tl = gsap.timeline({ onComplete: () => (enterSite(), onDone()) })

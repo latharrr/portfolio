@@ -21,12 +21,19 @@ export const panel = (l: LCH, out = new THREE.Color()) => {
   return out.setRGB(...c).multiplyScalar(Math.max(2.4, 1.1 / lum(c)))
 }
 
-// One portal per 8 m, plus one exactly on every station start .
+// One portal per 8 m, plus one exactly on every station start. The middle corridor (p 0.15–0.45) breaks the grid with a
+// 6/9/12 m rhythm so the walk through STACK and EXPERIENCE doesn't read as tiled.
+const MID = [0.15, 0.45]
+const RHYTHM = [6, 9, 12]
 const starts: number[] = stations.slice(1).map((s) => s.start)
+const midMarks: number[] = []
+for (let m = Math.ceil((MID[0] * LINE_LENGTH_M) / SPACING_M) * SPACING_M, k = 0; m < MID[1] * LINE_LENGTH_M; m += RHYTHM[k++ % 3]) midMarks.push(m)
 export const arches = [
-  ...Array.from({ length: Math.floor(LINE_LENGTH_M / SPACING_M) }, (_, i) => toU((i + 1) * SPACING_M)).filter(
-    (u) => starts.every((s) => Math.abs(u - s) > toU(3)),
-  ),
+  ...Array.from({ length: Math.floor(LINE_LENGTH_M / SPACING_M) }, (_, i) => (i + 1) * SPACING_M)
+    .filter((m) => m < MID[0] * LINE_LENGTH_M || m > MID[1] * LINE_LENGTH_M)
+    .concat(midMarks)
+    .map(toU)
+    .filter((u) => starts.every((s) => Math.abs(u - s) > toU(3))),
   ...starts,
 ]
   .filter((u) => u < 0.95) // keep the finale open around the crate
@@ -205,6 +212,7 @@ export function Corridor() {
       {!isMobile && <Flood />}
       <Walls />
       <StationLines />
+      <Landmarks />
     </group>
   )
 }
@@ -225,4 +233,19 @@ function StationLines() {
       </mesh>
     )
   })
+}
+
+// One large matte shape 4 m short of each middle-corridor doorway, in the next room's colour, on alternating sides:
+// a landmark per room change, seen on the walk up and behind the camera once it lands, so it never covers a station.
+const LANDMARKS = starts.filter((u) => u > MID[0] && u < MID[1]).map((u, i) => {
+  const { p, side } = frame(u - toU(4))
+  return { u, at: p.addScaledVector(side, i % 2 ? -2.6 : 2.6), c: new THREE.Color().setRGB(...lin(roomOwn(u))), sphere: i % 2 === 0 }
+})
+function Landmarks() {
+  return LANDMARKS.map(({ u, at, c, sphere }) => (
+    <mesh key={u} position={[at.x, sphere ? 1.2 : 1.7, at.z]} castShadow receiveShadow>
+      {sphere ? <sphereGeometry args={[1.2, 48, 32]} /> : <coneGeometry args={[1.15, 3.4, 48]} />}
+      <meshStandardMaterial color={c} roughness={1} />
+    </mesh>
+  ))
 }

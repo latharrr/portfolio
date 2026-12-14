@@ -170,7 +170,7 @@ export const archive = projects.filter((p) => status(p) === 'archive') // LIST v
 // Media is served immutable for a year (vercel.json), so a changed poster keeps the old URL alive in every browser
 // that already saw it. Bump MEDIA_V whenever a poster, still or loop changes: the query string is the only way to
 // make those clients fetch the new file.
-export const MEDIA_V = '2'
+export const MEDIA_V = '3'
 export const media = (slug: string, file: 'poster.avif' | 'loop.mp4' | '01.avif' | '02.avif' | '03.avif') => `/media/${slug}/${file}?v=${MEDIA_V}`
 export const catLine = (p: Project) => `${p.cats.join(' · ')} / ${p.year}`
 

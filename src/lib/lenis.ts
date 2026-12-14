@@ -90,7 +90,11 @@ export function enterSite() {
   lenis.resize()
   ScrollTrigger.refresh()
   lenis.start()
-  if (!enterDeep() && fromHash > 0) scrollToStation(fromHash)
+  if (enterDeep()) return
+  if (fromHash > 0) return scrollToStation(fromHash)
+  // no hash: always the entrance, even if the browser restored the last scroll on reload
+  lenis.scrollTo(0, { immediate: true, force: true })
+  walk.p = walk.v = 0
 }
 
 const expoInOut = gsap.parseEase('expo.inOut')

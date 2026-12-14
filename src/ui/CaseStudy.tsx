@@ -210,7 +210,6 @@ export default function CaseStudy() {
   const mode = useStore((s) => s.viewMode)
   const flip = useStore((s) => s.flip)
   const root = useRef<HTMLDivElement>(null)
-  const close = useRef<HTMLButtonElement>(null)
   const [on, setOn] = useState(false)
   const i = idx(slug)
   const p = complete[i]
@@ -219,7 +218,7 @@ export default function CaseStudy() {
   useEffect(() => {
     const from = document.activeElement as HTMLElement | null // the poster that opened it (3D tiles leave body)
     requestAnimationFrame(() => setOn(true)) // next frame, so the fade-in transition runs
-    close.current?.focus({ preventScroll: true })
+    root.current?.focus({ preventScroll: true }) // the dialog, not ✕: a stray Enter (deep link, loader) must not close it
     return () => {
       useStore.setState({ covered: false, flip: false })
       if (from?.isConnected) from.focus({ preventScroll: true })
@@ -237,7 +236,8 @@ export default function CaseStudy() {
         const f = root.current!.querySelectorAll<HTMLElement>('button, a[href], [tabindex="0"]')
         const [a, z] = [f[0], f[f.length - 1]]
         const at = document.activeElement
-        if (e.shiftKey ? at === a || !root.current!.contains(at) : at === z || !root.current!.contains(at)) (e.preventDefault(), (e.shiftKey ? z : a).focus())
+        const out = at === root.current || !root.current!.contains(at)
+        if (out || at === (e.shiftKey ? a : z)) (e.preventDefault(), (e.shiftKey ? z : a).focus())
       }
       else if (slider() && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) step(e.key === 'ArrowRight' ? 1 : -1)
     }
@@ -272,6 +272,7 @@ export default function CaseStudy() {
       className="case"
       role="dialog"
       aria-modal="true"
+      tabIndex={-1}
       aria-label={p.name}
       data-lenis-prevent
       data-on={on || undefined}
@@ -286,7 +287,7 @@ export default function CaseStudy() {
             <button key={m} role="tab" aria-selected={mode === m} onClick={() => useStore.getState().setViewMode(m)}>{m.toUpperCase()}</button>
           ))}
         </div>
-        <button ref={close} className="case-close" aria-label="Close case study" onClick={closeCase}>✕</button>
+        <button className="case-close" aria-label="Close case study" onClick={closeCase}>✕</button>
       </header>
       {mode === 'list' ? (
         <List />
