@@ -120,7 +120,10 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   }, [ready, skip]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Focus on mount too, so the first keypress in a fresh tab reaches the page.
-  useEffect(() => enterBtn.current?.focus({ preventScroll: true }), [])
+  useEffect(() => {
+    window.focus()
+    enterBtn.current?.focus({ preventScroll: true })
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -130,8 +133,9 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
         ready ? dismiss(true) : fastForward()
       }
     }
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
+    // capture phase on document: nothing below (Lenis, focused button) can swallow the first key
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
   })
 
   const filled = Math.floor(pct / 10)
