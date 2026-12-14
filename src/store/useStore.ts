@@ -20,6 +20,7 @@ type State = {
   caseSlug: string | null // open case study (lib/route.ts)
   flip: boolean // the case opened from a wall tile: the overlay waits for the WebGL FLIP
   covered: boolean // case overlay fully opaque: the 3D frame is skipped
+  shipped: boolean // finale: the crate lid is open (p ≥ 0.97); the contact card follows it
   setProgress: (p: number) => void
   toggleSound: () => void
   setViewMode: (m: State['viewMode']) => void
@@ -41,6 +42,7 @@ export const useStore = create<State>((set) => ({
   caseSlug: null,
   flip: false,
   covered: false,
+  shipped: false,
   setProgress: (progress) => set({ progress, activeStation: stationAt(progress) }),
   toggleSound: () => set((s) => ({ sound: !s.sound })),
   setViewMode: (viewMode) => set({ viewMode }),

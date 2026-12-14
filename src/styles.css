@@ -406,3 +406,32 @@ html.no-webgl .tags { margin-bottom: 16px; }
 @media (prefers-reduced-motion: reduce) {
   .case-title h2, .case-tag, .case-col, .case-list td { animation: none; }
 }
+
+/* ---------- 8.1 CONTACT: glass card left of the opened crate ---------- */
+.contact .panel.l { width: min(500px, 38vw); }
+.cta {
+  display: inline-flex; align-items: center; gap: 14px; margin: 6px 0 22px; padding: 0 28px; height: 64px; max-width: 100%; box-sizing: border-box;
+  border-radius: 999px; background: var(--fg, #e8e8e8); color: #0a0a0a; text-decoration: none; white-space: nowrap;
+  font: 700 clamp(17px, 1.5vw, 22px)/1 var(--display); letter-spacing: -0.01em; will-change: transform;
+}
+/* hover flips to outline so the filled cursor ring (difference blend) never sits white-on-white over the address */
+.cta { transition: background-color 0.3s, color 0.3s, box-shadow 0.3s; }
+.cta:hover, .cta:focus-visible { background: transparent; color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+.cta .arr { font: 500 18px/1 var(--mono); transition: translate 0.3s var(--expo); }
+.cta:hover .arr { translate: 4px 0; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 0; list-style: none; }
+.links a {
+  font: 500 12px/1.8 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: inherit; text-decoration: none;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 0.35s var(--expo);
+}
+.links a:hover, .links a:focus-visible { background-size: 100% 1px; }
+.contact .note { margin-top: 18px !important; font: 500 11px/1.6 var(--mono); letter-spacing: 0.04em; opacity: 0.6; }
+.toast {
+  position: fixed; z-index: 9; left: 50%; bottom: calc(var(--gutter) + 64px); translate: -50% 12px; margin: 0; padding: 10px 16px;
+  border-radius: 999px; background: #7cff4f; color: #0a0a0a; font: 600 12px/1 var(--mono); letter-spacing: 0.06em;
+  opacity: 0; pointer-events: none; transition: opacity 0.25s, translate 0.35s var(--expo);
+}
+.toast[data-on] { opacity: 1; translate: -50% 0; }
+@media (max-width: 767px) {
+  .cta { display: flex; width: 100%; justify-content: center; height: 54px; margin: 4px 0 16px; }
+}

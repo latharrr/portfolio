@@ -22,8 +22,8 @@ const KEYS: [number, number, number][] = [
   [HX, 4.2, 0.76],
   [0, 2.4, 0.83],
   [-7, 2.4, 0.9], // SHIPPED
-  [-2, 2.3, 0.96],
-  [0, 2.1, 1],
+  [-2, 2.7, 0.96],
+  [0, 3.1, 1], // 3/4 high over the crate (~1.4 m above its lid)
 ]
 
 function build(zLen: number) {
@@ -42,6 +42,16 @@ export const END_DIR = PATH.getTangentAt(1).setY(0).normalize()
 export const CRATE_SIZE = 1.4
 export const CRATE = END.clone().addScaledVector(END_DIR, 3.8).setY(CRATE_SIZE / 2)
 export const CRATE_YAW = Math.atan2(END_DIR.x, END_DIR.z) + Math.PI / 4
+// Where the camera settles its gaze: left of the crate on desktop (the crate sits right of centre, the contact card
+// takes the left column), below it on phones (crate at the top, the card under it).
+const RIGHT = new THREE.Vector3(-END_DIR.z, 0, END_DIR.x)
+const CRATE_LOOK = isMobile ? CRATE.clone().setY(-0.9) : CRATE.clone().addScaledVector(RIGHT, -1.1).setY(0.9)
+// The last 8 m ease to zero speed: arc m → Hermite h(x) = x + x² − x³ (slope 1 in, 0 at the end), so the camera settles.
+const SETTLE_M = 8
+const settle = (t: number) => {
+  const x = (t * LINE_LENGTH_M - (LINE_LENGTH_M - SETTLE_M)) / SETTLE_M
+  return x <= 0 ? t : (LINE_LENGTH_M - SETTLE_M + SETTLE_M * (x + x * x - x * x * x)) / LINE_LENGTH_M
+}
 
 // Precomputed line: 2,000 samples of position, tangent and bank roll. Tangent and roll are Gaussian-smoothed
 // (σ 15 samples ≈ 2.2 m) and read by linear interpolation: no curve derivatives per frame, nothing to flicker.
@@ -144,8 +154,8 @@ let aimed = false
 export function CameraRig() {
   useFrame(({ camera }, dt) => {
     const t = (rig.t = walk.p)
-    lineAt(t, camera.position)
-    lineAt(Math.min(t + AHEAD, 1), look).lerp(CRATE, ss(t, 0.93, 1))
+    lineAt(settle(t), camera.position)
+    lineAt(Math.min(t + AHEAD, 1), look).lerp(CRATE_LOOK, ss(t, 0.93, 1))
     aim.position.copy(camera.position)
     aim.lookAt(look)
     aim.rotateX(-Math.max(pitchAt(t * LINE_LENGTH_M) * PITCH, hallPitch(t * LINE_LENGTH_M)))

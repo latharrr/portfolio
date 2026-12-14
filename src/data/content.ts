@@ -14,6 +14,23 @@ export const stations = [
   { id: 'contact', n: '06', label: 'CONTACT', floor: 'SHIPPED', start: 0.82, color: '#ffb86b' },
 ] as const
 
+// shortcut: placeholder until the owner supplies the real address; the contact CTA mails and copies this.
+export const EMAIL = 'TODO_EMAIL'
+
+export const contact = {
+  title: ['Got a product question?', "Let's ship the answer."],
+  links: [
+    { label: 'LinkedIn', href: 'https://linkedin.com/in/deepanshulathar' },
+    { label: 'GitHub', href: 'https://github.com/latharrr' },
+    { label: 'Resume', href: 'https://cv.143.lat' },
+    { label: 'Freelance', href: 'https://143.lat' },
+  ],
+  note: "Delhi NCR · open to founder's office & product roles · replies within 24h",
+  copied: 'Copied ✓',
+  credit: 'Designed & built by Deepanshu Lathar · 2026',
+  top: 'Back to top ↑',
+}
+
 export const hero = {
   title: 'From product question to shipped software.',
   sub: "FOUNDER'S OFFICE · PRODUCT · GROWTH · AI AUTOMATION — DELHI NCR",
