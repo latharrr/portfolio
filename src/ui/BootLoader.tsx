@@ -14,7 +14,7 @@ const SWATCH = ROOMS.map((r) => hex(r.room)) // the six rooms, in walking order:
 
 const TYPE_MS = 28
 const LINE_MS = 180
-const MIN_MS = 1200
+const MIN_MS = 600
 const SHORT_MS = 300 // return visit: ~400ms in all with the fade
 const TYPED_MS = boot.prompt.length * TYPE_MS
 
@@ -32,6 +32,11 @@ function markSeen() {
     // storage blocked: every visit gets the full boot
   }
 }
+
+// One capture-phase keydown listener on document, registered at module load (before React mounts), so the very first
+// Enter in a fresh tab reaches the loader whatever has focus; the mounted loader points it at its current handler.
+let onBootKey: ((e: KeyboardEvent) => void) | null = null
+document.addEventListener('keydown', (e) => onBootKey?.(e), { capture: true })
 
 // Live local time, top-right: its own component so the 1 s tick doesn't re-render the loader.
 function Clock() {
@@ -119,7 +124,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
 
   useEffect(() => {
     if (ready && skip) dismiss(false)
-    else if (ready) enterBtn.current?.focus({ preventScroll: true })
+    else if (ready) (enterBtn.current?.focus({ preventScroll: true }), window.focus())
   }, [ready, skip]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Focus on mount too, so the first keypress in a fresh tab reaches the page.
@@ -128,18 +133,15 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
     enterBtn.current?.focus({ preventScroll: true })
   }, [])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !ready) fastForward()
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault() // the window handles it; no second activation from the focused button
-        ready ? dismiss(true) : fastForward()
-      }
+  onBootKey = (e: KeyboardEvent) => {
+    if (leavingRef.current) return
+    if (e.key === 'Escape' && !ready) fastForward()
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault() // handled here; no second activation from the focused button
+      ready ? dismiss(true) : fastForward()
     }
-    // capture phase on document: nothing below (Lenis, focused button) can swallow the first key
-    document.addEventListener('keydown', onKey, true)
-    return () => document.removeEventListener('keydown', onKey, true)
-  })
+  }
+  useEffect(() => () => void (onBootKey = null), [])
 
   const filled = Math.floor(pct / 10)
   const bar = `[${'█'.repeat(filled)}${'░'.repeat(10 - filled)}] ${String(Math.round(pct)).padStart(3, '0')}%`

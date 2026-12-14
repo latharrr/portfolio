@@ -125,12 +125,14 @@ function Slider({ slug }: { slug: string }) {
         value: 1, duration: 1.1, ease: 'expo.inOut',
         onUpdate: () => void (dirty = true),
         onComplete: () => {
-          u.uTex0.value = t
+          // both slots hold the new art at rest, drawn at once: no frame of the old texture or its displacement survives
+          u.uTex0.value = u.uTex1.value = t
           u.uC0.value.copy(u.uC1.value)
           u.uProgress.value = 0
           shown = s
           tw = null
-          dirty = true
+          renderer.render(scene, cam)
+          dirty = false
           if (want !== s) go(want) // the reader skipped ahead during the transition
           else idle(s)
         },

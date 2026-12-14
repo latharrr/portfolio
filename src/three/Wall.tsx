@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { LINE_LENGTH_M, WORK_LAND, stations } from '../data/content'
 import { catLine, media, projects } from '../data/projects'
 import { isMobile } from '../lib/device'
+import { lenis, toS } from '../lib/lenis'
 import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { hud } from '../ui/hud'
@@ -45,12 +46,18 @@ const tileM = (local: THREE.Vector3, y = 0, out = new THREE.Matrix4()) =>
   out.compose(new THREE.Vector3(local.x, LIFT, local.z), Q_UP, new THREE.Vector3(1, 1, 1)).premultiply(WALL).multiply(new THREE.Matrix4().makeTranslation(0, y, 0))
 const IN = [stations[4].start + 0.005, stations[5].start + 0.01]
 
-type Tile = { j: number; r: number; c: number; local: THREE.Vector3; world: THREE.Vector3 }
+type Tile = { j: number; r: number; c: number; local: THREE.Vector3; to: THREE.Vector3; world: THREE.Vector3 }
 const at = (r: number, c: number) => new THREE.Vector3((c - (COLS - 1) / 2) * CP, 0, -TH / 2 - r * RP)
+const slotRC = (k: number) => [CORE_R0 + 2 * k, (COLS / 2 - 1) + ((k + 1) % 2)] // phase puts 3 prints in the WORK_LAND close-up
 const tiles: Tile[] = projects.map((_, j) => {
-  const r = CORE_R0 + 2 * j, c = (COLS / 2 - 1) + ((j + 1) % 2), local = at(r, c) // phase puts 3 prints in the WORK_LAND close-up
-  return { j, r, c, local, world: local.clone().applyMatrix4(WALL) }
+  const [r, c] = slotRC(j), local = at(r, c)
+  return { j, r, c, local, to: local.clone(), world: local.clone().applyMatrix4(WALL) }
 })
+// filter re-pack: matches take the first slots along the path (in project order), the rest queue behind them
+function repack(f: string) {
+  const order = [...tiles.filter((t) => matches(t.j, f)), ...tiles.filter((t) => !matches(t.j, f))]
+  order.forEach((t, k) => ([t.r, t.c] = slotRC(k), t.to.copy(at(t.r, t.c))))
+}
 const core = new Set(tiles.map((t) => `${t.r}:${t.c}`))
 const filler: THREE.Vector3[][] = projects.map(() => [])
 for (let r = R0, k = 0; r <= R1; r++)
@@ -63,7 +70,7 @@ const ptr = { x: 0, y: 0, free: false }
 const ndc = new THREE.Vector2()
 const ray = new THREE.Raycaster()
 const fmt = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(2).padStart(6, '0')
-const matches = (j: number, f: string) => f === 'ALL' || (projects[j].cats as string[]).includes(f)
+function matches(j: number, f: string) { return f === 'ALL' || (projects[j].cats as string[]).includes(f) }
 
 const MAT = 0.06 // white mount around each print, m (2 cm vanishes on a 3.2 m print at this distance)
 const gridMat = new THREE.ShaderMaterial({
@@ -213,9 +220,14 @@ export function Wall() {
     addEventListener('pointermove', move)
     addEventListener('pointerdown', move)
     addEventListener('click', click)
-    // closing: fly the FLIP tile back onto the wall
     const unsub = useStore.subscribe((st, prev) => {
+      // closing: fly the FLIP tile back onto the wall
       if (prev.caseSlug && !st.caseSlug && s.from) gsap.to(s.flip, { v: 0, duration: 0.7, ease: 'expo.inOut', overwrite: true, onComplete: () => void (s.from = null) })
+      // filter: re-pack, then a short reframe back to the first slots so the first 3 matches are in view
+      if (st.workFilter !== prev.workFilter) {
+        repack(st.workFilter)
+        if (rig.t > IN[0] && rig.t < IN[1] && Math.abs(rig.t - WORK_LAND) > 0.005 && lenis.limit) lenis.scrollTo(toS(WORK_LAND) * lenis.limit, { duration: 0.9 })
+      }
     })
     return () => {
       removeEventListener('pointermove', move)
@@ -240,8 +252,13 @@ export function Wall() {
     const on = rig.t > IN[0] - 0.03 && rig.t < IN[1]
     gridMat.uniforms.uCam.value.copy(camera.position)
 
-    // filter: non-matching tiles drop to 15% and sink 0.3 m
+    // filter: tiles glide to their re-packed slots; non-matching tiles drop to 15% and sink 0.3 m
     meshes.forEach((m, j) => {
+      const t = tiles[j]
+      easing.damp3(t.local, t.to, 0.35, dt)
+      t.world.copy(t.local).applyMatrix4(WALL)
+      m.position.x = t.local.x
+      m.position.z = t.local.z
       easing.damp(s.k as unknown as Record<string, number>, String(j), matches(j, st.workFilter) ? 1 : 0, 0.18, dt)
       ;(m.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.85 * s.k[j]
       m.position.y = LIFT - 0.3 * (1 - s.k[j])
@@ -259,14 +276,16 @@ export function Wall() {
       slots.forEach((m, k) => {
         const t = near[k] ?? null
         if (m.tile !== t && (m.tile = t)) {
-          m.position.copy(t.local).setY(LIFT).add(v.set(0, Math.cos(TU), -Math.sin(TU)).multiplyScalar(0.004))
           ;(m.material as THREE.MeshBasicMaterial).map = vid(projects[t.j].slug).tex
           ;(m.material as THREE.MeshBasicMaterial).needsUpdate = true
         }
       })
       vids.forEach((x, slug) => (want.has(slug) ? x.el.paused && x.el.play().catch(() => {}) : x.el.paused || x.el.pause()))
     }
-    slots.forEach((m) => (m.visible = !!m.tile && vid(projects[m.tile.j].slug).el.readyState >= 2))
+    slots.forEach((m) => {
+      m.visible = !!m.tile && vid(projects[m.tile.j].slug).el.readyState >= 2
+      if (m.tile) m.position.copy(m.tile.local).setY(LIFT).add(v.set(0, Math.cos(TU), -Math.sin(TU)).multiplyScalar(0.004))
+    })
 
     // hover: raycast the stored pointer every frame, so scrolling under a still pointer updates it too
     const hit = !s.from && on && ptr.free && !st.caseSlug ? pick(ptr.x, ptr.y) : null

@@ -248,9 +248,27 @@ function Contact({ on }: { on: boolean }) {
 }
 
 // Follows the pointer over a 3D tag (set from the 3D chunk). Screen readers get the same text in the tag list.
+// 3D tag tooltip: gone on scroll, chip change, leaving STACK or the window; placed beside the cursor clear of the open panels.
+useStore.subscribe((s, prev) => {
+  if (s.tip && (s.chip !== prev.chip || s.activeStation !== 2 || s.progress !== prev.progress)) useStore.setState({ tip: null })
+})
+document.documentElement.addEventListener('pointerleave', () => useStore.setState({ tip: null }))
+const hits = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 function Tip() {
   const tip = useStore((s) => s.tip)
-  return tip && <div className="tip" style={{ left: tip.x, top: tip.y }} aria-hidden>{tip.text}</div>
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !tip) return
+    const panels = [...document.querySelectorAll('.station[data-on] .panel')].map((p) => p.getBoundingClientRect())
+    const { width: w, height: h } = el.getBoundingClientRect()
+    // right-below, left-below, right-above, left-above of the cursor: the first spot that misses every panel and the viewport edge
+    const spots = [[16, 16], [-16 - w, 16], [16, -16 - h], [-16 - w, -16 - h]].map(([dx, dy]) => new DOMRect(tip.x + dx, tip.y + dy, w, h))
+    const r = spots.find((r) => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && !panels.some((p) => hits(r, p)))
+    el.style.visibility = r ? '' : 'hidden'
+    if (r) el.style.transform = `translate(${r.left}px, ${r.top}px)`
+  }, [tip])
+  return tip && <div ref={ref} className="tip" aria-hidden>{tip.text}</div>
 }
 
 export function Stations() {

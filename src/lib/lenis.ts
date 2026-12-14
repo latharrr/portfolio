@@ -12,7 +12,7 @@ history.scrollRestoration = 'manual' // the walk always starts at the entrance
 
 // Created stopped: the 900vh spacer isn't rendered yet, so limit is 0 until enterSite() re-measures.
 // With WebGL, Lenis runs raw (lerp 1): the walk spring below is the one smoothing layer. The no-WebGL page keeps the 0.1 glide.
-export const lenis = new Lenis({ lerp: lite ? 0.1 : 1 })
+export const lenis = new Lenis({ lerp: lite ? 0.1 : 1, virtualScroll: (d) => (clampWheel(d), true) })
 lenis.stop()
 lenis.on('scroll', () => ScrollTrigger.update())
 
@@ -46,6 +46,27 @@ console.assert([0, 0.3, 0.6, 0.9, 1].every((p) => Math.abs(toP(toS(p)) - p) < 1e
 // One clock, one rAF owner: each GSAP tick steps Lenis, the walk spring, then the R3F render (Experience sets loop.render).
 // Seconds throughout; dt is clamped to 1/30 s so a long frame or a hidden tab can't fling the springs.
 export const loop = { t: 0, paused: false, render: (_t: number) => {} }
+// One wheel notch moves at most 2% of the line, so a fast mouse can't skip a station's content; trackpad deltas are far smaller.
+let lastInput = 0
+let snapped = true
+function clampWheel(d: { deltaY: number; event: Event }) {
+  lastInput = performance.now()
+  snapped = false
+  if (d.event.type !== 'wheel' || !lenis.limit) return
+  const p = toP(lenis.targetScroll / lenis.limit)
+  const max = (toS(Math.min(1, p + 0.02)) - toS(p)) * lenis.limit || 0.02 * lenis.limit
+  d.deltaY = Math.max(-max, Math.min(max, d.deltaY))
+}
+// Soft snap: 400 ms after the last input, a rest within ±1.5% of a station start eases onto it.
+function snap() {
+  if (snapped || !lenis.limit || lenis.isScrolling || performance.now() - lastInput < 400) return
+  snapped = true
+  if (useStore.getState().caseSlug) return
+  const p = toP(lenis.targetScroll / lenis.limit)
+  const s = stations.find((st) => Math.abs(p - st.start) < 0.015)
+  if (s && Math.abs(p - s.start) > 0.001) lenis.scrollTo(Math.ceil(toS(s.start) * lenis.limit) + (s.start ? 1 : 0), { duration: 0.6 })
+}
+
 export function step(dt: number) {
   loop.t += Math.min(dt, 1 / 30)
   lenis.raf(loop.t * 1000)
@@ -54,7 +75,7 @@ export function step(dt: number) {
   if (walk.p !== st.progress) st.setProgress(walk.p)
   loop.render(loop.t)
 }
-const tick = (_t: number, dtMs: number) => void (loop.paused || step(dtMs / 1000))
+const tick = (_t: number, dtMs: number) => void (loop.paused || (step(dtMs / 1000), snap()))
 gsap.ticker.add(tick)
 gsap.ticker.lagSmoothing(0)
 
@@ -84,6 +105,8 @@ function onKey(e: KeyboardEvent) {
   if (e.key === ' ' && t.closest('button')) return
   const step = 0.08 * lenis.limit
   const by = { ArrowDown: step, PageDown: step, ArrowUp: -step, PageUp: -step, ' ': e.shiftKey ? -step : step }[e.key]
+  lastInput = performance.now()
+  snapped = false
   if (by !== undefined) lenis.scrollTo(lenis.targetScroll + by, { duration: 0.9 })
   else if (e.key === 'Home') scrollToStation(0)
   else if (e.key === 'End') lenis.scrollTo(lenis.limit, { duration: 1.8, easing: expoInOut })
