@@ -19,13 +19,9 @@ html.gl .ls{background:transparent}
 .s-light .hl-lime{color:var(--violet)}
 .stack .lede{color:rgba(18,0,61,.82)}
 
-/* giant headlines: chromatic fringe, offset grows with scroll velocity (--fr, set by home.js) */
-html.lm .fx,html.lm h1,html.lm .h2,html.lm .h2--s,html.lm .final h2,html.lm .next h2{text-shadow:calc(-1px - var(--fr,0px)) 0 #ff0050aa,calc(1px + var(--fr,0px)) 0 #00dcffaa}
-
 /* header theme follows the section under it */
 .header .logo,.header .menu-btn,.header>.btn{transition:background-color .3s ease-out,color .3s ease-out,translate .3s ease-out,transform .2s ease-out}
-.header[data-theme=light] .logo,.header[data-theme=light] .menu-btn,.header[data-theme=light]>.btn{background:rgba(18,0,61,.92);color:var(--white)}
-.header[data-theme=light] .logo span,.header[data-theme=image] .logo span{color:var(--lime)}
+.header[data-theme=light] .logo,.header[data-theme=light] .menu-btn{box-shadow:inset 0 0 0 1px var(--line)}
 .header[data-theme=image] .logo,.header[data-theme=image] .menu-btn,.header[data-theme=image]>.btn{background:rgba(255,255,255,.16);color:var(--white);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .menu-open .header .menu-btn{background:var(--navy);color:var(--white)}
 
@@ -61,7 +57,7 @@ html.lm .st-stage>p{grid-area:1/1;margin-top:0}
 /* 5. work */
 #work .proj h3{overflow:hidden}
 /* project screenshots (home Work + /work): shown whole, as a framed window on a dark panel (no zoom-crop) */
-.proj figure{overflow:hidden;display:grid;place-items:center;padding:6%;background:radial-gradient(120% 90% at 30% 0%,#3a1a9e,#1c0a55 70%)}
+.proj figure{overflow:hidden;display:grid;place-items:center;padding:6%;background:var(--lavender)}
 html.lm .proj figure img,html .proj figure img{width:100%;height:auto;aspect-ratio:1280/775;object-fit:cover;object-position:top;border-radius:12px;
   box-shadow:0 0 0 1px rgba(255,255,255,.1),0 28px 56px -18px rgba(0,0,0,.7);transform:none!important;translate:none;transition:translate .5s cubic-bezier(.2,.8,.2,1)}
 .proj:hover figure img{translate:0 -6px}
@@ -149,9 +145,8 @@ html.lm .marquee-track{animation:none;will-change:transform}
 /* 13. footer: frosted glass over the scene */
 html[data-motion=gsap] footer{border-top:0;padding:0 16px 16px;background:transparent}
 html.gl footer{background:transparent}
-html[data-motion=gsap] footer>.wrap{background:rgba(255,255,255,.1);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:24px;
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);padding:48px clamp(20px,4vw,48px) 32px}
-html[data-motion=gsap] .foot-pos,html[data-motion=gsap] .foot h4,html[data-motion=gsap] .legal{color:rgba(255,255,255,.82)}
+html[data-motion=gsap] footer>.wrap{background:var(--white);border-radius:24px;
+  box-shadow:inset 0 0 0 1px var(--line);padding:48px clamp(20px,4vw,48px) 32px}
 
 html.lm .hero h1 .lj,html.lm .st-a,html.lm .tp-card{will-change:transform}
 
