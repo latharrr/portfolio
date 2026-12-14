@@ -29,23 +29,22 @@ function seams() {
   return t
 }
 
-// Inlaid runner: straight 0.6 m DEEP tiles (1.8 m long, 0.4 m joints) laid along the smoothed line at 35%. It only shows
-// from under the camera to 10 m ahead, so it marks the next steps and never draws a ribbon across the frame.
-const SEG = 1.8, PITCH = 2.2, HW = 0.3, AHEAD_M = 10
+// Inlaid runner: one solid 0.6 m DEEP strip along the smoothed line at 35%, no joints (a dashed line read as road
+// marking). It only shows from under the camera to 10 m ahead, so it marks the next steps and never draws a ribbon across the frame.
+const STEP = 0.5, HW = 0.3, AHEAD_M = 10
 function runner() {
   const pos: number[] = [], col: number[] = [], am: number[] = [], idx: number[] = []
   const p = new THREE.Vector3(), t = new THREE.Vector3(), c = new THREE.Color()
-  for (let m = PITCH / 2, i = 0; m < LINE_LENGTH_M - 4; m += PITCH, i++) {
+  for (let m = 0, i = 0; m <= LINE_LENGTH_M - 4; m += STEP, i++) {
     lineAt(m / LINE_LENGTH_M, p, t)
     t.setY(0).normalize()
-    const sx = -t.z * HW, sz = t.x * HW, fx = t.x * SEG / 2, fz = t.z * SEG / 2
     c.setRGB(...lin(deepOwn(m / LINE_LENGTH_M)))
-    for (const [a, b] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) {
-      pos.push(p.x + a * fx + b * sx, 0, p.z + a * fz + b * sz)
+    for (const b of [1, -1]) {
+      pos.push(p.x - t.z * HW * b, 0, p.z + t.x * HW * b)
       col.push(c.r, c.g, c.b)
-      am.push(m + a * SEG / 2)
+      am.push(m)
     }
-    idx.push(4 * i, 4 * i + 1, 4 * i + 2, 4 * i, 4 * i + 2, 4 * i + 3)
+    if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i - 2, 2 * i + 1, 2 * i)
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
@@ -56,6 +55,7 @@ function runner() {
 }
 const runnerMat = new THREE.ShaderMaterial({
   transparent: true,
+  side: THREE.DoubleSide, // strip winding-proof
   depthWrite: false,
   polygonOffset: true,
   polygonOffsetFactor: -2,
