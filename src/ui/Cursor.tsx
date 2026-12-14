@@ -12,7 +12,10 @@ export function Cursor() {
   const ring = useRef<HTMLDivElement>(null)
   const [label, setLabel] = useState('')
   const forced = useStore((s) => s.cursor) // set by the 3D wall, which has no DOM element to carry data-cursor
-  useEffect(() => void ring.current!.classList.toggle('hot', !!forced), [forced])
+  useEffect(() => {
+    ring.current!.classList.toggle('hot', !!forced)
+    ring.current!.classList.toggle('tile', !!forced) // over a 3D print: white ring
+  }, [forced])
   useEffect(() => {
     document.documentElement.classList.add('has-cursor')
     const to = { x: -100, y: -100 }
