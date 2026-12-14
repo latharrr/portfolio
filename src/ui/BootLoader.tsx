@@ -17,6 +17,7 @@ const LINE_MS = 180
 const MIN_MS = 600
 const SHORT_MS = 300 // return visit: ~400ms in all with the fade
 const STALL_MS = 8000 // past this, a 3D asset that never settles (blocked, hung, slow link) no longer holds the visitor at the door
+const HARD_MS = 12000 // past this the loader gives up on the 3D entirely: the plain page takes over (no frames needed) 
 const TYPED_MS = boot.prompt.length * TYPE_MS
 
 function seenThisSession() {
@@ -52,6 +53,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   const [skip, setSkip] = useState(short)
   const [leaving, setLeaving] = useState(false)
   const skipRef = useRef(short)
+  const shownRef = useRef(0) // the same number the bar draws, for the hard deadline below
   const leavingRef = useRef(false)
   const root = useRef<HTMLDivElement>(null)
   const bg = useRef<HTMLDivElement>(null)
@@ -81,12 +83,30 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
       const cap = min ? Math.min(target, (now / min) * 100) : target
       shown += (cap - shown) * 0.18
       if (cap - shown < 0.5) shown = cap
+      shownRef.current = shown
       setPct(shown)
       setEl(now)
     }
     gsap.ticker.add(tick)
     return () => gsap.ticker.remove(tick)
   }, [short])
+
+  // Hard deadline, in the loader and not in the 3D: no frames, no WebGL, nothing to wait for. A throttled tab, a
+  // driver that never finishes, a stalled asset that the 8 s guard cannot see: after HARD_MS of visible time the
+  // loader stops waiting and the plain page (headline, WORK grid, contact) takes over. Background time does not
+  // count, so a tab opened in the background and read later is not downgraded for it.
+  useEffect(() => {
+    let waited = 0
+    const id = setInterval(() => {
+      if (leavingRef.current || shownRef.current >= 100) return
+      if (document.hidden) return
+      waited += 500
+      if (waited < HARD_MS) return
+      console.warn(`[boot] still ${Math.round(shownRef.current)}% after ${HARD_MS / 1000} s of visible time: handing over the plain page`)
+      useStore.setState({ lite: true })
+    }, 500)
+    return () => clearInterval(id)
+  }, [])
 
   const dismiss = (gesture: boolean) => {
     if (leavingRef.current) return
