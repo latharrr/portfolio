@@ -167,7 +167,11 @@ export const complete = projects.filter((p) => status(p) === 'complete') // the 
 export const WORK_PITCH = complete.length > 1 ? (226 - WORK_LAND * LINE_LENGTH_M) / (complete.length - 1) : 12
 export const archive = projects.filter((p) => status(p) === 'archive') // LIST view only: no case-study page
 
-export const media = (slug: string, file: 'poster.avif' | 'loop.mp4' | '01.avif' | '02.avif' | '03.avif') => `/media/${slug}/${file}`
+// Media is served immutable for a year (vercel.json), so a changed poster keeps the old URL alive in every browser
+// that already saw it. Bump MEDIA_V whenever a poster, still or loop changes: the query string is the only way to
+// make those clients fetch the new file.
+export const MEDIA_V = '2'
+export const media = (slug: string, file: 'poster.avif' | 'loop.mp4' | '01.avif' | '02.avif' | '03.avif') => `/media/${slug}/${file}?v=${MEDIA_V}`
 export const catLine = (p: Project) => `${p.cats.join(' · ')} / ${p.year}`
 
 export const ticker = "● OPEN TO FOUNDER'S OFFICE & PRODUCT ROLES · 29 PRODUCTS SHIPPED · NOW BUILDING: PROOFMART ·"
