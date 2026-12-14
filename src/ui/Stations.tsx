@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import gsap from 'gsap'
 import { SplitText } from 'gsap/SplitText'
-import { LINE_LENGTH_M, about, expFocus, experience, stack, stations } from '../data/content'
+import { EMAIL, LINE_LENGTH_M, about, contact, expFocus, experience, stack, stations } from '../data/content'
 import { useStore } from '../store/useStore'
 import { scrollToStation } from '../lib/lenis'
-import { isMobile } from '../lib/device'
+import { finePointer, isMobile } from '../lib/device'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
 import { useScramble } from './Scramble'
 
@@ -17,7 +17,7 @@ const focusWalk = (i: number) => () => useStore.getState().activeStation !== i &
 
 // [data-reveal] boxes clip in from the top while [data-split] lines rise (stagger 0.05, expo.out 0.9 s);
 // they blur and fade as the station passes. Panels on desktop, one bottom sheet per station on mobile.
-function useReveal(root: RefObject<HTMLElement | null>, on: boolean, onFirst?: () => void) {
+function useReveal(root: RefObject<HTMLElement | null>, on: boolean, onFirst?: () => void, delay = 0) {
   const seen = useRef(false)
   useLayoutEffect(() => {
     const boxes = root.current!.querySelectorAll<HTMLElement>('[data-reveal]')
@@ -27,7 +27,7 @@ function useReveal(root: RefObject<HTMLElement | null>, on: boolean, onFirst?: (
     gsap.set(boxes, { opacity: 1, filter: 'none', clipPath: 'none' })
     if (reduced) return
     const split = SplitText.create(root.current!.querySelectorAll('[data-split]'), { type: 'lines', mask: 'lines', aria: 'none' })
-    const tl = gsap.timeline()
+    const tl = gsap.timeline({ delay })
     tl.fromTo(boxes, { clipPath: 'inset(0% 0% 100% 0% round 20px)' }, { clipPath: 'inset(0% 0% 0% 0% round 20px)', duration: 0.9, ease: 'expo.out' })
     tl.from(split.lines, { yPercent: 110, stagger: 0.05, duration: 0.9, ease: 'expo.out', clearProps: 'transform' }, 0.1)
     tl.set(boxes, { clipPath: 'none' })
@@ -155,6 +155,53 @@ function Experience({ on }: { on: boolean }) {
   )
 }
 
+// 06 CONTACT: enters 0.7 s after the crate lid opens (ShippedCrate sets `shipped`). The email pill scrambles and
+// leans toward the pointer on hover; a click opens mail and also copies the address, with a toast.
+function Contact({ on }: { on: boolean }) {
+  const root = useRef<HTMLElement>(null)
+  const cta = useRef<HTMLAnchorElement>(null)
+  const [hover, setHover] = useState(0)
+  const [copied, setCopied] = useState(false)
+  const text = useScramble(EMAIL, hover ? 'in' : 'static', 450, 16, hover)
+  useReveal(root, on, undefined, 0.7)
+  useEffect(() => {
+    if (!copied) return
+    const id = setTimeout(() => setCopied(false), 1800)
+    return () => clearTimeout(id)
+  }, [copied])
+  const pull = (e: React.MouseEvent) => {
+    if (!finePointer || reduced) return
+    const r = cta.current!.getBoundingClientRect()
+    gsap.to(cta.current, { x: (e.clientX - r.left - r.width / 2) * 0.22, y: (e.clientY - r.top - r.height / 2) * 0.3, duration: 0.4, ease: 'power3.out' })
+  }
+  const release = () => gsap.to(cta.current, { x: 0, y: 0, duration: 0.7, ease: 'elastic.out(1, 0.45)' })
+  const copy = () => void navigator.clipboard?.writeText(EMAIL).then(() => setCopied(true), () => {})
+  return (
+    <section id="contact" ref={root} className="station contact" data-on={on || undefined} style={color(5)} aria-labelledby="contact-h" onFocus={focusWalk(5)}>
+      <div className="sheet" {...sheetR}>
+        <div className="panel l" {...panelR}>
+          <Kicker i={5} />
+          <h2 id="contact-h">
+            <span className="ln" data-split>{contact.title[0]}</span>
+            <span className="ln dim" data-split>{contact.title[1]}</span>
+          </h2>
+          <a ref={cta} className="cta" href={`mailto:${EMAIL}`} data-cursor="SAY HI" aria-label={`Email ${EMAIL}`}
+            onMouseEnter={() => setHover((n) => n + 1)} onMouseMove={pull} onMouseLeave={release} onClick={copy}>
+            <span aria-hidden>{text}</span><span className="arr" aria-hidden>→</span>
+          </a>
+          <ul className="links">
+            {contact.links.map((l) => (
+              <li key={l.label}><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label} <span aria-hidden>↗</span></a></li>
+            ))}
+          </ul>
+          <p className="note" data-split>{contact.note}</p>
+        </div>
+      </div>
+      <p className="toast" role="status" data-on={copied || undefined}>{copied ? contact.copied : ''}</p>
+    </section>
+  )
+}
+
 // Follows the pointer over a 3D tag (set from the 3D chunk). Screen readers get the same text in the tag list.
 function Tip() {
   const tip = useStore((s) => s.tip)
@@ -163,11 +210,13 @@ function Tip() {
 
 export function Stations() {
   const a = useStore((s) => (s.entered ? s.activeStation : -1))
+  const shipped = useStore((s) => s.shipped)
   return (
     <div className="stations">
       <About on={a === 1} />
       <Stack on={a === 2} />
       <Experience on={a === 3} />
+      <Contact on={shipped} />
       <Tip />
     </div>
   )

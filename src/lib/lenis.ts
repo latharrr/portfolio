@@ -67,11 +67,14 @@ export function enterSite() {
 }
 
 const expoInOut = gsap.parseEase('expo.inOut')
-// +1 px past the line so float rounding can't leave progress a hair short of the station
+// +1 px past the line so float rounding can't leave progress a hair short of the station.
+// WORK lands in front of the project block, CONTACT at the very end where the crate opens.
 export const scrollToStation = (i: number) =>
   document.documentElement.classList.contains('no-webgl')
     ? lenis.scrollTo(i ? '#' + stations[i].id : 0, { duration: 1.2 })
-    : lenis.scrollTo(i ? Math.ceil(toS(i === 4 ? WORK_LAND : stations[i].start) * lenis.limit) + 1 : 0, { duration: 1.8, easing: expoInOut })
+    : lenis.scrollTo(i ? Math.ceil(toS(i === 4 ? WORK_LAND : i === 5 ? 1 : stations[i].start) * lenis.limit) + 1 : 0, { duration: 1.8, easing: expoInOut })
+// Footer "Back to top": the camera flies the whole line back in 2.5 s.
+export const backToTop = () => lenis.scrollTo(0, { duration: document.documentElement.classList.contains('no-webgl') ? 1.2 : 2.5, easing: expoInOut })
 
 // Keyboard walk: arrows/space/page keys step 8% of the line, Home/End jump, 1–6 go to a station.
 function onKey(e: KeyboardEvent) {
