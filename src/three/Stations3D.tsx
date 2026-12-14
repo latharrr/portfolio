@@ -10,7 +10,7 @@ import { LINE_LENGTH_M, expCardM, expFocus, experience, stack, stations } from '
 import { useStore } from '../store/useStore'
 import { isMobile } from '../lib/device'
 import { lineAt, poseAt, probes, rig } from './CameraRig'
-import { frame } from './Corridor'
+import { arches, frame } from './Corridor'
 import { COBALT, INK as INK_HEX, LIME, PAPER, PEACH, T, VIOLET, hex } from '../styles/palette'
 
 const L = LINE_LENGTH_M
@@ -19,62 +19,70 @@ const camM = () => rig.t * L
 const ss = THREE.MathUtils.smoothstep
 const fwd = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
 
-// ---------- 6.1 ABOUT: a geometric bust from clean primitives (capsule head, cylinder neck, rounded-box shoulders), matte cobalt
-// on a Paper plinth, left of the path, turning slowly ----------
-const BUST_M = M(1) + 23 // past the floor label, so the label and the bust read one after the other
+// ---------- 6.1 ABOUT: a geometric bust from clean primitives (capsule head r 0.35, cylinder neck, 1.1 m rounded-box
+// shoulders), matte cobalt, on a 1.2 m-wide Paper plinth, left of the path, turning ±20° ----------
 // a little self-light so a yellow- or orange-lit underside stays blue
 const cobaltMat = new THREE.MeshStandardMaterial({ color: hex(COBALT), emissive: hex(COBALT), emissiveIntensity: 0.12, roughness: 0.85 })
-// Fit from the frustum: the plinth's lateral offset is solved for the current aspect so the whole bust + plinth sits inside
-// the left third of the frame at the ABOUT landing (nav / key 2), as close to the third's centre as the room allows.
-const BUST_S = 1.15
-const BUST_BOX = new THREE.Box3(new THREE.Vector3(-0.95, 0, -0.65), new THREE.Vector3(0.95, 2.9, 0.65)) // plinth + bust, unscaled
+// The ABOUT eye is 2.9 m up, so a head below that sits under the horizon (~46% down the frame): the plinth is tall
+// enough (2.1 m) to lift the head top to ~35% down the frame.
+const PLINTH_H = 2.1
+const HEAD_TOP = PLINTH_H + 0.42 + 0.16 + 0.95 // shoulders, neck, head (capsule r 0.35 + 0.25)
+// plinth + bust, unscaled, with room for the ±20° turn
+const BUST_BOX = new THREE.Box3(new THREE.Vector3(-0.66, 0, -0.55), new THREE.Vector3(0.66, HEAD_TOP, 0.55))
+// Placed from the frustum of the settled ABOUT landing camera, per aspect: in front of the first arch past the station
+// (so no arch can cut it off), the whole figure inside the left third, the head top as near 35% down the frame as fits.
+const NEXT_ARCH_M = arches.find((a) => a.u > stations[1].start)!.u * L
 function fitBust(aspect: number, fov: number) {
   const cam = poseAt(stations[1].start, new THREE.PerspectiveCamera(fov, aspect, 0.1, 200))
   cam.updateProjectionMatrix()
-  const { p, side } = frame(BUST_M / L)
   const v = new THREE.Vector3()
-  let best = 2.9, err = Infinity
-  for (let d = 0.8; d <= 2.8; d += 0.05) { // ABOUT is 4 m half-width: the plinth stays clear of the fins
-    const at = p.clone().addScaledVector(side, -d).setY(0)
-    let x0 = 1, x1 = -1, y0 = 1, y1 = -1
-    for (let k = 0; k < 8; k++) {
-      v.set(k & 1 ? BUST_BOX.max.x : BUST_BOX.min.x, k & 2 ? BUST_BOX.max.y : BUST_BOX.min.y, k & 4 ? BUST_BOX.max.z : BUST_BOX.min.z)
-        .multiplyScalar(BUST_S).add(at).project(cam)
-      ;(x0 = Math.min(x0, v.x)), (x1 = Math.max(x1, v.x)), (y0 = Math.min(y0, v.y)), (y1 = Math.max(y1, v.y))
+  let best = { at: new THREE.Vector3(), yaw: 0, top: 0 }, err = Infinity
+  for (let f = 4; f <= NEXT_ARCH_M - M(1) - 1.3; f += 0.25) {
+    const { p, side, yaw } = frame((M(1) + f) / L)
+    for (let d = 0.6; d <= 3.3; d += 0.05) { // the plinth's outer edge stays inside the 4 m half-width
+      const at = p.clone().addScaledVector(side, -d).setY(0)
+      let x0 = 1, x1 = -1, y0 = 1, y1 = -1
+      for (let k = 0; k < 8; k++) {
+        v.set(k & 1 ? BUST_BOX.max.x : BUST_BOX.min.x, k & 2 ? BUST_BOX.max.y : BUST_BOX.min.y, k & 4 ? BUST_BOX.max.z : BUST_BOX.min.z)
+          .applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(at).project(cam)
+        ;(x0 = Math.min(x0, v.x)), (x1 = Math.max(x1, v.x)), (y0 = Math.min(y0, v.y)), (y1 = Math.max(y1, v.y))
+      }
+      // inside the left third with a margin; the base clear of the bottom HUD line
+      const fits = x0 > -0.94 && x1 < -1 / 3 - 0.04 && y0 > -0.86
+      const e = Math.abs(y1 - 0.3) + 0.25 * Math.abs((x0 + x1) / 2 + 2 / 3) + (fits ? 0 : 10)
+      if (e < err) (err = e), (best = { at, yaw, top: y1 })
     }
-    const fits = x0 > -0.97 && x1 < -1 / 3 - 0.03 && y0 > -0.97 && y1 < 0.9
-    const e = Math.abs((x0 + x1) / 2 + 2 / 3) + (fits ? 0 : 10)
-    if (e < err) (err = e), (best = d)
   }
   console.assert(err < 10, `ABOUT bust cannot fit the left third at aspect ${aspect.toFixed(2)}`)
-  return p.addScaledVector(side, -best)
+  if (import.meta.env.DEV) console.info(`[about] bust head top at ${(50 - 50 * best.top).toFixed(1)}% of the frame, aspect ${aspect.toFixed(2)}`)
+  return best
 }
 export function AboutBust() {
   const g = useRef<THREE.Group>(null!)
   const bust = useRef<THREE.Group>(null!)
   const { aspect, fov } = useThree((s) => ({ aspect: s.size.width / s.size.height, fov: (s.camera as THREE.PerspectiveCamera).fov }), shallow)
-  const at = useMemo(() => fitBust(aspect, fov), [aspect, fov])
+  const { at, yaw } = useMemo(() => fitBust(aspect, fov), [aspect, fov])
   useFrame(({ clock }) => {
     const m = camM()
     g.current.visible = m > M(1) - 40 && m < M(2) + 2
     if (g.current.visible) bust.current.rotation.y = Math.sin(clock.elapsedTime * 0.35) * THREE.MathUtils.degToRad(20) // ±20° only
   })
   return (
-    <group ref={g} position={[at.x, 0, at.z]} scale={BUST_S}>
-      <group ref={bust} position-y={1}>
-        <RoundedBox args={[1.7, 0.6, 0.8]} radius={0.26} smoothness={4} position-y={0.3} material={cobaltMat} castShadow receiveShadow />
-        <mesh position-y={0.75} material={cobaltMat} castShadow receiveShadow>
-          <cylinderGeometry args={[0.2, 0.24, 0.4, 32]} />
+    <group ref={g} position={[at.x, 0, at.z]} rotation-y={yaw}>
+      <group ref={bust} position-y={PLINTH_H}>
+        <RoundedBox args={[1.1, 0.42, 0.55]} radius={0.16} smoothness={4} position-y={0.21} material={cobaltMat} castShadow receiveShadow />
+        <mesh position-y={0.5} material={cobaltMat} castShadow receiveShadow>
+          <cylinderGeometry args={[0.14, 0.17, 0.3, 32]} />
         </mesh>
-        <mesh position-y={1.45} scale={[1, 1, 0.92]} material={cobaltMat} castShadow receiveShadow>
-          <capsuleGeometry args={[0.4, 0.42, 12, 32]} />
+        <mesh position-y={0.42 + 0.16 + 0.475} material={cobaltMat} castShadow receiveShadow>
+          <capsuleGeometry args={[0.35, 0.25, 12, 32]} />
         </mesh>
       </group>
-      <mesh position-y={0.5} castShadow receiveShadow>
-        <boxGeometry args={[1.8, 1, 1.3]} />
+      <mesh position-y={PLINTH_H / 2} castShadow receiveShadow>
+        <boxGeometry args={[1.2, PLINTH_H, 1]} />
         <meshStandardMaterial color={PAPER} roughness={0.85} />
       </mesh>
-      <ContactShadows position-y={0.01} scale={4} resolution={256} far={1.2} blur={2.4} opacity={0.55} frames={1} />
+      <ContactShadows position-y={0.01} scale={3} resolution={256} far={1.2} blur={2.4} opacity={0.55} frames={1} />
     </group>
   )
 }

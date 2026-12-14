@@ -3,6 +3,7 @@ import 'lenis/dist/lenis.css'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { WORK_LAND, stations } from '../data/content'
+import { WORK_PITCH } from '../data/projects'
 import { useStore } from '../store/useStore'
 import { isMobile, lite } from './device'
 import { enterDeep } from './route'
@@ -31,11 +32,12 @@ function spring(to: number, dt: number) {
   if (Math.abs(walk.p - to) < 1e-6 && Math.abs(walk.v) < 1e-5) (walk.p = to), (walk.v = 0)
 }
 
-// Scroll fraction ↔ walk p. WORK (p 0.55–0.82) takes 1/0.75 of its share of the scroll, so the wall passes at 0.75× speed;
-// SCROLL_VH grew by the same 1.09× so every other section keeps its old feel.
+// Scroll fraction ↔ walk p. WORK (p 0.55–0.82) takes a bigger share of the scroll: 0.75× speed at a 12 m easel pitch, slower
+// as fewer projects stand wider apart. SCROLL_VH grows to match, so every other section keeps its feel (900 vh at 1×).
 const [WA, WB] = [stations[4].start, stations[5].start]
-const SLOW = 1 / 0.75
+const SLOW = Math.max(1 / 0.75, WORK_PITCH / 9)
 const SPAN = WA + (WB - WA) * SLOW + (1 - WB)
+export const SCROLL_VH = Math.round(900 * SPAN)
 export const toP = (s: number) => {
   const x = s * SPAN
   return x < WA ? x : x < WA + (WB - WA) * SLOW ? WA + (x - WA) / SLOW : x - (WB - WA) * (SLOW - 1)

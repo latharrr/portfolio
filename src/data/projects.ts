@@ -1,3 +1,5 @@
+import { LINE_LENGTH_M, WORK_LAND } from './content'
+
 // WORK wall + case studies. Copy is the user's own (step 7.3 brief): never invent numbers; RESULT stays 'TODO' until they supply it.
 export const CATEGORIES = ['PRODUCT', 'INTERNAL TOOLS', 'AI', 'CLIENT WEB', '3D'] as const
 export type Category = (typeof CATEGORIES)[number]
@@ -129,6 +131,9 @@ export const projects: Project[] = [
 
 // shortcut: status 'complete' is set by hand on the four the owner named (2026-12-14); drop each override once its fields pass meetsRule.
 export const complete = projects.filter((p) => status(p) === 'complete') // the WORK wall, case-study pager, sitemap
+// WORK hall: one hero easel per complete project, their hero metres spread evenly from the landing to 226 m (where the
+// hall pitch lifts), so the hall is always filled: 4 projects stand 14.4 m apart, more stand closer.
+export const WORK_PITCH = complete.length > 1 ? (226 - WORK_LAND * LINE_LENGTH_M) / (complete.length - 1) : 12
 export const archive = projects.filter((p) => status(p) === 'archive') // LIST view only: no case-study page
 
 export const media = (slug: string, file: 'poster.avif' | 'loop.mp4' | '01.avif' | '02.avif' | '03.avif') => `/media/${slug}/${file}`

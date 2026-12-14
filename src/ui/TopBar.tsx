@@ -133,9 +133,11 @@ export function TopBar() {
         </button>
       ) : (
         <nav className="pill nav" aria-label="Stations">
-          {['l', 'b', 'r'].map((k, i) => (
-            <span key={k} className={`nav-pill ${k}`} ref={(el) => void (el && (parts.current[i] = el))} aria-hidden />
-          ))}
+          <span className="nav-pills" aria-hidden>
+            {['l', 'b', 'r'].map((k, i) => (
+              <span key={k} className={`nav-pill ${k}`} ref={(el) => void (el && (parts.current[i] = el))} />
+            ))}
+          </span>
           {stations.map((s, i) => (
             <NavItem key={s.id} i={i} active={i === active} el={(a) => void (links.current[i] = a)} />
           ))}

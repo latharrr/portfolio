@@ -1,94 +1,98 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useTexture } from '@react-three/drei'
+import { Text, useTexture } from '@react-three/drei'
 import { easing } from 'maath'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import gsap from 'gsap'
 import * as THREE from 'three'
+import sora from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
 import { LINE_LENGTH_M, WORK_LAND, stations } from '../data/content'
-import { catLine, complete, media } from '../data/projects'
-import { isMobile } from '../lib/device'
+import { WORK_PITCH, catLine, complete, media } from '../data/projects'
 import { lenis, toS } from '../lib/lenis'
 import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { hud } from '../ui/hud'
-import { lineAt, rig } from './CameraRig'
-import { COBALT, INK, PAPER, SUN, T, hex } from '../styles/palette'
+import { lineAt, poseAt, rig } from './CameraRig'
+import { COBALT, INK, PAPER, SUN, hex } from '../styles/palette'
 
-// WORK gallery: prints on Ink easels on the yellow gallery floor. Each project stands once in the middle avenue (one a row,
-// alternating the two middle columns) from 3 m before the WORK landing (WORK_LAND); the outer columns hold filler:
-// blurred, washed-out untitled prints, so the field reads as a full gallery without ever showing a project twice.
-const TW = 2.56
-const TH = 1.6
-const GAP = 0.5
-const CP = TW + GAP // column pitch
-const RP = TH + GAP + 1 // row pitch: the extra metre keeps an easel clear of the poster in front, seen from the 35° landing camera
-// one titled print a row from row 1, alternating the two middle columns: the complete projects all stand in front of
-// the WORK landing camera (row 0 and below sit under the lens there)
-const CORE_R0 = 1
-const COLS = isMobile ? 2 : 6 // the core is the middle two
-const TILT = 0 // the easels stand upright on the gallery floor
-const Y = 0.06 // the gallery plane (local y −0.04) sits 2 cm over the hall floor and is the yellow WORK floor
-const [M0, M1] = [171, 250] // line metres: the filler starts past the WORK floor label and runs under the CONTACT approach (the wall hides at IN[1])
-const v = new THREE.Vector3()
-const z0 = lineAt(M0 / LINE_LENGTH_M, v).z
-const z1 = lineAt(M1 / LINE_LENGTH_M, v).z
-const ZC = lineAt(WORK_LAND, v).z - 3 // near edge of core row 0; wall local z = 0 there
-const R0 = -Math.floor((z0 - ZC) / RP)
-const R1 = Math.floor((ZC - TH - z1) / RP)
-const WALL = new THREE.Matrix4().compose(new THREE.Vector3(0, Y, ZC), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, TILT)), new THREE.Vector3(1, 1, 1))
-// each print stands on an Ink easel, hinged up 65° on its near edge: square to the 25°-pitched WORK camera
-const TU = THREE.MathUtils.degToRad(65)
-const LIFT = Math.sin(TU) * TH / 2
-const Q_UP = new THREE.Quaternion().setFromEuler(new THREE.Euler(TU, 0, 0))
-const Q_TILE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, TILT)).multiply(Q_UP).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)))
-// wall-space matrix of a tilted print; y lifts along the print's normal
-const tileM = (local: THREE.Vector3, y = 0, out = new THREE.Matrix4()) =>
-  out.compose(new THREE.Vector3(local.x, LIFT, local.z), Q_UP, new THREE.Vector3(1, 1, 1)).premultiply(WALL).multiply(new THREE.Matrix4().makeTranslation(0, y, 0))
+// WORK hall: a curated show. Each complete project stands alone on a large Ink easel, alternating right and left of the
+// walk, one hero per frame: easel k is placed where the settled camera at its hero metre (landing + k × WORK_PITCH) frames
+// it in its side third. A pool of light on the floor and the project name in Ink type in front of each. Nothing between.
+const TW = 2.4 // poster, m
+const TH = 1.5
+const MAT = 0.06 // white mount
+const FR = 0.04 // Ink frame edge
+const LEAN = THREE.MathUtils.degToRad(18) // the poster leans back on its easel, square to the 20°-pitched hall camera
+const FOOT = 0.85 // poster bottom edge above the floor
+const PC = new THREE.Vector3(0, FOOT + (TH / 2) * Math.cos(LEAN), -(TH / 2) * Math.sin(LEAN)) // poster centre, easel space
+const Y = 0.02 // the yellow gallery floor over the hall floor
+const L = LINE_LENGTH_M
+const LAND_M = WORK_LAND * L
 const IN = [stations[4].start + 0.005, stations[5].start + 0.01]
+const NAME_Z = 1.4 // the floor name's centre, in front of the easel
+const nameSize = (name: string) => Math.min(0.5, 3.4 / (name.length * 0.6)) // Sora 800 ≈ 0.6 em a glyph: at most ~3.4 m long
 
-type Tile = { j: number; r: number; c: number; local: THREE.Vector3; to: THREE.Vector3; world: THREE.Vector3 }
-const at = (r: number, c: number) => new THREE.Vector3((c - (COLS - 1) / 2) * CP, 0, -TH / 2 - r * RP)
-const slotRC = (k: number) => [CORE_R0 + k, (COLS / 2 - 1) + ((k + 1) % 2)] // one print a row, alternating the two middle columns
-const tiles: Tile[] = complete.map((_, j) => {
-  const [r, c] = slotRC(j), local = at(r, c)
-  return { j, r, c, local, to: local.clone(), world: local.clone().applyMatrix4(WALL) }
+// Slot k: easel base (floor) and yaw. Searched against the settled camera at the hero metre (16:9, fov 50): the poster
+// centre in the right (even k) or left third, a touch below the horizon, its corners and floor name all in frame,
+// inside the hall. The easel turns to face that camera.
+type Slot = { pos: THREE.Vector3; yaw: number; m: number }
+const SLOTS: Slot[] = complete.map((_, k) => {
+  const m = LAND_M + k * WORK_PITCH, side = k % 2 ? -1 : 1
+  const cam = poseAt(m / L, new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 200))
+  cam.updateMatrixWorld()
+  const fwd = cam.getWorldDirection(new THREE.Vector3()).setY(0).normalize()
+  const right = new THREE.Vector3(-fwd.z, 0, fwd.x)
+  const e = new THREE.Object3D(), v = new THREE.Vector3()
+  let best: Slot = { pos: new THREE.Vector3(), yaw: 0, m }, err = Infinity
+  for (let d = 6; d <= 14; d += 0.25)
+    for (let s = 0.5; s <= 7; s += 0.25) {
+      e.position.copy(cam.position).setY(0).addScaledVector(fwd, d).addScaledVector(right, side * s)
+      if (Math.abs(e.position.x) > 8.5) continue // the hall walls stand at ±11 m
+      e.rotation.set(0, Math.atan2(cam.position.x - e.position.x, cam.position.z - e.position.z), 0)
+      e.updateMatrixWorld()
+      const c = v.copy(PC).applyMatrix4(e.matrixWorld).project(cam)
+      const [cx, cy] = [c.x, c.y]
+      let fits = true
+      for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const q = v.set((x * TW) / 2, 0, 0).add(PC).add(new THREE.Vector3(0, (y * TH) / 2 * Math.cos(LEAN), -(y * TH) / 2 * Math.sin(LEAN))).applyMatrix4(e.matrixWorld).project(cam)
+        fits &&= Math.abs(q.x) < 0.92 && Math.abs(q.y) < 0.8
+      }
+      for (const x of [-1.7, 1.7]) { // the floor name's ends, too
+        const q = v.set(x, 0, NAME_Z + 0.3).applyMatrix4(e.matrixWorld).project(cam)
+        fits &&= Math.abs(q.x) < 0.92 && q.y > -0.78
+      }
+      const er = Math.abs(cx - side * 0.36) + Math.abs(cy + 0.05) - 0.02 * (TW / 2 / Math.max(0.1, d)) + (fits ? 0 : 10)
+      if (er < err) (err = er), (best = { pos: e.position.clone(), yaw: e.rotation.y, m })
+    }
+  console.assert(err < 10, `WORK easel ${k} cannot be framed at its hero metre`)
+  return best
 })
+
+type Tile = { j: number; k: number; pos: THREE.Vector3; yaw: number }
+const tiles: Tile[] = complete.map((_, j) => ({ j, k: j, pos: SLOTS[j].pos.clone(), yaw: SLOTS[j].yaw }))
 // filter re-pack: matches take the first slots along the path (in project order), the rest queue behind them
 function repack(f: string) {
-  const order = [...tiles.filter((t) => matches(t.j, f)), ...tiles.filter((t) => !matches(t.j, f))]
-  order.forEach((t, k) => ([t.r, t.c] = slotRC(k), t.to.copy(at(t.r, t.c))))
+  ;[...tiles.filter((t) => matches(t.j, f)), ...tiles.filter((t) => !matches(t.j, f))].forEach((t, k) => (t.k = k))
 }
-const core = new Set(tiles.map((t) => `${t.r}:${t.c}`))
-const filler: THREE.Vector3[][] = complete.map(() => [])
-for (let r = R0, k = 0; r <= R1; r++)
-  for (let c = 0; c < COLS; c++)
-    // outer columns only: the middle avenue belongs to the titled prints
-    if ((r + c) % 2 === 0 && Math.abs(c - (COLS - 1) / 2) > 1) filler[(k += 5) % complete.length].push(at(r, c))
-console.assert(new Set(tiles.map((t) => t.j)).size === complete.length && tiles.every((t) => t.r >= R0 && t.r <= R1), 'core: each project exactly once, inside the hall')
-
-const PAD = 0.14 // hover-label inset from the tile edge, m
-const gridGeo = new THREE.PlaneGeometry(COLS * CP, (R1 - R0 + 1) * RP + 40).rotateX(-Math.PI / 2).translate(0, 0, -(R0 + R1 + 1) * RP / 2 + GAP / 2)
-const ptr = { x: 0, y: 0, free: false }
-const ndc = new THREE.Vector2()
-const ray = new THREE.Raycaster()
-const fmt = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(2).padStart(6, '0')
 function matches(j: number, f: string) { return f === 'ALL' || (complete[j].cats as string[]).includes(f) }
 
-const MAT = 0.06 // white mount around each print, m (2 cm vanishes on a 3.2 m print at this distance)
+// the yellow gallery floor and its faint grid, from the hall's start to under the CONTACT approach
+const [M0, M1] = [164, 245]
+const z0 = lineAt(M0 / L, new THREE.Vector3()).z
+const z1 = lineAt(M1 / L, new THREE.Vector3()).z
+const floorGeo = new THREE.PlaneGeometry(20, z0 - z1).rotateX(-Math.PI / 2).translate(0, Y, (z0 + z1) / 2)
+const CELL = 3
 const gridMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
-  uniforms: { uCam: { value: new THREE.Vector3() }, uCell: { value: new THREE.Vector2(CP, RP) }, uOff: { value: new THREE.Vector2(COLS % 2 ? 0.5 : 0, GAP / 2 / RP) } },
+  uniforms: { uCam: { value: new THREE.Vector3() } },
   vertexShader: /* glsl */ `
-    varying vec2 vLocal; varying vec3 vWorld;
-    void main() { vLocal = position.xz; // geometry is already laid flat in wall-local space
-      vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    varying vec3 vWorld;
+    void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */ `
-    uniform vec3 uCam; uniform vec2 uCell; uniform vec2 uOff;
-    varying vec2 vLocal; varying vec3 vWorld;
+    uniform vec3 uCam; varying vec3 vWorld;
     void main() {
-      vec2 q = vLocal / uCell - uOff; // lines run down the middle of the tile gaps
+      vec2 q = vWorld.xz / ${CELL.toFixed(1)};
       vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q);
       float line = 1.0 - min(min(g.x, g.y), 1.0);
       float fade = 1.0 - smoothstep(4.0, 34.0, distance(vWorld, uCam));
@@ -96,49 +100,51 @@ const gridMat = new THREE.ShaderMaterial({
     }`,
 })
 
-// Filler: the poster read from a deep mip (a colour field, no legible text), 70% desaturated and washed toward Paper.
-const fillerMat = (map: THREE.Texture) => new THREE.ShaderMaterial({
-  uniforms: { map: { value: map } },
-  vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D map; varying vec2 vUv;
-    void main() {
-      vec3 c = texture2D(map, vUv, 5.0).rgb;
-      c = mix(mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), 0.7), vec3(0.84), 0.35);
-      gl_FragColor = vec4(c, 1.0);
-      #include <colorspace_fragment>
-    }`,
-})
+// Light pool: a soft Paper glow on the floor round each easel's front, as if a spot hung over it. The fall-off is grey on
+// black for alphaMap (it reads green), since a transparent canvas gradient premultiplies to a hard edge.
+const poolTex = (() => {
+  const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 })
+  const g = c.getContext('2d')!
+  const r = g.createRadialGradient(128, 128, 0, 128, 128, 128)
+  r.addColorStop(0, '#fff'), r.addColorStop(0.6, '#e0e0e0'), r.addColorStop(0.85, '#606060'), r.addColorStop(1, '#000')
+  g.fillStyle = r
+  g.fillRect(0, 0, 256, 256)
+  return new THREE.CanvasTexture(c)
+})()
+const poolGeo = new THREE.PlaneGeometry(6, 5).rotateX(-Math.PI / 2)
 
-// Hover/FLIP tile: the print (or its playing video) in its white mount, lifted off the wall; its shadow grows with the lift.
-const overlayMat = new THREE.MeshBasicMaterial({ map: null })
-const mountGeo = new THREE.BoxGeometry(TW + 2 * MAT, 0.03, TH + 2 * MAT).translate(0, -0.016, 0)
-const mountMat = new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.85 })
-// Ink frame around the white mount: a slightly larger slab just behind it, so a 4 cm ink edge shows all round.
-const FR = 0.04
-const frameMat = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.6 })
-const frameGeo = new THREE.BoxGeometry(TW + 2 * (MAT + FR), 0.03, TH + 2 * (MAT + FR)).translate(0, -0.024, 0)
-// The hovered tile's shadow on the wall turns cobalt (the complement of the yellow gallery).
-const shadeMat = new THREE.MeshBasicMaterial({ color: hex(COBALT), transparent: true, opacity: 0, depthWrite: false })
-
-// Ink easel in tile space (origin = the print's centre on the wall, before the hinge): a ledge under the near edge,
-// two legs leaning with the print, a back strut to the wall. One InstancedMesh for every print, titled and filler.
+// Easel (Ink), in easel space (+z faces the camera): a ledge under the poster, two legs leaning back with it, a back strut.
 const easelGeo = (() => {
-  const c = Math.cos(TU), sn = Math.sin(TU), up = new THREE.Vector3(0, sn, -c)
-  const n = new THREE.Vector3(0, c, sn) // the print's normal
-  const mid = new THREE.Vector3(0, (TH / 2) * sn, 0).addScaledVector(up, 0.2).addScaledVector(n, -0.05) // behind the print, poking 0.45 m over its top
-  const leg = (x: number) => new THREE.CylinderGeometry(0.035, 0.035, TH + 0.5, 8)
-    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up))
-    .translate(x, mid.y, mid.z)
-  const top = new THREE.Vector3(0, TH * 0.8 * sn, TH / 2 * c - TH * 0.8 * c).addScaledVector(n, -0.06)
-  const foot = new THREE.Vector3(0, 0, top.z - 1.1)
-  const strut = new THREE.CylinderGeometry(0.03, 0.03, top.distanceTo(foot), 8)
+  const up = new THREE.Vector3(0, Math.cos(LEAN), -Math.sin(LEAN))
+  const leg = (x: number) => {
+    const len = (FOOT + TH + 0.45) / Math.cos(LEAN)
+    const mid = up.clone().multiplyScalar(len / 2).add(new THREE.Vector3(x, 0, -0.06))
+    return new THREE.CylinderGeometry(0.04, 0.045, len, 8).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up)).translate(mid.x, mid.y, mid.z)
+  }
+  const top = up.clone().multiplyScalar((FOOT + TH * 0.8) / Math.cos(LEAN)).add(new THREE.Vector3(0, 0, -0.1))
+  const foot = new THREE.Vector3(0, 0, top.z - 1.2)
+  const strut = new THREE.CylinderGeometry(0.035, 0.035, top.distanceTo(foot), 8)
     .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(foot).normalize()))
     .translate(...top.clone().add(foot).multiplyScalar(0.5).toArray())
-  const ledge = new THREE.BoxGeometry(TW + 0.3, 0.1, 0.16).translate(0, 0.05, TH / 2 * c + 0.06)
-  return mergeGeometries([ledge, leg(-TW / 2 + 0.35), leg(TW / 2 - 0.35), strut])
+  const ledge = new THREE.BoxGeometry(TW + 0.4, 0.1, 0.2).translate(0, FOOT - 0.05, 0.02)
+  return mergeGeometries([ledge, leg(-TW / 2 + 0.3), leg(TW / 2 - 0.3), strut])
 })()
 const easelMat = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.55 })
+const mountMat = new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.85 })
+const frameMat = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.6 })
+const posterGeo = new THREE.PlaneGeometry(TW, TH)
+// mount + Ink frame behind a poster plane (plane space: XY, +z out of the print)
+const backing = () => {
+  const mount = new THREE.Mesh(new THREE.BoxGeometry(TW + 2 * MAT, TH + 2 * MAT, 0.03).translate(0, 0, -0.016), mountMat)
+  mount.castShadow = true
+  mount.add(new THREE.Mesh(new THREE.BoxGeometry(TW + 2 * (MAT + FR), TH + 2 * (MAT + FR), 0.03).translate(0, 0, -0.024), frameMat))
+  mount.traverse((o) => (o.raycast = () => {}))
+  return mount
+}
+
+// Hover/FLIP tile: the print (or its playing video) in its mount, lifted off the easel; its cobalt shadow grows with the lift.
+const overlayMat = new THREE.MeshBasicMaterial({ map: null })
+const shadeMat = new THREE.MeshBasicMaterial({ color: hex(COBALT), transparent: true, opacity: 0, depthWrite: false })
 
 type Vid = { el: HTMLVideoElement; tex: THREE.VideoTexture }
 const vids = new Map<string, Vid>()
@@ -153,61 +159,35 @@ function vid(slug: string) {
   return x
 }
 
+const PAD = 0.14 // hover-label inset from the poster edge, m
+const ptr = { x: 0, y: 0, free: false }
+const ndc = new THREE.Vector2()
+const ray = new THREE.Raycaster()
+const fmt = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(2).padStart(6, '0')
+
 export function Wall() {
   const posters = useTexture(complete.map((p) => media(p.slug, 'poster.avif')))
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
-  const meshes = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(TW, TH).rotateX(-Math.PI / 2)
-    return complete.map((_, j) => {
+  const groups = useRef<THREE.Group[]>([])
+  const names = useRef<THREE.MeshBasicMaterial[]>([])
+  const pools = useRef<THREE.MeshBasicMaterial[]>([])
+  // one poster plane per project, inside its easel group: centred on PC, leaning back LEAN
+  const meshes = useMemo(
+    () => complete.map((_, j) => {
       posters[j].colorSpace = THREE.SRGBColorSpace
       posters[j].anisotropy = 8
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: posters[j], color: new THREE.Color().setScalar(0.84), transparent: true }))
-      m.position.copy(tiles[j].local).setY(LIFT)
-      m.rotation.x = TU
-      const mount = new THREE.Mesh(mountGeo, mountMat)
-      mount.castShadow = mount.receiveShadow = true
-      mount.raycast = () => {}
-      const fr = new THREE.Mesh(frameGeo, frameMat)
-      fr.raycast = () => {}
-      mount.add(fr)
-      m.add(mount)
+      const m = new THREE.Mesh(posterGeo, new THREE.MeshBasicMaterial({ map: posters[j], color: new THREE.Color().setScalar(0.84), transparent: true }))
+      m.position.copy(PC).add(new THREE.Vector3(0, 0, 0.012))
+      m.rotation.x = -LEAN
+      m.add(backing())
       m.userData.j = j
       return m
-    })
-  }, [posters])
-  const fill = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(TW, TH).rotateX(-Math.PI / 2)
-    return filler.map((list, j) => {
-      const m = new THREE.InstancedMesh(geo, fillerMat(posters[j]), list.length)
-      list.forEach((p, i) => m.setMatrixAt(i, new THREE.Matrix4().makeRotationX(TU).setPosition(p.x, LIFT, p.z)))
-      m.raycast = () => {} // never hoverable
-      m.castShadow = true
-      return m
-    })
-  }, [posters])
-  const easels = useMemo(() => {
-    const spots = [...tiles.map((t) => t.local), ...filler.flat()]
-    const m = new THREE.InstancedMesh(easelGeo, easelMat, spots.length)
-    spots.forEach((p, i) => m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, 0, p.z)))
-    m.castShadow = m.receiveShadow = true
-    m.raycast = () => {}
-    m.frustumCulled = false
-    return m
-  }, [])
-  const slots = useMemo(
-    () => Array.from({ length: 3 }, () => {
-      const m = new THREE.Mesh(meshes[0].geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(0.84) }))
-      m.visible = false
-      m.rotation.x = TU
-      return Object.assign(m, { tile: null as Tile | null })
     }),
-    [meshes],
+    [posters],
   )
   const overlay = useMemo(() => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), overlayMat)
-    const mount = new THREE.Mesh(new THREE.BoxGeometry(TW + 2 * MAT, TH + 2 * MAT, 0.03).translate(0, 0, -0.016), mountMat)
-    mount.castShadow = true
-    mount.add(new THREE.Mesh(new THREE.BoxGeometry(TW + 2 * (MAT + FR), TH + 2 * (MAT + FR), 0.03).translate(0, 0, -0.024), frameMat))
+    const m = new THREE.Mesh(posterGeo, overlayMat)
+    const mount = backing()
     const shade = new THREE.Mesh(new THREE.PlaneGeometry(TW + 2 * (MAT + FR), TH + 2 * (MAT + FR)), shadeMat)
     shade.name = 'shade'
     mount.add(shade)
@@ -223,6 +203,10 @@ export function Wall() {
     const f = useStore.getState().workFilter
     const hit = ray.intersectObjects(meshes, false).find((h) => matches(h.object.userData.j, f))
     return hit ? tiles[hit.object.userData.j] : null
+  }
+  const mapFor = (t: Tile) => {
+    const x = vids.get(complete[t.j].slug)
+    return x && !x.el.paused && x.el.readyState >= 2 ? x.tex : posters[t.j]
   }
 
   useEffect(() => {
@@ -251,9 +235,9 @@ export function Wall() {
     addEventListener('pointerdown', move)
     addEventListener('click', click)
     const unsub = useStore.subscribe((st, prev) => {
-      // closing: fly the FLIP tile back onto the wall
+      // closing: fly the FLIP tile back onto its easel
       if (prev.caseSlug && !st.caseSlug && s.from) gsap.to(s.flip, { v: 0, duration: 0.7, ease: 'expo.inOut', overwrite: true, onComplete: () => void (s.from = null) })
-      // filter: re-pack, then a short reframe back to the first slots so the first 3 matches are in view
+      // filter: re-pack, then a short reframe back to the landing so the first match is the hero
       if (st.workFilter !== prev.workFilter) {
         repack(st.workFilter)
         if (rig.t > IN[0] && rig.t < IN[1] && Math.abs(rig.t - WORK_LAND) > 0.005 && lenis.limit) lenis.scrollTo(toS(WORK_LAND) * lenis.limit, { duration: 0.9 })
@@ -269,11 +253,6 @@ export function Wall() {
     }
   }, [meshes])
 
-  const mapFor = (t: Tile) => {
-    const x = vids.get(complete[t.j].slug)
-    return x && !x.el.paused && x.el.readyState >= 2 ? x.tex : posters[t.j]
-  }
-
   const P = new THREE.Vector3()
   const MT = new THREE.Matrix4()
   const Q = new THREE.Quaternion()
@@ -282,42 +261,37 @@ export function Wall() {
     const on = rig.t > IN[0] - 0.03 && rig.t < IN[1]
     gridMat.uniforms.uCam.value.copy(camera.position)
 
-    // filter: tiles glide to their re-packed slots; non-matching tiles drop to 15% and sink 0.3 m
-    meshes.forEach((m, j) => {
-      const t = tiles[j]
-      easing.damp3(t.local, t.to, 0.35, dt)
-      t.world.copy(t.local).applyMatrix4(WALL)
-      m.position.x = t.local.x
-      m.position.z = t.local.z
-      easing.damp(s.k as unknown as Record<string, number>, String(j), matches(j, st.workFilter) ? 1 : 0, 0.18, dt)
-      ;(m.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.85 * s.k[j]
-      m.position.y = LIFT - 0.3 * (1 - s.k[j])
-      m.children[0].visible = s.k[j] > 0.3 // mount
-      easels.setMatrixAt(j, MT.makeTranslation(t.local.x, -0.3 * (1 - s.k[j]), t.local.z))
+    // filter: easels glide to their re-packed slots; non-matching ones drop to 15% and sink 0.3 m
+    tiles.forEach((t) => {
+      const g = groups.current[t.j]
+      if (!g) return
+      easing.damp3(t.pos, SLOTS[t.k].pos, 0.35, dt)
+      easing.damp(t, 'yaw', SLOTS[t.k].yaw, 0.35, dt)
+      easing.damp(s.k as unknown as Record<string, number>, String(t.j), matches(t.j, st.workFilter) ? 1 : 0, 0.18, dt)
+      const k = s.k[t.j]
+      g.position.copy(t.pos).setY(Y - 0.3 * (1 - k))
+      g.rotation.y = t.yaw
+      ;(meshes[t.j].material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.85 * k
+      meshes[t.j].children[0].visible = k > 0.3 // mount
+      if (names.current[t.j]) names.current[t.j].opacity = 0.15 + 0.85 * k
+      if (pools.current[t.j]) pools.current[t.j].opacity = 0.75 * k
     })
-    easels.instanceMatrix.needsUpdate = true
 
-    // videos: the 3 nearest matching tiles within 12 m play their loop; every other video pauses
+    // videos: the 2 nearest matching posters within 25 m play their loop on the poster; every other video pauses
     if ((s.acc += dt) > 0.25) {
       s.acc = 0
       const near = on && !st.covered
-        ? tiles.filter((t) => matches(t.j, st.workFilter) && t.world.distanceTo(camera.position) < 12)
-          .sort((a, b) => a.world.distanceTo(camera.position) - b.world.distanceTo(camera.position)).slice(0, 3)
+        ? tiles.filter((t) => matches(t.j, st.workFilter) && t.pos.distanceTo(camera.position) < 25)
+          .sort((a, b) => a.pos.distanceTo(camera.position) - b.pos.distanceTo(camera.position)).slice(0, 2)
         : []
       const want = new Set(near.map((t) => complete[t.j].slug))
-      slots.forEach((m, k) => {
-        const t = near[k] ?? null
-        if (m.tile !== t && (m.tile = t)) {
-          ;(m.material as THREE.MeshBasicMaterial).map = vid(complete[t.j].slug).tex
-          ;(m.material as THREE.MeshBasicMaterial).needsUpdate = true
-        }
-      })
+      near.forEach((t) => vid(complete[t.j].slug))
       vids.forEach((x, slug) => (want.has(slug) ? x.el.paused && x.el.play().catch(() => {}) : x.el.paused || x.el.pause()))
+      meshes.forEach((m, j) => {
+        const mat = m.material as THREE.MeshBasicMaterial, map = mapFor(tiles[j])
+        if (mat.map !== map) (mat.map = map), (mat.needsUpdate = true)
+      })
     }
-    slots.forEach((m) => {
-      m.visible = !!m.tile && vid(complete[m.tile.j].slug).el.readyState >= 2
-      if (m.tile) m.position.copy(m.tile.local).setY(LIFT).add(v.set(0, Math.cos(TU), Math.sin(TU)).multiplyScalar(0.004)) // along the print's normal
-    })
 
     // hover: raycast the stored pointer every frame, so scrolling under a still pointer updates it too
     const hit = !s.from && on && ptr.free && !st.caseSlug ? pick(ptr.x, ptr.y) : null
@@ -330,11 +304,12 @@ export function Wall() {
     const t = s.from ?? s.hov
     overlay.visible = !!t && (s.h > 0.005 || s.flip.v > 0)
     if (t) {
-      P.setFromMatrixPosition(tileM(t.local, 0.15 * s.h + 0.006, MT))
-      overlay.position.copy(P)
-      overlay.quaternion.copy(Q_TILE)
+      const pm = meshes[t.j]
+      pm.updateWorldMatrix(true, false)
+      MT.copy(pm.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.15 * s.h + 0.006))
+      MT.decompose(overlay.position, overlay.quaternion, P)
       overlay.scale.setScalar(1 + 0.02 * s.h)
-      overlay.children[0].getObjectByName('shade')!.position.set(0.1 * s.h, -0.1 * s.h, -0.15 * s.h - 0.003) // down on the wall, offset with the lift
+      overlay.children[0].getObjectByName('shade')!.position.set(0.1 * s.h, -0.1 * s.h, -0.15 * s.h - 0.003) // down and behind, offset with the lift
       shadeMat.opacity = 0.85 * s.h
       if (s.flip.v > 0) {
         // FLIP: fly to a camera-facing plane 1 m ahead that covers the viewport
@@ -346,18 +321,18 @@ export function Wall() {
         overlay.scale.setScalar(THREE.MathUtils.lerp(1.02, Math.max((vh * camera.aspect) / TW, vh / TH), s.flip.v))
       }
       overlayMat.depthTest = s.flip.v === 0
-      overlay.children[0].visible = s.flip.v === 0 // the mount (and its shadow) stays on the wall during the FLIP
+      overlay.children[0].visible = s.flip.v === 0 // the mount (and its shadow) stays on the easel during the FLIP
     }
 
-    // hover label: a poster caption inside the lifted tile's bottom-left corner, at most 40% of its on-screen width
+    // hover label: a poster caption inside the lifted poster's bottom-left corner, at most 40% of its on-screen width
     if (hud.label) {
       const show = s.hov && s.h > 0.05 && !s.from
       hud.label.style.opacity = show ? String(s.h) : '0'
       if (show) {
-        const y = 0.15 * s.h + 0.01, px = (q: THREE.Vector3) => [((q.x + 1) / 2) * innerWidth, ((1 - q.y) / 2) * innerHeight]
-        tileM(s.hov!.local, 0, MT)
-        const [x0, y0] = px(P.set(-TW / 2 + PAD, y, TH / 2 - PAD).applyMatrix4(MT).project(camera))
-        const [x1, y1] = px(P.set(TW / 2 - PAD, y, TH / 2 - PAD).applyMatrix4(MT).project(camera))
+        const px = (q: THREE.Vector3) => [((q.x + 1) / 2) * innerWidth, ((1 - q.y) / 2) * innerHeight]
+        const pm = meshes[s.hov!.j].matrixWorld, z = 0.15 * s.h + 0.01
+        const [x0, y0] = px(P.set(-TW / 2 + PAD, -TH / 2 + PAD, z).applyMatrix4(pm).project(camera))
+        const [x1, y1] = px(P.set(TW / 2 - PAD, -TH / 2 + PAD, z).applyMatrix4(pm).project(camera))
         hud.label.style.maxWidth = `${0.4 * Math.hypot(x1 - x0, y1 - y0)}px`
         hud.label.style.transform = `translate3d(${x0}px, ${y0}px, 0) translateY(-100%)`
         const p = complete[s.hov!.j]
@@ -367,26 +342,33 @@ export function Wall() {
     }
     // readout (top right) follows the camera
     if (on && hud.readTop) {
-      const c = camera.position
-      const row = tiles.filter((t) => t.r <= Math.floor((ZC - c.z) / RP)).length
-      hud.readTop.textContent = `X ${fmt(c.x)}  Y ${fmt(c.y)}  Z ${fmt(c.z)}\nROW ${String(row).padStart(2, '0')}/${complete.length} · COL 0${c.x < 0 ? 1 : 2}/02 · ${(rig.t * LINE_LENGTH_M).toFixed(1)} M`
+      const c = camera.position, m = rig.t * L
+      const row = SLOTS.filter((x) => x.m <= m + 1).length
+      hud.readTop.textContent = `X ${fmt(c.x)}  Y ${fmt(c.y)}  Z ${fmt(c.z)}\nNO. ${String(row).padStart(2, '0')}/${String(complete.length).padStart(2, '0')} · ${m.toFixed(1)} M`
     }
   })
 
   return (
     <>
-      <group matrixAutoUpdate={false} matrix={WALL}>
-        {/* the gallery floor the easels stand on: Sun yellow, takes their shadows */}
-        <mesh geometry={gridGeo} position-y={-0.04} receiveShadow>
-          <meshStandardMaterial color={hex(SUN)} emissive={hex(SUN)} emissiveIntensity={0.08} roughness={0.85} />
-        </mesh>
-        {/* the posters carry their own name (tools/make-placeholders.mjs); hover adds the HTML label */}
-        {meshes.map((m) => <primitive key={m.uuid} object={m} />)}
-        {fill.map((m) => <primitive key={m.uuid} object={m} />)}
-        <primitive object={easels} />
-        {slots.map((m) => <primitive key={m.uuid} object={m} />)}
-        <mesh material={gridMat} position-y={-0.02} geometry={gridGeo} />
-      </group>
+      {/* the gallery floor: Sun yellow, takes the easels' shadows; its faint grid on top */}
+      <mesh geometry={floorGeo} receiveShadow>
+        <meshStandardMaterial color={hex(SUN)} emissive={hex(SUN)} emissiveIntensity={0.08} roughness={0.85} />
+      </mesh>
+      <mesh geometry={floorGeo} material={gridMat} position-y={0.002} />
+      {complete.map((p, j) => (
+        <group key={p.slug} ref={(g) => void (g && (groups.current[j] = g))}>
+          <mesh geometry={poolGeo} position={[0, 0.03, 1.2]} renderOrder={5}> {/* clear of the floor: mm offsets z-fight at 20 m */}
+            <meshBasicMaterial ref={(m) => void (m && (pools.current[j] = m))} color={PAPER} alphaMap={poolTex} transparent opacity={0.75} depthWrite={false} />
+          </mesh>
+          <mesh geometry={easelGeo} material={easelMat} castShadow receiveShadow raycast={() => {}} />
+          <primitive object={meshes[j]} />
+          <Text font={sora} fontSize={nameSize(p.name)} letterSpacing={-0.01} anchorX="center" anchorY="middle"
+            position={[0, 0.05, NAME_Z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={6}>
+            {p.name}
+            <meshBasicMaterial ref={(m) => void (m && (names.current[j] = m))} color={INK} transparent depthWrite={false} />
+          </Text>
+        </group>
+      ))}
       <primitive object={overlay} />
     </>
   )
