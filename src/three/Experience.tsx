@@ -62,7 +62,7 @@ export default function Experience() {
         <Hero />
         <StackTags />
         <ExperienceCards />
-        <Wall />
+        {!isMobile && <Wall />}
       </Suspense>
       <AboutBust />
       <CameraRig />

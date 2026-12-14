@@ -16,6 +16,7 @@ export const stations = [
 
 // shortcut: placeholder until the owner supplies the real address; the contact CTA mails and copies this.
 export const EMAIL = 'TODO_EMAIL'
+export const WORK_TITLE = 'Selected work'
 
 export const contact = {
   title: ['Got a product question?', "Let's ship the answer."],

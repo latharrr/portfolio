@@ -14,7 +14,7 @@ export function BottomBar() {
   const atStart = useStore((s) => s.progress < 0.02)
   const atEnd = useStore((s) => s.progress >= 0.97)
   return (
-    <footer className="foot chrome-fade" data-on={entered || undefined}>
+    <footer className="foot chrome-fade" data-on={entered || undefined} data-end={atEnd || undefined}>
       <Clock />
       <p className="hint" data-on={atStart || undefined} aria-hidden>
         {chrome.hint} <span>↓</span>

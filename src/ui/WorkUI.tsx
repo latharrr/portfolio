@@ -1,6 +1,7 @@
 import { CATEGORIES, ticker } from '../data/projects'
 import { useStore } from '../store/useStore'
 import { hud } from './hud'
+import { isMobile } from '../lib/device'
 
 const FILTERS = ['ALL', ...CATEGORIES] as const
 
@@ -11,13 +12,13 @@ export function WorkUI() {
   const filter = useStore((s) => s.workFilter)
   return (
     <>
-      <div className="work-filter" role="tablist" aria-label="Filter projects" data-on={on || undefined} style={{ '--c': 'var(--fg)' } as React.CSSProperties}>
+      {!isMobile && <div className="work-filter" role="tablist" aria-label="Filter projects" data-on={on || undefined} style={{ '--c': 'var(--fg)' } as React.CSSProperties}>
         {FILTERS.map((f) => (
           <button key={f} role="tab" className="chip" aria-selected={filter === f} tabIndex={on ? 0 : -1} onClick={() => useStore.setState({ workFilter: f })}>
             {f}
           </button>
         ))}
-      </div>
+      </div>}
       <p className="readout tr" data-on={on || undefined} aria-hidden ref={(e) => void (hud.readTop = e)} />
       <p className="tile-label" aria-hidden ref={(e) => void (hud.label = e)} />
       <div className="ticker" data-on={tick || undefined}>

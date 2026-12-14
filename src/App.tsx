@@ -9,7 +9,7 @@ import { HeroCopy } from './ui/HeroCopy'
 import { Stations } from './ui/Stations'
 import { WorkUI } from './ui/WorkUI'
 import { enterSite } from './lib/lenis'
-import { webgl } from './lib/device'
+import { isMobile, lite } from './lib/device'
 import { useStore } from './store/useStore'
 
 const Experience = lazy(() => import('./three/Experience'))
@@ -18,17 +18,17 @@ const CaseStudy = lazy(() => import('./ui/CaseStudy'))
 export default function App() {
   const caseOpen = useStore((s) => !!s.caseSlug)
   const stage = useRef<HTMLDivElement>(null)
-  const [booting, setBooting] = useState(webgl)
-  // No WebGL: no loader, no 3D; the station sections become a plain scrolling page (styles.css, html.no-webgl).
+  const [booting, setBooting] = useState(!lite)
+  // Lite (no WebGL / low GPU / reduced motion): no loader, no 3D; the stations become a plain scrolling page (styles.css, html.no-webgl).
   useEffect(() => {
-    if (webgl) return
+    if (!lite) return
     document.documentElement.classList.add('no-webgl')
     useStore.setState({ entered: true, sceneReady: true })
     enterSite()
   }, [])
   return (
     <>
-      {webgl && (
+      {!lite && (
         <div className="stage" ref={stage}>
           <Suspense fallback={null}>
             <Experience />
@@ -37,7 +37,7 @@ export default function App() {
       )}
       <HeroCopy />
       <Stations />
-      {webgl && <WorkUI />}
+      {!lite && <WorkUI />}
       <TopBar />
       <DistanceMeter />
       <BottomBar />

@@ -4,7 +4,7 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { WORK_LAND, stations } from '../data/content'
 import { useStore } from '../store/useStore'
-import { webgl } from './device'
+import { isMobile, lite } from './device'
 import { enterDeep } from './route'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -12,7 +12,7 @@ history.scrollRestoration = 'manual' // the walk always starts at the entrance
 
 // Created stopped: the 900vh spacer isn't rendered yet, so limit is 0 until enterSite() re-measures.
 // With WebGL, Lenis runs raw (lerp 1): the walk spring below is the one smoothing layer. The no-WebGL page keeps the 0.1 glide.
-export const lenis = new Lenis({ lerp: webgl ? 1 : 0.1 })
+export const lenis = new Lenis({ lerp: lite ? 0.1 : 1 })
 lenis.stop()
 lenis.on('scroll', () => ScrollTrigger.update())
 
@@ -72,7 +72,7 @@ const expoInOut = gsap.parseEase('expo.inOut')
 export const scrollToStation = (i: number) =>
   document.documentElement.classList.contains('no-webgl')
     ? lenis.scrollTo(i ? '#' + stations[i].id : 0, { duration: 1.2 })
-    : lenis.scrollTo(i ? Math.ceil(toS(i === 4 ? WORK_LAND : i === 5 ? 1 : stations[i].start) * lenis.limit) + 1 : 0, { duration: 1.8, easing: expoInOut })
+    : lenis.scrollTo(i ? Math.ceil(toS(i === 4 ? (isMobile ? stations[4].start : WORK_LAND) : i === 5 ? 1 : stations[i].start) * lenis.limit) + 1 : 0, { duration: 1.8, easing: expoInOut })
 // Footer "Back to top": the camera flies the whole line back in 2.5 s.
 export const backToTop = () => lenis.scrollTo(0, { duration: document.documentElement.classList.contains('no-webgl') ? 1.2 : 2.5, easing: expoInOut })
 
