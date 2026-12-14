@@ -127,10 +127,21 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
     else if (ready) (enterBtn.current?.focus({ preventScroll: true }), window.focus())
   }, [ready, skip]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Focus on mount too, so the first keypress in a fresh tab reaches the page.
+  // The app behind the loader is inert until the loader unmounts, so the dialog is the only focusable region
+  // (otherwise the hidden name link took focus and swallowed Enter). Focus ENTER on mount and pull it back if it strays.
   useEffect(() => {
+    // only touch siblings not already aria-hidden, so cleanup can't strip a hidden state some component set itself
+    const shell = [...root.current!.parentElement!.children].filter((n): n is HTMLElement => n !== root.current && n instanceof HTMLElement && !n.hasAttribute('aria-hidden'))
+    for (const n of shell) (n.inert = true, n.setAttribute('aria-hidden', 'true'))
+    const pin = () => !leavingRef.current && document.activeElement !== enterBtn.current && enterBtn.current?.focus({ preventScroll: true })
     window.focus()
-    enterBtn.current?.focus({ preventScroll: true })
+    pin()
+    const onFocusOut = () => requestAnimationFrame(pin) // also catches a click on the backdrop blurring to <body>
+    document.addEventListener('focusout', onFocusOut)
+    return () => {
+      document.removeEventListener('focusout', onFocusOut)
+      for (const n of shell) (n.inert = false, n.removeAttribute('aria-hidden'))
+    }
   }, [])
 
   onBootKey = (e: KeyboardEvent) => {

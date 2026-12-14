@@ -57,18 +57,36 @@ function fitBust(aspect: number, fov: number) {
   if (import.meta.env.DEV) console.info(`[about] bust head top at ${(50 - 50 * best.top).toFixed(1)}% of the frame, aspect ${aspect.toFixed(2)}`)
   return best
 }
+// The camera's heading on the floor plane, and the point under it.
+const camYaw = (c: THREE.Object3D) => {
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion)
+  return Math.atan2(f.x, f.z)
+}
+// The bust walks with the camera through ABOUT (p 0.10 to ~0.205), holding its landing-fit screen spot: its offset is
+// kept in the settled camera's floor frame. Outside that span it stands still, so it is approached and left behind.
+const BUST_END = 0.205 * L
+const poseCam = new THREE.PerspectiveCamera()
 export function AboutBust() {
   const g = useRef<THREE.Group>(null!)
   const bust = useRef<THREE.Group>(null!)
   const { aspect, fov } = useThree((s) => ({ aspect: s.size.width / s.size.height, fov: (s.camera as THREE.PerspectiveCamera).fov }), shallow)
-  const { at, yaw } = useMemo(() => fitBust(aspect, fov), [aspect, fov])
+  const rel = useMemo(() => {
+    const { at, yaw } = fitBust(aspect, fov)
+    const land = poseAt(stations[1].start, poseCam)
+    const ly = camYaw(land)
+    return { off: at.clone().sub(land.position).setY(0).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -ly), turn: yaw - ly }
+  }, [aspect, fov])
   useFrame(({ clock }) => {
     const m = camM()
-    g.current.visible = m > M(1) - 40 && m < M(2) + 2
-    if (g.current.visible) bust.current.rotation.y = Math.sin(clock.elapsedTime * 0.35) * THREE.MathUtils.degToRad(20) // ±20° only
+    g.current.visible = m > M(1) - 40 && m < BUST_END + 25
+    if (!g.current.visible) return
+    const c = poseAt(THREE.MathUtils.clamp(m, M(1), BUST_END) / L, poseCam), y = camYaw(c)
+    g.current.position.copy(rel.off).applyAxisAngle(THREE.Object3D.DEFAULT_UP, y).add(c.position).setY(0)
+    g.current.rotation.y = y + rel.turn
+    bust.current.rotation.y = Math.sin(clock.elapsedTime * 0.2) * THREE.MathUtils.degToRad(20) // slow, ±20° only
   })
   return (
-    <group ref={g} position={[at.x, 0, at.z]} rotation-y={yaw}>
+    <group ref={g}>
       <group ref={bust} position-y={PLINTH_H}>
         <RoundedBox args={[1.1, 0.42, 0.55]} radius={0.16} smoothness={4} position-y={0.21} material={cobaltMat} castShadow receiveShadow />
         <mesh position-y={0.5} material={cobaltMat} castShadow receiveShadow>

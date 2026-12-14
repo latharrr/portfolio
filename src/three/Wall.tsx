@@ -18,8 +18,8 @@ import { COBALT, INK, PAPER, SUN, hex } from '../styles/palette'
 // WORK hall: a curated show. Each complete project stands alone on a large Ink easel, alternating right and left of the
 // walk, one hero per frame: easel k is placed where the settled camera at its hero metre (landing + k × WORK_PITCH) frames
 // it in its side third. A pool of light on the floor and the project name in Ink type in front of each. Nothing between.
-const TW = 2.4 // poster, m
-const TH = 1.5
+const TW = 3.84 // poster, m (1.6× the first cut, so the hero easel fills ~45% of the frame)
+const TH = 2.4
 const MAT = 0.06 // white mount
 const FR = 0.04 // Ink frame edge
 const LEAN = THREE.MathUtils.degToRad(18) // the poster leans back on its easel, square to the 20°-pitched hall camera
@@ -29,42 +29,47 @@ const Y = 0.02 // the yellow gallery floor over the hall floor
 const L = LINE_LENGTH_M
 const LAND_M = WORK_LAND * L
 const IN = [stations[4].start + 0.005, stations[5].start + 0.01]
-const NAME_Z = 1.4 // the floor name's centre, in front of the easel
-const nameSize = (name: string) => Math.min(0.5, 3.4 / (name.length * 0.6)) // Sora 800 ≈ 0.6 em a glyph: at most ~3.4 m long
+const NAME_Z = 1.0 // the floor name's centre, in front of the easel
+const NAME_W = 3.6 // m, longest floor name: no wider than the poster
+const nameSize = (name: string) => Math.min(0.8, NAME_W / (name.length * 0.6)) // Sora 800 ≈ 0.6 em a glyph
 
 // Slot k: easel base (floor) and yaw. Searched against the settled camera at the hero metre (16:9, fov 50): the poster
-// centre in the right (even k) or left third, a touch below the horizon, its corners and floor name all in frame,
-// inside the hall. The easel turns to face that camera.
-type Slot = { pos: THREE.Vector3; yaw: number; m: number }
+// on the right (even k) or left, as wide as ~45% of the frame, a touch below the horizon, its corners and floor name all
+// in frame, inside the hall. The easel turns to face that camera. Solved at 16:10 (the narrowest common desktop frame).
+// A whole 3.84 m poster 3.5 m off the walk tops out near a third of the frame, so the search lets it come in to 2.6 m
+// (its ledge still 0.5 m clear of the runner) and takes the widest framing.
+type Slot = { pos: THREE.Vector3; yaw: number; m: number; w?: number; s?: number }
 const SLOTS: Slot[] = complete.map((_, k) => {
   const m = LAND_M + k * WORK_PITCH, side = k % 2 ? -1 : 1
-  const cam = poseAt(m / L, new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 200))
+  const cam = poseAt(m / L, new THREE.PerspectiveCamera(50, 16 / 10, 0.1, 200))
   cam.updateMatrixWorld()
   const fwd = cam.getWorldDirection(new THREE.Vector3()).setY(0).normalize()
   const right = new THREE.Vector3(-fwd.z, 0, fwd.x)
   const e = new THREE.Object3D(), v = new THREE.Vector3()
   let best: Slot = { pos: new THREE.Vector3(), yaw: 0, m }, err = Infinity
-  for (let d = 6; d <= 14; d += 0.25)
-    for (let s = 0.5; s <= 7; s += 0.25) {
+  for (let d = 3; d <= 14; d += 0.1)
+    for (let s = 2.6; s <= 4.5; s += 0.1) {
       e.position.copy(cam.position).setY(0).addScaledVector(fwd, d).addScaledVector(right, side * s)
       if (Math.abs(e.position.x) > 8.5) continue // the hall walls stand at ±11 m
       e.rotation.set(0, Math.atan2(cam.position.x - e.position.x, cam.position.z - e.position.z), 0)
       e.updateMatrixWorld()
       const c = v.copy(PC).applyMatrix4(e.matrixWorld).project(cam)
       const [cx, cy] = [c.x, c.y]
-      let fits = true
+      let fits = true, x0 = 1, x1 = -1
       for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         const q = v.set((x * TW) / 2, 0, 0).add(PC).add(new THREE.Vector3(0, (y * TH) / 2 * Math.cos(LEAN), -(y * TH) / 2 * Math.sin(LEAN))).applyMatrix4(e.matrixWorld).project(cam)
         fits &&= Math.abs(q.x) < 0.92 && Math.abs(q.y) < 0.8
+        ;(x0 = Math.min(x0, q.x)), (x1 = Math.max(x1, q.x))
       }
-      for (const x of [-1.7, 1.7]) { // the floor name's ends, too
-        const q = v.set(x, 0, NAME_Z + 0.3).applyMatrix4(e.matrixWorld).project(cam)
+      for (const x of [-NAME_W / 2, NAME_W / 2]) { // the floor name's ends, too
+        const q = v.set(x, 0, NAME_Z + 0.45).applyMatrix4(e.matrixWorld).project(cam)
         fits &&= Math.abs(q.x) < 0.92 && q.y > -0.78
       }
-      const er = Math.abs(cx - side * 0.36) + Math.abs(cy + 0.05) - 0.02 * (TW / 2 / Math.max(0.1, d)) + (fits ? 0 : 10)
-      if (er < err) (err = er), (best = { pos: e.position.clone(), yaw: e.rotation.y, m })
+      const er = 4 * Math.abs((x1 - x0) / 2 - 0.45) + 0.1 * Math.abs(s - 3.5) + 0.5 * Math.abs(cy + 0.05) + (side * cx < 0.1 ? 10 : 0) + (fits ? 0 : 10)
+      if (er < err) (err = er), (best = { pos: e.position.clone(), yaw: e.rotation.y, m, w: (x1 - x0) / 2, s })
     }
   console.assert(err < 10, `WORK easel ${k} cannot be framed at its hero metre`)
+  if (import.meta.env.DEV) console.info(`[work] easel ${k}: ${Math.round(100 * best.w!)}% of the frame wide, ${best.s!.toFixed(1)} m off the walk`)
   return best
 })
 
@@ -111,7 +116,7 @@ const poolTex = (() => {
   g.fillRect(0, 0, 256, 256)
   return new THREE.CanvasTexture(c)
 })()
-const poolGeo = new THREE.PlaneGeometry(6, 5).rotateX(-Math.PI / 2)
+const poolGeo = new THREE.PlaneGeometry(9.6, 8).rotateX(-Math.PI / 2)
 
 // Easel (Ink), in easel space (+z faces the camera): a ledge under the poster, two legs leaning back with it, a back strut.
 const easelGeo = (() => {
@@ -159,7 +164,6 @@ function vid(slug: string) {
   return x
 }
 
-const PAD = 0.14 // hover-label inset from the poster edge, m
 const ptr = { x: 0, y: 0, free: false }
 const ndc = new THREE.Vector2()
 const ray = new THREE.Raycaster()
@@ -324,17 +328,21 @@ export function Wall() {
       overlay.children[0].visible = s.flip.v === 0 // the mount (and its shadow) stays on the easel during the FLIP
     }
 
-    // hover label: a poster caption inside the lifted poster's bottom-left corner, at most 40% of its on-screen width
+    // hover label: under the easel's base (the lowest projected point of its feet and poster), left-aligned with the
+    // poster, never over it; at most 40% of the poster's on-screen width
     if (hud.label) {
       const show = s.hov && s.h > 0.05 && !s.from
       hud.label.style.opacity = show ? String(s.h) : '0'
       if (show) {
         const px = (q: THREE.Vector3) => [((q.x + 1) / 2) * innerWidth, ((1 - q.y) / 2) * innerHeight]
-        const pm = meshes[s.hov!.j].matrixWorld, z = 0.15 * s.h + 0.01
-        const [x0, y0] = px(P.set(-TW / 2 + PAD, -TH / 2 + PAD, z).applyMatrix4(pm).project(camera))
-        const [x1, y1] = px(P.set(TW / 2 - PAD, -TH / 2 + PAD, z).applyMatrix4(pm).project(camera))
-        hud.label.style.maxWidth = `${0.4 * Math.hypot(x1 - x0, y1 - y0)}px`
-        hud.label.style.transform = `translate3d(${x0}px, ${y0}px, 0) translateY(-100%)`
+        const pm = meshes[s.hov!.j].matrixWorld, em = meshes[s.hov!.j].parent!.matrixWorld
+        let x0 = Infinity, x1 = -Infinity, yb = -Infinity
+        for (const [x, y, z, m] of [[-TW / 2, -TH / 2, 0, pm], [TW / 2, -TH / 2, 0, pm], [-TW / 2 - 0.2, 0, 0.1, em], [TW / 2 + 0.2, 0, 0.1, em]] as const) {
+          const [sx, sy] = px(P.set(x, y, z).applyMatrix4(m).project(camera))
+          ;(x0 = Math.min(x0, sx)), (x1 = Math.max(x1, sx)), (yb = Math.max(yb, sy))
+        }
+        hud.label.style.maxWidth = `${0.4 * (x1 - x0)}px`
+        hud.label.style.transform = `translate3d(${Math.max(16, x0)}px, ${Math.min(yb + 12, innerHeight - 120)}px, 0)`
         const p = complete[s.hov!.j]
         const text = `${p.name}\n${catLine(p)}`
         if (hud.label.textContent !== text) hud.label.textContent = text
