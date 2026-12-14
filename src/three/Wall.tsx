@@ -13,6 +13,7 @@ import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { hud } from '../ui/hud'
 import { lineAt, rig } from './CameraRig'
+import { T } from '../styles/tokens'
 
 // WORK wall: one plane tilted 12° side to side under the camera's S-bend. The 14 projects sit once each in a 7-row × 2-col
 // core block whose first row is 3 m ahead of the WORK landing (WORK_LAND); the rest of the hall is filler: blurred,
@@ -24,11 +25,13 @@ const TH = 2.0
 const GAP = 0.5
 const CP = TW + GAP // column pitch
 const RP = TH + GAP // row pitch
-const CORE_ROWS = 7
+// one titled print every 2nd row, alternating the two middle columns, rows −3…23: every WORK frame (p 0.56–0.82)
+// has ≥ 3 titled prints in front of the camera instead of a filler-only stretch
+const CORE_R0 = -3
 const COLS = isMobile ? 2 : 6 // the core is the middle two
 const TILT = THREE.MathUtils.degToRad(12)
 const Y = 1.4
-const [M0, M1] = [171, 234] // line metres: the filler starts past the WORK floor label and ends short of CONTACT
+const [M0, M1] = [171, 250] // line metres: the filler starts past the WORK floor label and runs under the CONTACT approach (the wall hides at IN[1])
 const v = new THREE.Vector3()
 const z0 = lineAt(M0 / LINE_LENGTH_M, v).z
 const z1 = lineAt(M1 / LINE_LENGTH_M, v).z
@@ -42,13 +45,14 @@ const IN = [stations[4].start + 0.005, stations[5].start + 0.01]
 type Tile = { j: number; r: number; c: number; local: THREE.Vector3; world: THREE.Vector3 }
 const at = (r: number, c: number) => new THREE.Vector3((c - (COLS - 1) / 2) * CP, 0, -TH / 2 - r * RP)
 const tiles: Tile[] = projects.map((_, j) => {
-  const r = Math.floor(j / 2), c = (COLS / 2 - 1) + (j % 2), local = at(r, c)
+  const r = CORE_R0 + 2 * j, c = (COLS / 2 - 1) + ((j + 1) % 2), local = at(r, c) // phase puts 3 prints in the WORK_LAND close-up
   return { j, r, c, local, world: local.clone().applyMatrix4(WALL) }
 })
+const core = new Set(tiles.map((t) => `${t.r}:${t.c}`))
 const filler: THREE.Vector3[][] = projects.map(() => [])
 for (let r = R0, k = 0; r <= R1; r++)
-  for (let c = 0; c < COLS; c++) if (!(r >= 0 && r < CORE_ROWS && Math.abs(c - (COLS - 1) / 2) < 1)) filler[(k += 5) % projects.length].push(at(r, c))
-console.assert(new Set(tiles.map((t) => t.j)).size === projects.length && tiles.length === CORE_ROWS * 2, 'core: each project exactly once')
+  for (let c = 0; c < COLS; c++) if (!core.has(`${r}:${c}`)) filler[(k += 5) % projects.length].push(at(r, c))
+console.assert(new Set(tiles.map((t) => t.j)).size === projects.length && tiles.every((t) => t.r >= R0 && t.r <= R1), 'core: each project exactly once, inside the hall')
 
 const PAD = 0.14 // caption inset from the tile edge, m
 const gridGeo = new THREE.PlaneGeometry(COLS * CP, (R1 - R0 + 1) * RP + 40).rotateX(-Math.PI / 2).translate(0, 0, -(R0 + R1 + 1) * RP / 2 + GAP / 2)
@@ -58,10 +62,10 @@ const ray = new THREE.Raycaster()
 const fmt = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(2).padStart(6, '0')
 const matches = (j: number, f: string) => f === 'ALL' || (projects[j].cats as string[]).includes(f)
 
+const MAT = 0.06 // white mount around each print, m (2 cm vanishes on a 3.2 m print at this distance)
 const gridMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
-  blending: THREE.AdditiveBlending,
   uniforms: { uCam: { value: new THREE.Vector3() }, uCell: { value: new THREE.Vector2(CP, RP) }, uOff: { value: new THREE.Vector2(COLS % 2 ? 0.5 : 0, GAP / 2 / RP) } },
   vertexShader: /* glsl */ `
     varying vec2 vLocal; varying vec3 vWorld;
@@ -75,7 +79,7 @@ const gridMat = new THREE.ShaderMaterial({
       vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q);
       float line = 1.0 - min(min(g.x, g.y), 1.0);
       float fade = 1.0 - smoothstep(4.0, 34.0, distance(vWorld, uCam));
-      gl_FragColor = vec4(vec3(0.9) * line * fade * 0.22, 1.0);
+      gl_FragColor = vec4(vec3(0.0), line * fade * 0.06);
     }`,
 })
 
@@ -95,22 +99,11 @@ const fillerMat = (map: THREE.Texture) => new THREE.ShaderMaterial({
     }`,
 })
 
-// Hover/FLIP tile: the poster (or its playing video) with a white edge glow and an RGB split on this tile only.
-const overlayMat = new THREE.ShaderMaterial({
-  uniforms: { map: { value: null as THREE.Texture | null }, uHover: { value: 0 }, uGlow: { value: 0 } },
-  vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D map; uniform float uHover; uniform float uGlow; varying vec2 vUv;
-    void main() {
-      float s = 0.006 * uHover;
-      vec3 c = vec3(texture2D(map, vUv + vec2(s, 0.0)).r, texture2D(map, vUv).g, texture2D(map, vUv - vec2(s, 0.0)).b);
-      vec2 e = min(vUv, 1.0 - vUv) * vec2(${TW.toFixed(2)}, ${TH.toFixed(2)}); // metres to the nearest edge
-      float edge = min(e.x, e.y);
-      c += vec3(1.0) * uGlow * ((1.0 - smoothstep(0.0, 0.035, edge)) * 1.6 + (1.0 - smoothstep(0.0, 0.22, edge)) * 0.25);
-      gl_FragColor = vec4(c, 1.0);
-      #include <colorspace_fragment>
-    }`,
-})
+// Hover/FLIP tile: the print (or its playing video) in its white mount, lifted off the wall; its shadow grows with the lift.
+const overlayMat = new THREE.MeshBasicMaterial({ map: null })
+const mountGeo = new THREE.BoxGeometry(TW + 2 * MAT, 0.03, TH + 2 * MAT).translate(0, -0.016, 0)
+const mountMat = new THREE.MeshStandardMaterial({ color: '#F7F6F3', roughness: 0.85 })
+const labelMat = new THREE.MeshBasicMaterial({ color: '#ffffff' })
 
 type Vid = { el: HTMLVideoElement; tex: THREE.VideoTexture }
 const vids = new Map<string, Vid>()
@@ -134,8 +127,12 @@ export function Wall() {
     return projects.map((_, j) => {
       posters[j].colorSpace = THREE.SRGBColorSpace
       posters[j].anisotropy = 8
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: posters[j], color: new THREE.Color(0.85, 0.85, 0.85), transparent: true }))
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: posters[j], color: new THREE.Color(0.92, 0.92, 0.92), transparent: true }))
       m.position.copy(tiles[j].local)
+      const mount = new THREE.Mesh(mountGeo, mountMat)
+      mount.castShadow = mount.receiveShadow = true
+      mount.raycast = () => {}
+      m.add(mount)
       m.userData.j = j
       return m
     })
@@ -151,7 +148,7 @@ export function Wall() {
   }, [posters])
   const slots = useMemo(
     () => Array.from({ length: 3 }, () => {
-      const m = new THREE.Mesh(meshes[0].geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.85, 0.85) }))
+      const m = new THREE.Mesh(meshes[0].geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.92, 0.92, 0.92) }))
       m.visible = false
       return Object.assign(m, { tile: null as Tile | null })
     }),
@@ -159,6 +156,9 @@ export function Wall() {
   )
   const overlay = useMemo(() => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), overlayMat)
+    const mount = new THREE.Mesh(new THREE.BoxGeometry(TW + 2 * MAT, TH + 2 * MAT, 0.03).translate(0, 0, -0.016), mountMat)
+    mount.castShadow = true
+    m.add(mount)
     m.visible = false
     m.renderOrder = 10
     return m
@@ -189,7 +189,8 @@ export function Wall() {
       s.hit = null
       s.h = 1
       useStore.setState({ cursor: '' })
-      overlayMat.uniforms.map.value = mapFor(t)
+      overlayMat.map = mapFor(t)
+      overlayMat.needsUpdate = true
       gsap.to(s.flip, { v: 1, duration: 0.8, ease: 'expo.inOut', overwrite: true })
       openCase(projects[t.j].slug, true)
     }
@@ -229,6 +230,8 @@ export function Wall() {
       ;(m.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.85 * s.k[j]
       m.position.y = -0.3 * (1 - s.k[j])
       caps[j]?.forEach((c) => ((c as unknown as { fillOpacity: number }).fillOpacity = 0.15 + 0.85 * s.k[j]))
+      m.children[0].visible = s.k[j] > 0.3 // mount
+      if (caps[j][2]) caps[j][2].visible = s.k[j] > 0.3 // label card
     })
 
     // videos: the 3 nearest matching tiles within 12 m play their loop; every other video pauses
@@ -254,7 +257,7 @@ export function Wall() {
     // hover: raycast the stored pointer every frame, so scrolling under a still pointer updates it too
     const hit = !s.from && on && ptr.free && !st.caseSlug ? pick(ptr.x, ptr.y) : null
     if (!s.from && hit !== s.hit) {
-      if (hit && hit !== s.hov) (s.h = 0), (overlayMat.uniforms.map.value = mapFor(hit))
+      if (hit && hit !== s.hov) (s.h = 0), (overlayMat.map = mapFor(hit)), (overlayMat.needsUpdate = true)
       s.hov = (s.hit = hit) ?? s.hov // keep the last tile while its lift fades out
       useStore.setState({ cursor: hit ? 'VIEW' : '' })
     }
@@ -275,9 +278,8 @@ export function Wall() {
         overlay.quaternion.slerp(Q.copy(camera.quaternion), s.flip.v)
         overlay.scale.setScalar(THREE.MathUtils.lerp(1.02, Math.max((vh * camera.aspect) / TW, vh / TH), s.flip.v))
       }
-      overlayMat.uniforms.uHover.value = s.h * (1 - s.flip.v)
-      overlayMat.uniforms.uGlow.value = s.h * (1 - s.flip.v)
       overlayMat.depthTest = s.flip.v === 0
+      overlay.children[0].visible = s.flip.v === 0 // the mount (and its shadow) stays on the wall during the FLIP
     }
 
     // hover label: a poster caption inside the lifted tile's bottom-left corner, at most 40% of its on-screen width
@@ -298,23 +300,37 @@ export function Wall() {
     // readout (top right) follows the camera
     if (on && hud.readTop) {
       const c = camera.position
-      const row = THREE.MathUtils.clamp(Math.floor((ZC - c.z) / RP) + 1, 0, CORE_ROWS)
-      hud.readTop.textContent = `X ${fmt(c.x)}  Y ${fmt(c.y)}  Z ${fmt(c.z)}\nROW ${String(row).padStart(2, '0')}/0${CORE_ROWS} · COL 0${c.x < 0 ? 1 : 2}/02 · ${(rig.t * LINE_LENGTH_M).toFixed(1)} M`
+      const row = tiles.filter((t) => t.r <= Math.floor((ZC - c.z) / RP)).length
+      hud.readTop.textContent = `X ${fmt(c.x)}  Y ${fmt(c.y)}  Z ${fmt(c.z)}\nROW ${String(row).padStart(2, '0')}/${projects.length} · COL 0${c.x < 0 ? 1 : 2}/02 · ${(rig.t * LINE_LENGTH_M).toFixed(1)} M`
     }
   })
 
   return (
     <>
       <group matrixAutoUpdate={false} matrix={WALL}>
+        {/* the gallery wall the prints hang on: light grey, takes their shadows */}
+        <mesh geometry={gridGeo} position-y={-0.04} receiveShadow>
+          <meshStandardMaterial color="#E6E8EB" roughness={0.9} />
+        </mesh>
         {meshes.map((m, j) => (
           <primitive key={m.uuid} object={m}>
             {/* poster caption: bottom-left inside the tile, ≤ 40% of its width */}
             <group position={[-TW / 2 + PAD, 0.01, TH / 2 - PAD]} rotation-x={-Math.PI / 2}>
-              <Text ref={(o: THREE.Object3D | null) => void (o && (caps[j][0] = o).layers.set(CAPTION_LAYER))} font={sora} fontSize={0.15} lineHeight={1.05} maxWidth={0.4 * TW} anchorX="left" anchorY="bottom" color="#e8e8e8" outlineBlur={0.05} outlineColor="#000" outlineOpacity={0.45}
-                onSync={(m: { textRenderInfo?: { blockBounds: number[] } }) => caps[j][1]?.position.setY((m.textRenderInfo?.blockBounds[3] ?? 0.16) + 0.05)}>
+              {/* label card, sized to the caption in onSync */}
+              <mesh ref={(o: THREE.Mesh | null) => void (o && (caps[j][2] = o).layers.set(CAPTION_LAYER))} material={labelMat} position-z={-0.002}>
+                <planeGeometry args={[1, 1]} />
+              </mesh>
+              <Text ref={(o: THREE.Object3D | null) => void (o && (caps[j][0] = o).layers.set(CAPTION_LAYER))} font={sora} fontSize={0.15} lineHeight={1.05} maxWidth={0.4 * TW} anchorX="left" anchorY="bottom" color={T.ink}
+                onSync={(m: { textRenderInfo?: { blockBounds: number[] } }) => {
+                  const b = m.textRenderInfo?.blockBounds ?? [0, 0, 0.4 * TW, 0.16]
+                  const top = b[3] + 0.05 + 0.08 // title, gap, sub line
+                  caps[j][1]?.position.setY(b[3] + 0.05)
+                  const l = caps[j][2]
+                  if (l) (l.scale.set(Math.max(b[2], 0.9) + 0.16, top + 0.16, 1), l.position.set((Math.max(b[2], 0.9) + 0.16) / 2 - 0.08, top / 2, -0.002))
+                }}>
                 {projects[j].name}
               </Text>
-              <Text ref={(o: THREE.Object3D | null) => void (o && (caps[j][1] = o).layers.set(CAPTION_LAYER))} font={plex} fontSize={0.07} letterSpacing={0.08} maxWidth={0.4 * TW} anchorX="left" anchorY="bottom" color="#e8e8e8" outlineBlur={0.04} outlineColor="#000" outlineOpacity={0.45}>
+              <Text ref={(o: THREE.Object3D | null) => void (o && (caps[j][1] = o).layers.set(CAPTION_LAYER))} font={plex} fontSize={0.07} letterSpacing={0.08} maxWidth={0.4 * TW} anchorX="left" anchorY="bottom" color={T.secondary}>
                 {`05.${String(j + 1).padStart(2, '0')} · ${catLine(projects[j])}`}
               </Text>
             </group>

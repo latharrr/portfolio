@@ -1,24 +1,28 @@
 import * as THREE from 'three'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Billboard, RoundedBox } from '@react-three/drei'
+import { Billboard, RoundedBox, Text } from '@react-three/drei'
+import plex from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff?url'
 import gsap from 'gsap'
 import { CRATE, CRATE_SIZE as S, CRATE_YAW, END_DIR, rig } from './CameraRig'
 import { useStore } from '../store/useStore'
 import { sfx } from '../lib/sound'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
+import { T } from '../styles/tokens'
 
-// Finale: dark metal crate, green seams, lid ajar with warm light. At p ≥ 0.97 it ships: the lid lifts and tips back,
-// the light shaft rises, 300 sparks burst and drift, a green ✓ rises and pulses. Scrolling back reverses it.
+// Finale: pale birch crate with a navy "SHIPPED 2026" stencil, lid ajar with warm light. At p ≥ 0.97 it ships: the lid
+// lifts and tips back, the warm shaft rises, 300 motes of warm-grey dust lift and drift, a solid navy ✓ rises.
+// Scrolling back reverses it.
 const OPEN_AT = 0.97
 const BODY_H = S * 0.84
 const GAP = 0.14 // lid lift: the warm light escapes through this
 const BACK = CRATE.clone().addScaledVector(END_DIR, 1.8).setY(S + 1.6)
-const metal = new THREE.MeshStandardMaterial({ color: '#14171f', roughness: 0.4, metalness: 0.85, envMapIntensity: 1.4 })
-const seam = new THREE.MeshBasicMaterial({ color: new THREE.Color('#7cff4f').multiplyScalar(2.2), toneMapped: false })
+const metal = new THREE.MeshStandardMaterial({ color: '#EDE3D2', roughness: 0.6 }) // birch
+const seam = new THREE.MeshStandardMaterial({ color: '#D6C7AE', roughness: 0.75 }) // plank bands
 // Glow kept to ≤ 1.5× white (half the old 3×), so with the finale bloom threshold (Effects.tsx) it never clips.
 const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb86b').multiplyScalar(1.5), toneMapped: false })
-const tick = new THREE.MeshBasicMaterial({ color: new THREE.Color('#7cff4f').multiplyScalar(1.4), toneMapped: false, transparent: true, opacity: 0 })
+// navy self-light keeps the mark navy under the golden-hour key and the warm spill (lit alone it reads brown)
+const tick = new THREE.MeshStandardMaterial({ color: '#05070d', emissive: T.navy, emissiveIntensity: 1.4, roughness: 0.5, transparent: true, opacity: 0 })
 
 // Light shaft rising out of the gap: bright at the lid, gone at the top, soft where seen edge-on.
 const spill = new THREE.ShaderMaterial({
@@ -41,7 +45,7 @@ const spill = new THREE.ShaderMaterial({
 })
 const shaftGeo = new THREE.CylinderGeometry(S * 0.85, S * 0.62, 1.6, 32, 1, true).translate(0, 0.8, 0) // grows up from the lid
 
-// 300 sparks: burst up and out with uBurst (0→1), then drift on uTime. Additive, size-attenuated.
+// 300 dust motes: burst up and out with uBurst (0→1), then drift on uTime. Warm grey, normal blending, size-attenuated.
 const N = 300
 const sparkGeo = (() => {
   const g = new THREE.BufferGeometry()
@@ -51,9 +55,9 @@ const sparkGeo = (() => {
   return g
 })()
 const sparks = new THREE.ShaderMaterial({
-  uniforms: { uBurst: { value: 0 }, uTime: { value: 0 } },
+  uniforms: { uBurst: { value: 0 }, uTime: { value: 0 }, uDust: { value: new THREE.Color(T.dust) } },
   vertexShader: /* glsl */ `
-    attribute vec4 aR; uniform float uBurst; uniform float uTime; varying float vA; varying float vG;
+    attribute vec4 aR; uniform float uBurst; uniform float uTime; varying float vA;
     void main() {
       float a = aR.x * 6.2832, r = 0.15 + aR.y * 0.9, h = 0.6 + aR.z * 2.6;
       float b = 1.0 - pow(1.0 - uBurst, 3.0);
@@ -63,19 +67,17 @@ const sparks = new THREE.ShaderMaterial({
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
       gl_PointSize = (2.0 + aR.w * 3.0) * 6.0 / -mv.z;
       vA = smoothstep(0.0, 0.08, uBurst) * (0.35 + 0.65 * aR.z) * (1.0 - 0.5 * smoothstep(0.6, 1.0, uBurst));
-      vG = step(0.8, aR.y);
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: /* glsl */ `
-    varying float vA; varying float vG;
+    uniform vec3 uDust; varying float vA;
     void main() {
       float d = length(gl_PointCoord - 0.5);
-      vec3 c = mix(vec3(1.0, 0.72, 0.42), vec3(0.49, 1.0, 0.31), vG);
-      gl_FragColor = vec4(c * vA * smoothstep(0.5, 0.1, d), 1.0);
+      gl_FragColor = vec4(uDust, 0.7 * vA * smoothstep(0.5, 0.1, d));
+      #include <colorspace_fragment>
     }`,
   transparent: true,
   depthWrite: false,
-  blending: THREE.AdditiveBlending,
 })
 
 // ✓ as a tube along two strokes (no loaded font carries the glyph).
@@ -84,7 +86,7 @@ const checkGeo = (() => {
   const [a, b, c] = [new THREE.Vector3(-0.24, 0.02, 0), new THREE.Vector3(-0.07, -0.16, 0), new THREE.Vector3(0.26, 0.22, 0)]
   path.add(new THREE.LineCurve3(a, b))
   path.add(new THREE.LineCurve3(b, c))
-  return new THREE.TubeGeometry(path, 48, 0.035, 8, false)
+  return new THREE.TubeGeometry(path, 48, 0.05, 12, false)
 })()
 
 const bands = [0.12, BODY_H / 2, BODY_H - 0.06] // seam heights on the body
@@ -104,7 +106,7 @@ export function ShippedCrate() {
       .to(sh.scale, { y: 2.6, duration: 1.2, ease: 'power2.out' }, 0.1)
       .to(spill.uniforms.uGain, { value: 0.16, duration: 1.2, ease: 'power2.out' }, 0.1)
       .to(sparks.uniforms.uBurst, { value: 1, duration: 2.4, ease: 'power2.out' }, 0.2)
-      .to(ck.position, { y: BODY_H + 1.35, duration: 1.1, ease: 'back.out(1.6)' }, 0.35)
+      .to(ck.position, { y: BODY_H + 0.95, duration: 1.1, ease: 'expo.out' }, 0.35)
       .to(tick, { opacity: 1, duration: 0.5 }, 0.35)
     return () => void tl.revert()
   }, [tl])
@@ -123,7 +125,13 @@ export function ShippedCrate() {
   useEffect(() => () => useStore.setState({ shipped: false }), [])
   return (
     <group position={[CRATE.x, 0, CRATE.z]} rotation={[0, CRATE_YAW, 0]}>
-      <RoundedBox args={[S, BODY_H, S]} radius={0.05} smoothness={3} position-y={BODY_H / 2} material={metal} />
+      <RoundedBox args={[S, BODY_H, S]} radius={0.05} smoothness={3} position-y={BODY_H / 2} material={metal} castShadow receiveShadow />
+      {/* stencil on the two faces the camera sees (-z, +x in crate space) */}
+      {([[0, -S / 2 - 0.004, Math.PI], [S / 2 + 0.004, 0, Math.PI / 2]] as const).map(([x, z, ry]) => (
+        <Text key={ry} font={plex} fontSize={0.13} letterSpacing={0.12} lineHeight={1.2} textAlign="center" color={T.navy} position={[x, BODY_H * 0.3, z]} rotation-y={ry}>
+          {'SHIPPED\n2026'}
+        </Text>
+      ))}
       {bands.map((y) => (
         <mesh key={y} position-y={y} material={seam}>
           <boxGeometry args={[S + 0.012, 0.018, S + 0.012]} />
@@ -136,7 +144,7 @@ export function ShippedCrate() {
       {/* lid hinged on its far edge (+z, away from the camera's corner): lifts 0.4 m and tips 25° up at the front */}
       <group ref={hinge} position={[0, BODY_H + GAP, (S * 1.03) / 2]}>
         <group position-z={(-S * 1.03) / 2} rotation={[0.035, 0.08, -0.05]}>
-          <RoundedBox args={[S * 1.03, 0.16, S * 1.03]} radius={0.04} smoothness={3} position-y={0.08} material={metal} />
+          <RoundedBox args={[S * 1.03, 0.16, S * 1.03]} radius={0.04} smoothness={3} position-y={0.08} material={metal} castShadow receiveShadow />
           <mesh position-y={0.012} material={seam}>
             <boxGeometry args={[S * 1.03 + 0.012, 0.016, S * 1.03 + 0.012]} />
           </mesh>
@@ -144,9 +152,9 @@ export function ShippedCrate() {
       </group>
       <mesh ref={shaft} position-y={BODY_H + GAP / 2} geometry={shaftGeo} material={spill} />
       <points position-y={BODY_H} geometry={sparkGeo} material={sparks} frustumCulled={false} />
-      <group ref={check} position-y={BODY_H - 0.2}>
+      <group ref={check} position={[0.6, BODY_H - 0.2, -0.6]}>{/* over the corner nearest the camera: the tipped lid hides anything above the middle */}
         <Billboard>
-          <mesh geometry={checkGeo} material={tick} />
+          <mesh geometry={checkGeo} material={tick} castShadow />
         </Billboard>
       </group>
       <pointLight position-y={BODY_H + 0.5} color="#ffb86b" intensity={2.1} distance={6} />

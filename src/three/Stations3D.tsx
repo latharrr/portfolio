@@ -16,38 +16,39 @@ const L = LINE_LENGTH_M
 const M = (i: number) => stations[i].start * L
 const camM = () => rig.t * L
 const ss = THREE.MathUtils.smoothstep
-const lin = (o: number) => o ** 2.2 // transparent blending is linear: this makes o read as o on screen
 const fwd = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
 
-// ---------- 6.1 ABOUT: holographic wireframe bust (placeholder), left of the path, turning slowly ----------
+// ---------- 6.1 ABOUT: matte plaster bust (placeholder) on a navy plinth, left of the path, turning slowly ----------
 // Lathe profile [radius, height]: shoulders, neck, head.
 const PROFILE = [[0, 0], [0.95, 0], [1.02, 0.22], [0.92, 0.48], [0.58, 0.72], [0.3, 0.84], [0.26, 1.02], [0.34, 1.16],
   [0.42, 1.36], [0.45, 1.56], [0.42, 1.76], [0.32, 1.92], [0.15, 2.02], [0, 2.04]].map(([x, y]) => new THREE.Vector2(x, y))
 const BUST_M = M(1) + 23 // past the floor label, so the label and the bust read one after the other
 export function AboutBust() {
   const g = useRef<THREE.Group>(null!)
-  const geo = useMemo(() => new THREE.LatheGeometry(PROFILE, 28), [])
+  const bust = useRef<THREE.Mesh>(null!)
+  const geo = useMemo(() => new THREE.LatheGeometry(PROFILE, 48), [])
   const { p, side } = frame(BUST_M / L)
   const at = p.addScaledVector(side, -2.9)
   useFrame((_, dt) => {
     const m = camM()
     g.current.visible = m > M(1) - 40 && m < M(2) + 2
-    if (g.current.visible) g.current.rotation.y += dt * 0.3
+    if (g.current.visible) bust.current.rotation.y += dt * 0.3
   })
   return (
     <group ref={g} position={[at.x, 1.3, at.z]} scale={0.95}>
-      <mesh geometry={geo} scale={[1, 1, 0.72]}>
-        <meshBasicMaterial color={T.navy} wireframe transparent opacity={0.45} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      <mesh ref={bust} geometry={geo} scale={[1, 1, 0.72]} castShadow receiveShadow>
+        <meshStandardMaterial color="#ECE9E3" roughness={0.92} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={-1.3 / 0.95 + 0.03}>
-        <ringGeometry args={[1.1, 1.14, 64]} />
-        <meshBasicMaterial color={T.navy} transparent opacity={0.5} toneMapped={false} />
+      {/* plinth: floor to the bust's base */}
+      <mesh position-y={-1.3 / 0.95 / 2} castShadow receiveShadow>
+        <boxGeometry args={[2.2, 1.3 / 0.95, 1.7]} />
+        <meshStandardMaterial color={T.navy} roughness={0.6} />
       </mesh>
     </group>
   )
 }
 
-// ---------- 6.2 STACK: tag cloud of glass pills, filtered by the chip ----------
+// ---------- 6.2 STACK: tag cloud of white pills (selected: navy), filtered by the chip ----------
 const FS = 0.2 // font size, m (Plex Mono: 0.6 em advance)
 const PILL_H = 0.56
 function stadium<T extends THREE.Path>(path: T, w: number, h: number) {
@@ -64,8 +65,9 @@ function edgeGeo(w: number) {
 }
 const S0 = M(2)
 const S1 = M(3)
-const CYAN = new THREE.Color(T.navy)
-const LINE = new THREE.Color('#ffffff')
+const NAVY = new THREE.Color(T.navy)
+const WHITE = new THREE.Color('#ffffff')
+const INK = new THREE.Color(T.ink)
 // Golden-angle spread on the screen plane plus 0–9 m of depth, then relaxed (below). 18 tags at most.
 const TAGS = stack.tags.slice(0, 18).map((t, i, all) => {
   const a = i * 2.39996
@@ -130,8 +132,8 @@ export function StackTags() {
   const live = useRef(false)
   const geos = useMemo(() => TAGS.map((t) => [pillGeo(t.w), edgeGeo(t.w)]), [])
   const mats = useMemo(() => TAGS.map(() => ({
-    fill: new THREE.MeshBasicMaterial({ color: '#0e131c', transparent: true, depthWrite: false }),
-    edge: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, toneMapped: false }),
+    fill: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }),
+    edge: new THREE.MeshBasicMaterial({ color: T.navy, transparent: true, depthWrite: false }),
     text: undefined as THREE.MeshBasicMaterial | undefined,
   })), [])
 
@@ -171,12 +173,14 @@ export function StackTags() {
       easing.damp3(g.position, local.set(-t.x, t.y, t.z - (hot ? HOT_Z : 0)), 0.5, dt)
       g.quaternion.copy(unspin)
       g.scale.setScalar(st.s)
-      const o = show * st.o * ss(g.getWorldPosition(pos).distanceTo(camera.position), 3, 5) // never within 3 m of the lens
+      g.getWorldPosition(pos) // never within 3 m of the lens (below)
       const k = mats[i]
-      k.fill.opacity = lin(0.7 * o)
-      k.edge.color.copy(LINE).lerp(CYAN, (st.o - 0.2) / 0.8)
-      k.edge.opacity = lin(Math.max(0.25, st.o) * o)
-      if (k.text) k.text.opacity = lin(o)
+      const h = (st.o - 0.2) / 0.8
+      const a = show * (0.45 + 0.55 * h) * ss(pos.distanceTo(camera.position), 3, 5) // dimmed tags stay legible on the light scene
+      k.fill.color.copy(WHITE).lerp(NAVY, h)
+      k.fill.opacity = 0.94 * a
+      k.edge.opacity = 0.1 * a * (1 - h)
+      if (k.text) (k.text.color.copy(INK).lerp(WHITE, h), (k.text.opacity = a))
     })
   })
 
@@ -192,11 +196,11 @@ export function StackTags() {
       {TAGS.map((t, i) => (
         <group key={t.name} ref={(el) => void (el && (items.current[i] = el))} position={[-t.x, t.y, t.z]}
           onPointerOver={(e) => over(e, i)} onPointerMove={(e) => over(e, i)} onPointerOut={out}>
-          <mesh geometry={geos[i][0]} material={mats[i].fill} />
+          <mesh geometry={geos[i][0]} material={mats[i].fill} castShadow />
           <mesh geometry={geos[i][1]} material={mats[i].edge} position-z={0.005} />
-          <Text font={plex} fontSize={FS} anchorX="center" anchorY="middle" color="#e8e8e8" position-z={0.01}>
+          <Text font={plex} fontSize={FS} anchorX="center" anchorY="middle" position-z={0.01}>
             {t.name}
-            <meshBasicMaterial ref={(el) => void (el && (mats[i].text = el))} transparent depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial ref={(el) => void (el && (mats[i].text = el))} color={T.ink} transparent depthWrite={false} />
           </Text>
         </group>
       ))}
@@ -204,11 +208,10 @@ export function StackTags() {
   )
 }
 
-// ---------- 6.3 EXPERIENCE: tall glass cards on alternating walls ----------
+// ---------- 6.3 EXPERIENCE: tall paper cards on alternating walls ----------
 export const CW = 2.4
 export const CH = 3.4
 const PX = 250 // canvas px per metre
-const VIOLET = T.navy
 const TILT = THREE.MathUtils.degToRad(25)
 // 1.25× on desktop: at the 6 m landing the card fills ~35% of the width and its 23 px body text reads ≥ 13 px
 const CARD_S = isMobile ? 0.75 : 1.25
@@ -228,7 +231,7 @@ function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
   g.roundRect(x, y, w, h, r)
 }
 
-// Card face drawn to a canvas: glass fill, logo slot (initials until a logo file exists), org, role, dates, body, link.
+// Card face drawn to a canvas: paper fill, navy badge (initials until a logo file exists), org, role, dates, body, link.
 function cardTexture(i: number) {
   const e = experience[i]
   const c = document.createElement('canvas')
@@ -244,46 +247,44 @@ function cardTexture(i: number) {
     g.setTransform(2, 0, 0, 2, 0, 0)
     g.clearRect(0, 0, W, H)
     rr(g, 2, 2, W - 4, H - 4, 34)
-    g.fillStyle = 'rgba(14,16,26,0.97)' // × material opacity: ~78% glass off focus, 97% in focus (HDR strips behind bleed through anything thinner)
+    g.fillStyle = '#FBFAF8'
     g.fill()
-    g.strokeStyle = 'rgba(255,255,255,0.18)'
+    g.strokeStyle = 'rgba(17,19,23,0.08)'
     g.lineWidth = 2
     g.stroke()
     rr(g, pad, pad, 88, 88, 18)
-    g.fillStyle = 'rgba(255,255,255,0.06)'
+    g.fillStyle = T.navy
     g.fill()
-    g.strokeStyle = VIOLET
-    g.stroke()
     if (logo) g.drawImage(logo, pad + 14, pad + 14, 60, 60)
     else {
-      g.fillStyle = '#e8e8e8'
+      g.fillStyle = '#ffffff'
       g.font = '500 30px "IBM Plex Mono"'
       g.textAlign = 'center'
       g.fillText(e.initials, pad + 44, pad + 55)
       g.textAlign = 'left'
     }
-    g.fillStyle = 'rgba(232,232,232,0.55)'
+    g.fillStyle = T.mono
     g.font = '500 18px "IBM Plex Mono"'
     g.textAlign = 'right'
     g.fillText(`04.${String(i + 1).padStart(2, '0')}`, W - pad, pad + 22)
     g.textAlign = 'left'
-    g.fillStyle = '#e8e8e8'
+    g.fillStyle = T.ink
     g.font = '700 40px "Sora Variable"'
     let y = wrap(g, e.org, pad, 214, W - pad * 2, 46)
     g.font = '500 22px "Sora Variable"'
-    g.fillStyle = 'rgba(232,232,232,0.85)'
+    g.fillStyle = T.ink
     y = wrap(g, e.role, pad, y + 6, W - pad * 2, 30)
     g.font = '500 17px "IBM Plex Mono"'
-    g.fillStyle = 'rgba(232,232,232,0.55)'
+    g.fillStyle = T.mono
     y = wrap(g, [e.when, e.place].filter(Boolean).join(' · ').toUpperCase(), pad, y + 4, W - pad * 2, 26)
-    g.fillStyle = 'rgba(255,255,255,0.14)'
+    g.fillStyle = 'rgba(17,19,23,0.1)'
     g.fillRect(pad, y + 8, W - pad * 2, 2)
     g.font = '400 23px "Sora Variable"'
-    g.fillStyle = '#e8e8e8'
+    g.fillStyle = T.secondary
     y = wrap(g, e.body, pad, y + 52, W - pad * 2, 34)
     if (e.link) {
       g.font = '500 20px "IBM Plex Mono"'
-      g.fillStyle = VIOLET
+      g.fillStyle = T.navy
       g.fillText(`${e.link.label} ↗`, pad, y + 14)
     }
     tex.needsUpdate = true
@@ -312,11 +313,11 @@ export function ExperienceCards() {
   const root = useRef<THREE.Group>(null!)
   const cards = useRef<THREE.Group[]>([])
   probes.cards = cards.current
-  const looks = useRef<{ face: THREE.MeshBasicMaterial; ghost?: THREE.MeshBasicMaterial; sweep: THREE.Mesh }[]>([])
+  const looks = useRef<{ face: THREE.MeshBasicMaterial; line: THREE.MeshBasicMaterial }[]>([])
   const k = useMemo(() => CARDS.map(() => ({ b: 0.5 })), [])
-  const faces = useMemo(() => CARDS.map((_, i) => new THREE.MeshBasicMaterial({ map: cardTexture(i), transparent: true, toneMapped: false })), [])
+  const faces = useMemo(() => CARDS.map((_, i) => new THREE.MeshBasicMaterial({ map: cardTexture(i), alphaTest: 0.5 })), [])
 
-  useFrame(({ camera, clock }, dt) => {
+  useFrame(({ camera }, dt) => {
     const m = camM()
     root.current.visible = m > M(3) - 40 && m < M(4) + 3
     if (!root.current.visible) return
@@ -330,14 +331,10 @@ export function ExperienceCards() {
       easing.dampAngle(g.rotation, 'y', target, 0.45, dt)
       easing.damp(k[i], 'b', on ? 1 : 0.5, 0.35, dt)
       const l = looks.current[i]
-      // #e8e8e8 is 0.81 linear: × 0.72 keeps the focused card's text just under the bloom threshold (0.6)
-      l.face.color.setScalar(0.72 * k[i].b)
-      // denser glass in focus: arch strips behind the card no longer glow through the text
-      l.face.opacity = 0.6 + 0.4 * k[i].b
-      if (l.ghost) l.ghost.opacity = lin(0.06 + 0.16 * (k[i].b - 0.5) * 2)
-      // light sweep across the top edge of the card in focus
-      l.sweep.position.x = -CW / 2 + 0.35 + ((clock.elapsedTime * 0.45 + i * 0.3) % 1) * (CW - 0.7)
-      ;(l.sweep.material as THREE.MeshBasicMaterial).opacity = (k[i].b - 0.5) * 2
+      // paper under a little less light off focus (0.9 keeps the white below the bloom threshold)
+      l.face.color.setScalar(0.8 + 0.1 * (k[i].b - 0.5) * 2)
+      // a thin warm line on top of the card in focus
+      l.line.opacity = (k[i].b - 0.5) * 2
     })
   })
 
@@ -345,16 +342,16 @@ export function ExperienceCards() {
     <group ref={root} scale={1}>
       {CARDS.map((c, i) => (
         <group key={c.e.id} ref={(el) => void (el && (cards.current[i] = el))} position={c.at} rotation-y={c.base} scale={CARD_S}>
-          <mesh material={faces[i]} ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], face: faces[i] }))}>
+          <mesh material={faces[i]} castShadow ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], face: faces[i] }))}>
             <planeGeometry args={[CW, CH]} />
           </mesh>
-          <Text font={sora} fontSize={0.92} letterSpacing={-0.02} anchorX="center" anchorY="bottom" color={VIOLET} position={[0, -CH / 2 + 0.1, 0.01]}>
+          <Text font={sora} fontSize={0.92} letterSpacing={-0.02} anchorX="center" anchorY="bottom" position={[0, -CH / 2 + 0.1, 0.01]}>
             {c.e.ghost}
-            <meshBasicMaterial ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], ghost: el }))} transparent depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial color={T.ink} transparent opacity={0.06} depthWrite={false} />
           </Text>
-          <mesh position={[0, CH / 2 - 0.035, 0.012]} ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], sweep: el }))}>
-            <planeGeometry args={[0.7, 0.025]} />
-            <meshBasicMaterial color={new THREE.Color(VIOLET).multiplyScalar(2)} transparent opacity={0} depthWrite={false} toneMapped={false} />
+          <mesh position={[0, CH / 2 - 0.06, 0.012]}>
+            <planeGeometry args={[CW - 0.5, 0.02]} />
+            <meshBasicMaterial ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], line: el }))} color={T.accent} transparent opacity={0} depthWrite={false} />
           </mesh>
         </group>
       ))}
