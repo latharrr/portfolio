@@ -89,7 +89,7 @@ export function Floor({ low }: { low: boolean }) {
   useFrame(() => void (runnerMat.uniforms.uCam.value = rig.t * LINE_LENGTH_M))
   return (
     <>
-    <mesh geometry={run} material={runnerMat} position-y={0.004} />
+    <mesh geometry={run} material={runnerMat} position-y={0.03} /> {/* over the WORK hall's yellow floor (y 0.02) too */}
     <mesh material={padMat} position={[CRATE.x, 0.004, CRATE.z]} rotation-x={-Math.PI / 2}>
       <circleGeometry args={[5, 64]} />
     </mesh>
