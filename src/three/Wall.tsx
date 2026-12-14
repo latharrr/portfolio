@@ -73,6 +73,17 @@ const SLOTS: Slot[] = complete.map((_, k) => {
   return best
 })
 
+// Clip-safe: walking past, an easel would slide off a bottom corner under the ticker. Each frame its lowest in-frame
+// point (a grid over poster, ledge, legs and floor name) is projected; the whole exhibit fades out over the ~70 px above
+// the bottom 80 px band, so nothing of it is ever drawn there.
+const G = [0, 0.25, 0.5, 0.75, 1]
+const EDGE = G.flatMap((u) => [
+  ...G.map((v) => new THREE.Vector3((u - 0.5) * TW, FOOT + v * TH * Math.cos(LEAN), -v * TH * Math.sin(LEAN))), // poster
+  new THREE.Vector3((u - 0.5) * (TW + 0.4), FOOT - 0.1, 0.12), // ledge
+  ...[-1, 1].map((x) => new THREE.Vector3(x * (TW / 2 - 0.3), u * FOOT, -0.06 - u * FOOT * Math.tan(LEAN))), // legs, floor to ledge
+  ...[-0.45, 0.45].map((z) => new THREE.Vector3((u - 0.5) * NAME_W, 0, NAME_Z + z)), // floor name
+])
+
 type Tile = { j: number; k: number; pos: THREE.Vector3; yaw: number }
 const tiles: Tile[] = complete.map((_, j) => ({ j, k: j, pos: SLOTS[j].pos.clone(), yaw: SLOTS[j].yaw }))
 // filter re-pack: matches take the first slots along the path (in project order), the rest queue behind them
@@ -171,9 +182,11 @@ const ray = new THREE.Raycaster()
 export function Wall() {
   const posters = useTexture(complete.map((p) => media(p.slug, 'poster.avif')))
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
+  const size = useThree((s) => s.size)
   const groups = useRef<THREE.Group[]>([])
   const names = useRef<THREE.MeshBasicMaterial[]>([])
   const pools = useRef<THREE.MeshBasicMaterial[]>([])
+  const easelMats = useMemo(() => complete.map(() => Object.assign(easelMat.clone(), { transparent: true })), [])
   // one poster plane per project, inside its easel group: centred on PC, leaning back LEAN
   const meshes = useMemo(
     () => complete.map((_, j) => {
@@ -274,10 +287,20 @@ export function Wall() {
       const k = s.k[t.j]
       g.position.copy(t.pos).setY(Y - 0.3 * (1 - k))
       g.rotation.y = t.yaw
-      ;(meshes[t.j].material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.85 * k
-      meshes[t.j].children[0].visible = k > 0.3 // mount
-      if (names.current[t.j]) names.current[t.j].opacity = 0.15 + 0.85 * k
-      if (pools.current[t.j]) pools.current[t.j].opacity = 0.75 * k
+      g.updateMatrixWorld()
+      let low = 1
+      for (const pt of EDGE) {
+        P.copy(pt).applyMatrix4(g.matrixWorld).project(camera)
+        if (P.z < 1 && Math.abs(P.x) < 1) low = Math.min(low, P.y)
+      }
+      const band = -1 + (2 * 80) / size.height
+      const c = THREE.MathUtils.smoothstep(low, band, band + 140 / size.height)
+      g.visible = c > 0
+      easelMats[t.j].opacity = c
+      ;(meshes[t.j].material as THREE.MeshBasicMaterial).opacity = (0.15 + 0.85 * k) * c
+      meshes[t.j].children[0].visible = k > 0.3 && c > 0.5 // mount
+      if (names.current[t.j]) names.current[t.j].opacity = (0.15 + 0.85 * k) * c
+      if (pools.current[t.j]) pools.current[t.j].opacity = 0.75 * k * c
     })
 
     // videos: the 2 nearest matching posters within 25 m play their loop on the poster; every other video pauses
@@ -361,7 +384,7 @@ export function Wall() {
           <mesh geometry={poolGeo} position={[0, 0.03, 1.2]} renderOrder={5}> {/* clear of the floor: mm offsets z-fight at 20 m */}
             <meshBasicMaterial ref={(m) => void (m && (pools.current[j] = m))} color={PAPER} alphaMap={poolTex} transparent opacity={0.75} depthWrite={false} />
           </mesh>
-          <mesh geometry={easelGeo} material={easelMat} castShadow receiveShadow raycast={() => {}} />
+          <mesh geometry={easelGeo} material={easelMats[j]} castShadow receiveShadow raycast={() => {}} />
           <primitive object={meshes[j]} />
           <Text font={sora} fontSize={nameSize(p.name)} letterSpacing={-0.01} anchorX="center" anchorY="middle"
             position={[0, 0.05, NAME_Z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={6}>
