@@ -341,7 +341,7 @@ function tilt(c) {
 function tagSections() {
   if ($('.ls')) return;
   $$('main > section, main > a.next').forEach((el) => {
-    let bg = el.classList.contains('final') ? '#2f4bff' : toHex(getComputedStyle(el).backgroundColor) || '#f7f5f0';
+    let bg = toHex(getComputedStyle(el).backgroundColor) || '#f7f5f0';
     el.classList.add('ls'); el.dataset.bg = bg; el.style.setProperty('--bg', bg);
     el.dataset.theme = lum(bg) > .5 ? 'light' : 'dark';
     el.dataset.shape = el.matches('.phero, .hero, .final, .next') ? 'scatter'
