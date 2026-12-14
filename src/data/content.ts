@@ -5,13 +5,13 @@ export const SCROLL_VH = 981 // 900 × 1.09: WORK scrolls at 0.75× (lib/lenis.t
 export const WORK_LAND = 0.63
 
 export const stations = [
-  // color: the zone's light (strips, haze, fog tint, progress bar)
-  { id: 'home', n: '01', label: 'HOME', floor: 'THE QUESTION', start: 0, color: '#7cff4f' },
-  { id: 'about', n: '02', label: 'ABOUT', floor: 'ABOUT', start: 0.1, color: '#ffb86b' },
-  { id: 'stack', n: '03', label: 'STACK', floor: 'STACK', start: 0.22, color: '#5fd4ff' },
-  { id: 'experience', n: '04', label: 'EXPERIENCE', floor: 'EXPERIENCE', start: 0.39, color: '#8b6bff' },
-  { id: 'work', n: '05', label: 'WORK', floor: 'WORK', start: 0.55, color: '#e8e8e8' },
-  { id: 'contact', n: '06', label: 'CONTACT', floor: 'SHIPPED', start: 0.82, color: '#ffb86b' },
+  // stations differ by light, not hue: see moods in styles/tokens.ts
+  { id: 'home', n: '01', label: 'HOME', floor: 'THE QUESTION', start: 0 },
+  { id: 'about', n: '02', label: 'ABOUT', floor: 'ABOUT', start: 0.1 },
+  { id: 'stack', n: '03', label: 'STACK', floor: 'STACK', start: 0.22 },
+  { id: 'experience', n: '04', label: 'EXPERIENCE', floor: 'EXPERIENCE', start: 0.39 },
+  { id: 'work', n: '05', label: 'WORK', floor: 'WORK', start: 0.55 },
+  { id: 'contact', n: '06', label: 'CONTACT', floor: 'SHIPPED', start: 0.82 },
 ] as const
 
 // shortcut: placeholder until the owner supplies the real address; the contact CTA mails and copies this.

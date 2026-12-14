@@ -32,9 +32,8 @@ export function DistanceMeter() {
     return () => gsap.ticker.remove(tick)
   }, [])
 
-  const color = { '--c': stations[active].color } as React.CSSProperties
   return (
-    <div className="chrome-fade" data-on={entered || undefined} style={color} aria-hidden>
+    <div className="chrome-fade" data-on={entered || undefined} aria-hidden>
       <div className="progress" ref={top} />
       {isMobile ? (
         <div className="meter-h"><div ref={fill} /></div>
