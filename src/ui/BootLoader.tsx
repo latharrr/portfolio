@@ -97,12 +97,14 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   // count, so a tab opened in the background and read later is not downgraded for it.
   useEffect(() => {
     let waited = 0
+    let last = -1
     const id = setInterval(() => {
       if (leavingRef.current || shownRef.current >= 100) return
       if (document.hidden) return
+      if (shownRef.current > last + 0.5) return void ((last = shownRef.current), (waited = 0)) // still moving: a slow link, not a hang
       waited += 500
       if (waited < HARD_MS) return
-      console.warn(`[boot] still ${Math.round(shownRef.current)}% after ${HARD_MS / 1000} s of visible time: handing over the plain page`)
+      console.warn(`[boot] still ${Math.round(shownRef.current)}% with no progress for ${HARD_MS / 1000} s: handing over the plain page`)
       useStore.setState({ lite: true })
     }, 500)
     return () => clearInterval(id)

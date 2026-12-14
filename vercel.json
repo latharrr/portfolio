@@ -48,7 +48,7 @@
     },
     {
       "source": "/uniconnect",
-      "destination": "/lputv",
+      "destination": "/work/lputv",
       "permanent": true
     },
     {
@@ -85,6 +85,21 @@
       "source": "/contact",
       "destination": "/#contact",
       "permanent": false
+    },
+    {
+      "source": "/proofmart",
+      "destination": "/work/proofmart",
+      "permanent": true
+    },
+    {
+      "source": "/gapl",
+      "destination": "/work/gapl",
+      "permanent": true
+    },
+    {
+      "source": "/lputv",
+      "destination": "/work/lputv",
+      "permanent": true
     }
   ],
   "rewrites": [

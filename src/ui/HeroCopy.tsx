@@ -4,6 +4,8 @@ import { SplitText } from 'gsap/SplitText'
 import { hero } from '../data/content'
 import { useStore } from '../store/useStore'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
+import { canMotion } from '../lib/device'
+import { toggleMotion } from './BottomBar'
 
 gsap.registerPlugin(SplitText)
 const fadeOut = (p: number) => 1 - Math.min(1, Math.max(0, (p - 0.02) / 0.04)) // gone by p 0.06
@@ -11,6 +13,7 @@ const fadeOut = (p: number) => 1 - Math.min(1, Math.max(0, (p - 0.02) / 0.04)) /
 export function HeroCopy() {
   const root = useRef<HTMLDivElement>(null)
   const entered = useStore((s) => s.entered)
+  const lite = useStore((s) => s.lite)
 
   // Reveal once the loader hands off: title chars rise out of a line mask, then the sub line.
   useLayoutEffect(() => {
@@ -36,6 +39,11 @@ export function HeroCopy() {
     <div ref={root} className="hero-copy" style={{ visibility: entered ? 'visible' : 'hidden' }}>
       <h1>{hero.title}</h1>
       <p>{hero.sub}</p>
+      {lite && canMotion && (
+        <button className="play-3d" onClick={toggleMotion}>
+          Play the 3D version →
+        </button>
+      )}
     </div>
   )
 }

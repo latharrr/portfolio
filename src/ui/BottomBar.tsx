@@ -8,7 +8,7 @@ const WORK = stations.findIndex((s) => s.id === 'work')
 
 // Stored, and it overrides the OS setting (lib/device.ts). On: the static page, live.
 // shortcut: off reloads, because the loader and the scene boot from scratch; a live re-entry path would need the boot sequence re-run.
-function toggleMotion() {
+export function toggleMotion() {
   const on = !useStore.getState().lite
   try {
     localStorage.setItem('reduce-motion', on ? '1' : '0')
