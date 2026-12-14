@@ -74,6 +74,7 @@ const S1 = M(3)
 const HOT = new THREE.Color(hex(LIME)).multiplyScalar(0.95)
 const WHITE = new THREE.Color(PAPER).multiplyScalar(0.84)
 // Golden-angle spread on the screen plane plus 0–9 m of depth, then relaxed (below). 12 tags at most.
+console.assert(stack.chips.every((c) => stack.tags.slice(0, 12).filter((t) => t.chips.includes(c.id)).length >= 3), 'every chip lights ≥ 3 of the 3D tags')
 const TAGS = stack.tags.slice(0, 12).map((t, i, all) => {
   const a = i * 2.39996
   const r = Math.sqrt((i + 0.5) / all.length)

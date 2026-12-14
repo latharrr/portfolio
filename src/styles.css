@@ -251,7 +251,7 @@ html.has-cursor :is(input, textarea, select, [contenteditable]) { cursor: auto !
 .exp .meta { font: 500 11px/1.5 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; margin-bottom: 10px !important; }
 .exp a { display: inline-block; margin-top: 10px; font: 500 12px/1 var(--mono); color: var(--ink); }
 .tip {
-  position: fixed; z-index: 8; translate: 16px 16px; pointer-events: none; padding: 8px 12px; border-radius: 10px;
+  position: fixed; z-index: 8; left: 0; top: 0; pointer-events: none; padding: 8px 12px; border-radius: 10px;
   border: 1px solid var(--line); background: rgb(247 245 240 / 0.85); box-shadow: var(--panel-shadow); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
   font: 500 11px/1.4 var(--mono); letter-spacing: 0.08em; white-space: nowrap;
 }
@@ -352,9 +352,9 @@ html.no-webgl .tags { margin-bottom: 16px; }
 .case-close { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line) !important; font-size: 14px !important; }
 .case-close:hover { border-color: var(--fg) !important; }
 
-.stage-case { position: absolute; inset: 0; display: grid; place-items: center; padding: 90px 64px 200px 340px; /* bottom keeps the 120px title clear of the device */ box-sizing: border-box; touch-action: pan-y; cursor: grab; }
+.stage-case { position: absolute; inset: 0; display: grid; place-items: center; padding: 200px 64px 64px 340px; /* top band: header + title, never under the device */ box-sizing: border-box; touch-action: pan-y; cursor: grab; }
 .device { position: relative; z-index: 3; transition: width 0.9s var(--expo), height 0.9s var(--expo); }
-.device[data-kind='laptop'] { width: min(100%, (100vh - 340px) * 1.6, 980px); aspect-ratio: 16 / 10.6; }
+.device[data-kind='laptop'] { width: min(100%, (100vh - 300px) * 1.5, 980px); aspect-ratio: 16 / 10.6; }
 .device[data-kind='phone'] { width: min(300px, (100vh - 320px) * 0.4615); aspect-ratio: 720 / 1560; }
 .device .screen { position: absolute; overflow: hidden; background: #000; }
 .device[data-kind='laptop'] .screen { inset: 2.2% 2% 6% 2%; border-radius: 4px; }
@@ -370,8 +370,8 @@ html.no-webgl .tags { margin-bottom: 16px; }
 .screen video[data-on] { opacity: 1; }
 .device-img { max-width: 70vw; max-height: 70vh; border-radius: 12px; }
 
-.case-title { position: absolute; z-index: 2; left: 0; right: 0; bottom: 70px; text-align: center; pointer-events: none; color: var(--ink); }
-.case-title h2 { margin: 0; font: 800 clamp(64px, 10vw, 120px)/0.9 var(--display); letter-spacing: -0.03em; text-wrap: balance; animation: rise 0.9s var(--expo) both; }
+.case-title { position: absolute; z-index: 2; left: 340px; right: 64px; top: 84px; pointer-events: none; color: var(--ink); }
+.case-title h2 { margin: 0; font: 800 clamp(40px, 5vw, 72px)/0.95 var(--display); letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: rise 0.9s var(--expo) both; }
 .case-tag { margin: 0 0 14px; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; animation: rise 0.9s 0.05s var(--expo) both; }
 @keyframes rise { from { opacity: 0; translate: 0 0.25em; } }
 .case-col {
@@ -417,7 +417,8 @@ html.no-webgl .tags { margin-bottom: 16px; }
   .stage-case { position: relative; inset: auto; padding: 8px var(--gutter) 0; height: auto; }
   .device[data-kind='laptop'] { width: calc(100vw - 2 * var(--gutter) - 20px); }
   .device[data-kind='phone'] { width: min(200px, 52vw); }
-  .case-title { position: relative; bottom: auto; padding: 28px var(--gutter) 0; text-align: left; }
+  .case-title { position: relative; inset: auto; padding: 28px var(--gutter) 0; }
+  .case-title h2 { white-space: normal; }
   .case-col { position: relative; top: auto; left: auto; width: auto; padding: 22px var(--gutter) 90px; }
   .pager { position: fixed; background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; }
   .case-list { position: static; padding-top: 8px; }
