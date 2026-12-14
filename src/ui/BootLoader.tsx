@@ -16,6 +16,7 @@ const TYPE_MS = 28
 const LINE_MS = 180
 const MIN_MS = 600
 const SHORT_MS = 300 // return visit: ~400ms in all with the fade
+const STALL_MS = 8000 // past this, a 3D asset that never settles (blocked, hung, slow link) no longer holds the visitor at the door
 const TYPED_MS = boot.prompt.length * TYPE_MS
 
 function seenThisSession() {
@@ -66,10 +67,16 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   useEffect(() => {
     const t0 = performance.now()
     let shown = 0
+    let stalled = false
     const tick = () => {
       const now = performance.now() - t0
       const { sceneReady, loading, loadProgress } = useStore.getState()
-      const target = sceneReady && !loading ? 100 : Math.min(loadProgress, 99)
+      if (!stalled && now > STALL_MS && (!sceneReady || loading)) {
+        stalled = true
+        console.warn(`[boot] 3D still loading after ${STALL_MS / 1000} s: ${sceneReady ? 'entering without the missing assets' : 'no canvas, switching to the static page'}`)
+        if (!sceneReady) useStore.setState({ lite: true }) // the scene never came up: App drops the loader for the plain page
+      }
+      const target = sceneReady && (!loading || stalled) ? 100 : Math.min(loadProgress, 99)
       const min = skipRef.current && !short ? 0 : short ? SHORT_MS : MIN_MS
       const cap = min ? Math.min(target, (now / min) * 100) : target
       shown += (cap - shown) * 0.18
@@ -158,7 +165,17 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   const bar = `[${'█'.repeat(filled)}${'░'.repeat(10 - filled)}] ${String(Math.round(pct)).padStart(3, '0')}%`
 
   return (
-    <div ref={root} className="boot" role="dialog" aria-modal="true" aria-label="Loading portfolio" onClick={() => (ready ? dismiss(true) : fastForward())}>
+    <div
+      ref={root}
+      className="boot"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Loading portfolio"
+      onClick={() => (ready ? dismiss(true) : fastForward())}
+      // scrolling on the loader means "let me in", same as a click (not a gesture that can unlock audio)
+      onWheel={() => (ready ? dismiss(false) : fastForward())}
+      onTouchMove={() => (ready ? dismiss(false) : fastForward())}
+    >
       <div ref={bg} className="boot-bg" />
       <Clock />
       <div className="boot-center">
