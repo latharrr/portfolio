@@ -1,8 +1,11 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Center, Float, Text3D } from '@react-three/drei'
+import { Center, Float, MeshTransmissionMaterial, Text3D } from '@react-three/drei'
 import * as THREE from 'three'
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { T } from '../styles/tokens'
+import { isMobile } from '../lib/device'
 import { LINE_LENGTH_M } from '../data/content'
 import { handoff, heroAnchor } from '../lib/handoff'
 import { lineAt, probes, rig } from './CameraRig'
@@ -11,51 +14,42 @@ const AHEAD_M = 10 // the "?" rides this far ahead of the camera…
 const PARK = 0.06 // …until here; then it stays put and the camera flies through the cube
 const Q_HEIGHT = 2.1 // m, Sora 800 "?" at size 3
 const CUBE = 2.4
-const N = 4000
+const N = 1500
 const ON_Q = 0.7 // share of points that hug the "?" surface; the rest is sparse dust
 const TILT = THREE.MathUtils.degToRad(6)
 const ss = THREE.MathUtils.smoothstep // (x, min, max)
 
 const NOISE = /* glsl */ `
-  float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-  float vnoise(vec3 x) {
+  float dzHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float dzNoise(vec3 x) {
     vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-               mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+    return mix(mix(mix(dzHash(i), dzHash(i + vec3(1,0,0)), f.x), mix(dzHash(i + vec3(0,1,0)), dzHash(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(dzHash(i + vec3(0,0,1)), dzHash(i + vec3(1,0,1)), f.x), mix(dzHash(i + vec3(0,1,1)), dzHash(i + vec3(1,1,1)), f.x), f.y), f.z);
   }
-  float fbm(vec3 p) { return (vnoise(p) * 0.5 + vnoise(p * 2.03) * 0.25 + vnoise(p * 4.01) * 0.125) / 0.875; }
+  float dzFbm(vec3 p) { return (dzNoise(p) * 0.5 + dzNoise(p * 2.03) * 0.25 + dzNoise(p * 4.01) * 0.125) / 0.875; }
 `
 
-// Dark glass body, accent fresnel rim, drifting noise sheen; noise-threshold dissolve with a glowing edge.
-const qMat = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uDissolve: { value: 1 }, uAccent: { value: new THREE.Color('#7cff4f') } },
-  vertexShader: /* glsl */ `
-    varying vec3 vN, vV, vP;
-    void main() {
-      vec4 wp = modelMatrix * vec4(position, 1.0);
-      vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz);
-      gl_Position = projectionMatrix * viewMatrix * wp;
-    }`,
-  fragmentShader: /* glsl */ `
-    uniform float uTime, uDissolve; uniform vec3 uAccent;
-    varying vec3 vN, vV, vP;
-    ${NOISE}
-    void main() {
-      float edge = fbm(vP * 1.6) - mix(-0.05, 1.05, uDissolve);
-      if (edge < 0.0) discard;
-      vec3 n = normalize(vN);
-      float fres = pow(1.0 - abs(dot(n, vV)), 3.0);
-      vec3 body = vec3(0.006, 0.008, 0.014) + vec3(0.02, 0.03, 0.05) * max(dot(n, normalize(vec3(-0.3, 0.8, 0.5))), 0.0);
-      float sheen = smoothstep(0.62, 0.8, fbm(vP * 0.7 + vec3(0.0, uTime * 0.22, uTime * 0.08)));
-      vec3 col = body + uAccent * fres * 1.8 + vec3(0.55, 0.65, 0.8) * sheen * (0.05 + 0.4 * fres);
-      col += uAccent * 5.0 * (1.0 - smoothstep(0.0, 0.05, edge)) * step(0.001, uDissolve);
-      gl_FragColor = vec4(col, 1.0);
-    }`,
-})
+// Frosted glass "?": drei's transmission material with a noise-threshold dissolve patched in (no rim, no glowing edge).
+const uDissolve = { value: 1 }
+function dissolvable(m: THREE.Material | null) {
+  if (!m || m.userData.dz) return
+  const base = m.onBeforeCompile.bind(m)
+  m.onBeforeCompile = (sh, r) => {
+    base(sh, r)
+    sh.uniforms.uDissolve = uDissolve
+    sh.vertexShader = 'varying vec3 vDzP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDzP = position;')
+    sh.fragmentShader =
+      'uniform float uDissolve; varying vec3 vDzP;\n' + NOISE +
+      sh.fragmentShader.replace('void main() {', 'void main() {\n  if (dzFbm(vDzP * 1.6) - mix(-0.05, 1.05, uDissolve) < 0.0) discard;')
+  }
+  m.customProgramCacheKey = () => 'q-dissolve'
+  m.userData.dz = true
+  m.needsUpdate = true
+}
 
-// 4k points in one draw call: 70% cling to the "?" surface, 30% drift as dust; all tween, particle by particle, onto the cube's edges.
+// 1.5k warm-grey dust motes in one draw call (normal blending on the light scene): 70% sit faintly on the "?" surface, 30% drift; all tween onto the cube's edges.
 const ptsMat = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uAlpha: { value: 0 }, uSize: { value: 60 } },
+  uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uAlpha: { value: 0 }, uSize: { value: 60 }, uDust: { value: new THREE.Color(T.dust) }, uNavy: { value: new THREE.Color(T.navy) } },
   vertexShader: /* glsl */ `
     uniform float uTime, uMorph, uAlpha, uSize;
     attribute vec3 aCube; attribute float aRand, aDust;
@@ -70,21 +64,20 @@ const ptsMat = new THREE.ShaderMaterial({
       // never below 1.5 px (sub-pixel points twinkle); a clamped point dims to keep its energy
       float px = uSize * mix(0.035, 0.05, k) * (0.6 + aRand) / -mv.z;
       gl_PointSize = max(px, 1.5);
-      vA = min(1.0, px * px / 2.25) * uAlpha * mix(mix(0.6, 0.3, aDust), 1.0, k) * (0.4 + 0.6 * aRand) * smoothstep(1.0, 4.0, -mv.z);
+      vA = min(1.0, px * px / 2.25) * uAlpha * mix(mix(0.18, 0.5, aDust), 0.9, k) * (0.4 + 0.6 * aRand) * smoothstep(1.0, 4.0, -mv.z);
       vK = k;
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: /* glsl */ `
+    uniform vec3 uDust, uNavy;
     varying float vA, vK;
     void main() {
       float d = length(gl_PointCoord - 0.5);
       if (d > 0.5) discard;
-      vec3 col = mix(vec3(1.0, 0.72, 0.42) * 0.55, vec3(0.49, 1.0, 0.31) * 1.2, vK);
-      gl_FragColor = vec4(col * smoothstep(0.5, 0.0, d) * vA, 1.0);
+      gl_FragColor = vec4(mix(uDust, uNavy, vK), smoothstep(0.5, 0.15, d) * vA);
     }`,
   transparent: true,
   depthWrite: false,
-  blending: THREE.AdditiveBlending,
 })
 
 function particles() {
@@ -115,8 +108,19 @@ function particles() {
   return g
 }
 const ptsGeo = particles()
-const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(CUBE, CUBE, CUBE))
-const edgesMat = new THREE.LineBasicMaterial({ color: new THREE.Color('#7cff4f').multiplyScalar(1.2), transparent: true, opacity: 0, toneMapped: false })
+// the built cube: 12 matte white beams (they cast shadows) outlined in navy
+const BEAM = 0.05
+const beamsGeo = mergeGeometries(
+  Array.from({ length: 12 }, (_, e) => {
+    const axis = e % 3, k = (e / 3) | 0, h = CUBE / 2
+    const size = [BEAM, BEAM, BEAM]; size[axis] = CUBE + BEAM
+    const at = [0, 0, 0]; at[(axis + 1) % 3] = k & 1 ? h : -h; at[(axis + 2) % 3] = k & 2 ? h : -h
+    return new THREE.BoxGeometry(...(size as [number, number, number])).translate(...(at as [number, number, number]))
+  }),
+)
+const beamsMat = new THREE.MeshStandardMaterial({ color: T.arch, roughness: 0.8, transparent: true, opacity: 0 })
+const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(CUBE + BEAM, CUBE + BEAM, CUBE + BEAM))
+const edgesMat = new THREE.LineBasicMaterial({ color: T.navy, transparent: true, opacity: 0 })
 
 const mouse = { x: 0, y: 0 }
 const tan = new THREE.Vector3()
@@ -130,6 +134,10 @@ export function Hero() {
   probes.hero = { root, q }
   const cube = useRef<THREE.Group>(null!)
   const glyph = useRef<THREE.Mesh>(null!)
+  const beams = useRef<THREE.Mesh>(null!)
+  // the transmission pass re-renders the scene every frame: mount the glass only while the hero is on screen
+  const [live, setLive] = useState(true)
+  const glass = useCallback((m: unknown) => dissolvable(m as THREE.Material | null), [])
 
   // Seed the surface points on the "?" mesh, in root space (Center shifts it by its bbox centre).
   useLayoutEffect(() => {
@@ -157,6 +165,7 @@ export function Hero() {
   useFrame(({ camera, size, clock }, dt) => {
     const t = rig.t
     root.current.visible = t < 0.12
+    if (root.current.visible !== live) setLive(root.current.visible)
     const u = Math.min(t, PARK) + AHEAD_M / LINE_LENGTH_M
     lineAt(u, root.current.position, tan).setY(2.5)
     root.current.rotation.y = Math.atan2(tan.x, tan.z) + Math.PI
@@ -169,8 +178,7 @@ export function Hero() {
     const morph = ss(t, 0, 0.08)
     const dissolve = Math.max(1 - handoff.intro, ss(t, 0, 0.07))
     const time = clock.elapsedTime
-    qMat.uniforms.uTime.value = time
-    qMat.uniforms.uDissolve.value = dissolve
+    uDissolve.value = dissolve
     q.current.visible = dissolve < 1
     ptsMat.uniforms.uTime.value = time
     ptsMat.uniforms.uMorph.value = morph
@@ -181,7 +189,8 @@ export function Hero() {
     cube.current.rotation.set(0.35 * morph + tilt.current.rotation.x * (1 - morph), 0.6 * morph + tilt.current.rotation.y * (1 - morph), 0)
 
     const dist = camera.position.distanceTo(root.current.position)
-    edgesMat.opacity = ss(morph, 0.8, 1) * ss(dist, 1.5, 5)
+    edgesMat.opacity = beamsMat.opacity = ss(morph, 0.8, 1) * ss(dist, 1.5, 5)
+    beams.current.visible = beamsMat.opacity > 0.01 // a transparent mesh still casts a full shadow
 
     // screen box of the "?" for the loader handoff
     v.copy(root.current.position).project(camera)
@@ -196,8 +205,21 @@ export function Hero() {
         <Float speed={1} rotationIntensity={0.15} floatIntensity={0.3}>
           <group ref={q}>
             <Center>
-              <Text3D ref={glyph} font="/fonts/sora-800-q.typeface.json" size={3} height={0.5} bevelEnabled bevelSize={0.04} bevelThickness={0.04} curveSegments={16} material={qMat}>
+              <Text3D ref={glyph} font="/fonts/sora-800-q.typeface.json" size={3} height={0.5} bevelEnabled bevelSize={0.04} bevelThickness={0.04} curveSegments={16} castShadow>
                 ?
+                {live && (
+                  <MeshTransmissionMaterial
+                    ref={glass}
+                    transmission={1}
+                    thickness={0.6}
+                    roughness={0.15}
+                    chromaticAberration={0.02}
+                    ior={1.3}
+                    color={T.paper}
+                    resolution={isMobile ? 256 : 512}
+                    samples={isMobile ? 4 : 10}
+                  />
+                )}
               </Text3D>
             </Center>
           </group>
@@ -205,6 +227,7 @@ export function Hero() {
       </group>
       <group ref={cube}>
         <points geometry={ptsGeo} material={ptsMat} frustumCulled={false} />
+        <mesh ref={beams} geometry={beamsGeo} material={beamsMat} castShadow />
         <lineSegments geometry={edgesGeo} material={edgesMat} />
       </group>
     </group>
