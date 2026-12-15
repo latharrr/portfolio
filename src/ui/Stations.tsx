@@ -5,7 +5,7 @@ import { EMAIL, LINE_LENGTH_M, WORK_TITLE, about, contact, expFocus, experience,
 import { useStore } from '../store/useStore'
 import { scrollToStation } from '../lib/lenis'
 import { finePointer, isMobile } from '../lib/device'
-import { CATEGORIES, catLine, complete, media } from '../data/projects'
+import { CATEGORIES, catLine, complete, media, posterSmall } from '../data/projects'
 import { openCase } from '../lib/route'
 import { openList, workCount } from './WorkUI'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
@@ -206,7 +206,12 @@ function WorkGrid({ on }: { on: boolean }) {
           {shown.map((p) => (
             <li key={p.slug}>
               <button className="poster" tabIndex={on ? 0 : -1} onClick={() => openCase(p.slug)}>
-                <img src={media(p.slug, 'poster.avif')} alt="" width={640} height={400} loading="lazy" decoding="async" />
+                <img
+                  src={posterSmall(p.slug)}
+                  srcSet={`${posterSmall(p.slug)} 640w, ${media(p.slug, 'poster.avif')} 1280w`}
+                  sizes="(max-width: 767px) 46vw, 340px"
+                  alt="" width={640} height={400} loading="lazy" decoding="async"
+                />
                 <span className="cap"><b>{p.name}</b><small>{catLine(p)}</small></span>
               </button>
             </li>
