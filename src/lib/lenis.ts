@@ -1,21 +1,18 @@
 import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
 import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { WORK_LAND, stations } from '../data/content'
 import { WORK_PITCH } from '../data/projects'
 import { useStore } from '../store/useStore'
 import { isMobile, lite } from './device'
 import { enterDeep } from './route'
 
-gsap.registerPlugin(ScrollTrigger)
 history.scrollRestoration = 'manual' // the walk always starts at the entrance
 
 // Created stopped: the 900vh spacer isn't rendered yet, so limit is 0 until enterSite() re-measures.
 // With WebGL, Lenis runs raw (lerp 1): the walk spring below is the one smoothing layer. The no-WebGL page keeps the 0.1 glide.
 export const lenis = new Lenis({ lerp: lite ? 0.1 : 1, virtualScroll: (d) => (clampWheel(d), true) })
 lenis.stop()
-lenis.on('scroll', () => ScrollTrigger.update())
 
 // The walk: a critically damped spring (Unity SmoothDamp) from scroll progress to the position everything shows.
 // Its velocity is continuous, so a wheel notch bends the camera's speed curve instead of kinking it.
@@ -88,7 +85,6 @@ gsap.ticker.lagSmoothing(0)
 const fromHash = stations.findIndex((s) => '#' + s.id === location.hash)
 export function enterSite() {
   lenis.resize()
-  ScrollTrigger.refresh()
   lenis.start()
   if (enterDeep()) return
   if (fromHash > 0) return scrollToStation(fromHash)

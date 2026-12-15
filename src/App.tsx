@@ -1,22 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { BootLoader } from './ui/BootLoader'
-import { DistanceMeter } from './ui/DistanceMeter'
-import { TopBar } from './ui/TopBar'
-import { BottomBar } from './ui/BottomBar'
-import { Cursor, cursorOn } from './ui/Cursor'
-import { HeroCopy } from './ui/HeroCopy'
-import { Stations } from './ui/Stations'
-import { WorkUI } from './ui/WorkUI'
 import { SCROLL_VH, enterSite, lenis, scrollToStation } from './lib/lenis'
-import { isMobile } from './lib/device'
 import { useStore } from './store/useStore'
 import { StageBoundary } from './ui/StageBoundary'
 
 const Experience = lazy(() => import('./three/Experience'))
-const CaseStudy = lazy(() => import('./ui/CaseStudy'))
+const Site = lazy(() => import('./Site'))
 
 export default function App() {
-  const caseOpen = useStore((s) => !!s.caseSlug)
   const stage = useRef<HTMLDivElement>(null)
   const lite = useStore((s) => s.lite)
   const [booting, setBooting] = useState(!lite)
@@ -44,20 +35,10 @@ export default function App() {
           </StageBoundary>
         </div>
       )}
-      <HeroCopy />
-      <Stations />
-      {!lite && <WorkUI />}
-      <TopBar />
-      <DistanceMeter />
-      <BottomBar />
-      <main style={{ height: `${SCROLL_VH}vh` }} />
-      {caseOpen && (
-        <Suspense fallback={null}>
-          <CaseStudy />
-        </Suspense>
-      )}
+      <Suspense fallback={null}>
+        <Site />
+      </Suspense>
       {booting && <BootLoader stage={stage} onDone={() => setBooting(false)} />}
-      {cursorOn && <Cursor />}
     </>
   )
 }
