@@ -510,6 +510,12 @@ html.no-webgl .tags { margin-bottom: 16px; }
   opacity: 0; pointer-events: none; transition: opacity 0.4s, translate 0.5s var(--expo);
 }
 .pill.start[data-on] { opacity: 1; translate: -50% 0; pointer-events: auto; }
+.end-line {
+  position: fixed; z-index: 6; left: 50%; bottom: calc(var(--gutter) + 136px); translate: -50% 12px; margin: 0; white-space: nowrap; pointer-events: none;
+  font: 800 clamp(26px, 4.2vw, 56px)/1 var(--display); letter-spacing: -0.03em; color: var(--ink); opacity: 0; transition: opacity 0.6s 0.15s, translate 0.8s 0.15s var(--expo);
+}
+.end-line[data-on] { opacity: 1; translate: -50% 0; }
+.foot[data-aerial] .foot-right a { visibility: hidden; } /* aerial ending: Back to start is the one way back */
 @media (max-width: 767px) {
   .cta { display: flex; width: 100%; justify-content: center; height: 56px; margin: 8px 0 16px; }
 }

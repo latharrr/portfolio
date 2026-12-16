@@ -1,8 +1,9 @@
 import { useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { lightOf, lin, lch, mix, roomAt } from '../styles/palette'
+import { PAPER, lightOf, lin, lch, mix, roomAt } from '../styles/palette'
 import { END_DIR, rig } from './CameraRig'
+import { walk } from '../lib/lenis'
 
 // 8.7 golden hour for SHIPPED: coral horizon → gold → pale peach overhead, a low sun behind the crate.
 const CORAL = lch('#FF7A59'), GOLD = lch('#FFB547'), PEACH = lch('#FFE3CC')
@@ -33,7 +34,7 @@ const mat = new THREE.ShaderMaterial({
   depthWrite: false,
 })
 const geo = new THREE.SphereGeometry(10, 48, 24)
-const fogC = new THREE.Color(), coral = new THREE.Color()
+const fogC = new THREE.Color(), coral = new THREE.Color(), clear = new THREE.Color(PAPER)
 
 export function Sky() {
   const m = useRef<THREE.Mesh>(null!)
@@ -41,9 +42,11 @@ export function Sky() {
   useFrame(({ camera }) => {
     m.current.position.copy(camera.position)
     const r = roomAt(rig.t)
-    const ship = r.i === 5 ? r.k : 0
+    const air = THREE.MathUtils.smoothstep(walk.r, 0.1, 0.75) // aerial ending: the coral haze clears to paper, so the rooms carry the colour
+    const ship = (r.i === 5 ? r.k : 0) * (1 - air)
     mat.uniforms.uH.value.setRGB(...lin(lightOf(mix(r.room, r.next, 0.6))))
     mat.uniforms.uZ.value.setRGB(...lin(r.next))
+    mat.uniforms.uH.value.lerp(clear, air), mat.uniforms.uZ.value.lerp(clear, air)
     mat.uniforms.uShip.value = ship
     // fog and background are the horizon colour, so the far end of the corridor melts into the glow
     fogC.copy(mat.uniforms.uH.value).lerp(coral.copy(mat.uniforms.uC.value), ship)

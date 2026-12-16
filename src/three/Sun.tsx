@@ -47,9 +47,9 @@ export function Sun() {
     s.position.copy(c).addScaledVector(dir, 60)
     s.target.position.copy(c)
     s.target.updateMatrixWorld()
-    s.color.setRGB(...lin(r.key))
-    // aerial ending: the fill eases to neutral, so the six rooms' own arch colours carry the frame, not the finale's coral
-    const n = 0.75 * ss(walk.r, 0.2, 1)
+    // aerial ending: key and fill ease to neutral white, so the six rooms' own colours carry the frame, not the finale's coral
+    const n = ss(walk.r, 0.15, 0.75)
+    s.color.setRGB(...lin(r.key)).lerp(white, n)
     hemi.current.color.setRGB(...lin(r.room)).lerp(white, n)
     hemi.current.groundColor.setRGB(...lin(darker(r.room))).lerp(white, n)
   })

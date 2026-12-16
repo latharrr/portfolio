@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import sora from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
 import { LINE_LENGTH_M, WORK_LAND, stations } from '../data/content'
 import { WORK_PITCH, catLine, complete, media } from '../data/projects'
-import { lenis, toS } from '../lib/lenis'
+import { lenis, toS, walk } from '../lib/lenis'
 import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { hud } from '../ui/hud'
@@ -295,7 +295,7 @@ export function Wall() {
       easing.damp(s.k as unknown as Record<string, number>, String(t.j), matches(t.j, st.workFilter) ? 1 : 0, 0.18, dt)
       const k = s.k[t.j]
       g.position.copy(t.pos).setY(Y - 0.3 * (1 - k))
-      g.rotation.y = t.yaw
+      g.rotation.y = t.yaw + Math.PI * THREE.MathUtils.smoothstep(walk.r, 0.2, 0.8) // aerial ending: the easels turn their prints up to the crane
       g.updateMatrixWorld()
       let low = 1
       for (const pt of EDGE) {

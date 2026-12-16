@@ -6,6 +6,7 @@ import { useStore } from '../store/useStore'
 import { lineAt, rig } from './CameraRig'
 import { INK, PAPER, deepOwn, lin, roomOwn, type LCH } from '../styles/palette'
 import { isMobile } from '../lib/device'
+import { walk } from '../lib/lenis'
 
 const SPACING_M = 8
 const HALL = [0.55, 0.82] // WORK: the corridor opens into a wide, tall hall
@@ -214,6 +215,7 @@ export function Corridor() {
       <Walls />
       <StationLines />
       <Landmarks />
+      <RoomFloors />
     </group>
   )
 }
@@ -234,6 +236,28 @@ function StationLines() {
       </mesh>
     )
   })
+}
+
+// Aerial ending: each room's floor in its own colour, one ribbon the corridor's width along the whole line (hidden on the walk).
+const roomFloorGeo = (() => {
+  const N = 580, pos: number[] = [], col: number[] = [], idx: number[] = []
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, { p, side } = frame(u), w = dims(u).w, c = lin(roomOwn(u))
+    for (const s of [-1, 1]) pos.push(p.x + side.x * w * s, 0, p.z + side.z * w * s), col.push(...c)
+    if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i)
+  }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  return g.setIndex(idx)
+})()
+const roomFloorMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 })
+function RoomFloors() {
+  const m = useRef<THREE.Mesh>(null!)
+  const drawn = useRef(false) // drawn once at load (at opacity 0) so its shader compiles then, not as the crane rises
+  useFrame(() => {
+    roomFloorMat.opacity = 0.9 * THREE.MathUtils.smoothstep(walk.r, 0.15, 0.7)
+    m.current.visible = roomFloorMat.opacity > 0 || !drawn.current
+  })
+  return <mesh ref={m} geometry={roomFloorGeo} material={roomFloorMat} position-y={0.04} renderOrder={4} raycast={() => {}} onAfterRender={() => void (drawn.current = true)} />
 }
 
 // One large matte sphere 4 m short of the ABOUT→STACK doorway, in STACK's colour: a landmark for the room change, behind

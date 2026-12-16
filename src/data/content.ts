@@ -31,6 +31,7 @@ export const contact = {
   credit: 'Designed & built by Deepanshu Lathar · 2026',
   top: 'Back to top ↑',
   start: 'Back to start ↑',
+  end: `${LINE_LENGTH_M} m · ${SHIPPED} products shipped`, // aerial ending, above Back to start
 }
 
 export const hero = {

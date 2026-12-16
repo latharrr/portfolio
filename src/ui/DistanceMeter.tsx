@@ -12,6 +12,7 @@ const TRACK = 240
 export function DistanceMeter() {
   const active = useStore((s) => s.activeStation)
   const entered = useStore((s) => s.entered)
+  const aerial = useStore((s) => s.aerial)
   const dot = useRef<HTMLDivElement>(null)
   const num = useRef<HTMLSpanElement>(null)
   const top = useRef<HTMLDivElement>(null)
@@ -45,7 +46,7 @@ export function DistanceMeter() {
                 tabIndex={-1} onClick={() => scrollToStation(i)} />
             ))}
             <div className="meter-dot" ref={dot}>
-              <span className="meter-label">{stations[active].label.toUpperCase()} · <span ref={num}>000</span> / {LINE_LENGTH_M} m</span>
+              <span className="meter-label"><span hidden={aerial}>{stations[active].label.toUpperCase()} · <span ref={num}>000</span> / {LINE_LENGTH_M} m</span>{aerial && 'END'}</span>
             </div>
           </div>
         </div>

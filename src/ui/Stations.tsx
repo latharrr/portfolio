@@ -318,6 +318,7 @@ export function Stations() {
       <Experience on={a === 3} />
       {(lite || isMobile) && <WorkGrid on={lite || (a === 4 && !caseOpen)} />}
       <Contact on={lite || shipped} />
+      <p className="end-line" data-on={aerial || undefined} aria-hidden={!aerial}>{contact.end}</p>
       <button className="pill start" data-on={aerial || undefined} tabIndex={aerial ? 0 : -1} aria-hidden={!aerial} onClick={backToTop}>{contact.start}</button>
       <Tip />
     </div>

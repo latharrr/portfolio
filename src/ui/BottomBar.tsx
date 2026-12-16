@@ -32,8 +32,9 @@ export function BottomBar() {
   const entered = useStore((s) => s.entered)
   const atStart = useStore((s) => s.progress < 0.02)
   const atEnd = useStore((s) => s.progress >= 0.97)
+  const aerial = useStore((s) => s.aerial)
   return (
-    <footer className="foot chrome-fade" data-on={entered || undefined} data-end={atEnd || undefined}>
+    <footer className="foot chrome-fade" data-on={entered || undefined} data-end={atEnd || undefined} data-aerial={aerial || undefined}>
       <Clock />
       <p className="hint" data-on={atStart || undefined} aria-hidden>
         {chrome.hint} <span>↓</span>
