@@ -514,7 +514,7 @@ export function ExperienceCards() {
           <Text font={sora} fontSize={0.92} letterSpacing={-0.02} anchorX="center" anchorY="bottom" position={[0, -CH / 2 + 0.1, 0.01]}
             onSync={(t: any) => { const [x0, , x1] = t.textRenderInfo.blockBounds; t.scale.setScalar(Math.min(1, (CW - 0.2) / (x1 - x0))) }}>
             {c.e.ghost}
-            <meshBasicMaterial color={hex(VIOLET)} transparent opacity={0.15} depthWrite={false} />
+            <meshBasicMaterial color={hex(VIOLET)} transparent opacity={0.07} depthWrite={false} />
           </Text>
           <mesh position={[0, CH / 2 - 0.05, 0.012]}>
             <planeGeometry args={[CW - 0.3, 0.06]} />
