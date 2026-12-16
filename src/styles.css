@@ -377,7 +377,7 @@ html.no-webgl .tags { margin-bottom: 16px; }
 }
 .case[data-on] { opacity: 1; }
 .case:focus { outline: none; }
-.case[data-flip][data-on] { transition: opacity 0.35s 0.85s; } /* cross-fades in as the camera lands on the poster (dive, three/Wall.tsx, 1 s) */
+.case[data-flip][data-on] { transition: opacity 0.3s 0.7s; } /* cross-fades in from 70% of the dive (three/Wall.tsx, 1 s), before the poster fills the screen and softens */
 .case button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .case :is(a, button):focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .case-top {
