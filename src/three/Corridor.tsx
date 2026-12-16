@@ -235,16 +235,16 @@ function StationLines() {
   })
 }
 
-// One large matte shape 4 m short of each middle-corridor doorway, in the next room's colour, on alternating sides:
-// a landmark per room change, seen on the walk up and behind the camera once it lands, so it never covers a station.
-const LANDMARKS = starts.filter((u) => u > MID[0] && u < MID[1]).map((u, i) => {
+// One large matte sphere 4 m short of the ABOUT→STACK doorway, in STACK's colour: a landmark for the room change, behind
+// the camera once it lands. (The cone that stood at the EXPERIENCE door sat inside the STACK tag cloud's lane.)
+const LANDMARKS = starts.filter((u) => u > MID[0] && u < MID[1]).slice(0, 1).map((u) => {
   const { p, side } = frame(u - toU(4))
-  return { u, at: p.addScaledVector(side, i % 2 ? -2.6 : 2.6), c: new THREE.Color().setRGB(...lin(roomOwn(u))), sphere: i % 2 === 0 }
+  return { u, at: p.addScaledVector(side, 2.6), c: new THREE.Color().setRGB(...lin(roomOwn(u))) }
 })
 function Landmarks() {
-  return LANDMARKS.map(({ u, at, c, sphere }) => (
-    <mesh key={u} position={[at.x, sphere ? 1.2 : 1.7, at.z]} castShadow receiveShadow>
-      {sphere ? <sphereGeometry args={[1.2, 48, 32]} /> : <coneGeometry args={[1.15, 3.4, 48]} />}
+  return LANDMARKS.map(({ u, at, c }) => (
+    <mesh key={u} position={[at.x, 1.2, at.z]} castShadow receiveShadow>
+      <sphereGeometry args={[1.2, 48, 32]} />
       <meshStandardMaterial color={c} roughness={1} />
     </mesh>
   ))

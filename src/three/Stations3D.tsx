@@ -480,6 +480,10 @@ export function ExperienceCards() {
     CARDS.forEach((c, i) => {
       const on = i === focus
       const g = cards.current[i]
+      // inside 4.5 m focus moves on and the near edge would sweep ~0.9 m past the lens as a cropped slab: the card bows out
+      easing.damp(g.scale, 'x', c.m - m > 4.5 ? CARD_S : 0, 0.12, dt)
+      g.scale.setScalar(g.scale.x)
+      g.visible = g.scale.x > 0.01
       // the card in focus turns to face the camera; the rest keep their wall angle
       const target = on ? Math.atan2(camera.position.x - c.at.x, camera.position.z - c.at.z) : c.base
       easing.dampAngle(g.rotation, 'y', target, 0.45, dt)
