@@ -164,12 +164,14 @@ const shadeMat = new THREE.MeshBasicMaterial({ color: hex(COBALT), transparent: 
 
 type Vid = { el: HTMLVideoElement; tex: THREE.VideoTexture }
 const vids = new Map<string, Vid>()
+let aniso = 1 // the GPU's max, set by Wall before any video is made
 function vid(slug: string) {
   let x = vids.get(slug)
   if (!x) {
     const el = Object.assign(document.createElement('video'), { src: media(slug, 'loop.mp4'), muted: true, loop: true, playsInline: true, preload: 'auto' })
     const tex = new THREE.VideoTexture(el)
     tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = aniso
     vids.set(slug, (x = { el, tex }))
   }
   return x
@@ -183,6 +185,7 @@ export function Wall() {
   const posters = useTexture(complete.map((p) => media(p.slug, 'poster.avif')))
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const size = useThree((s) => s.size)
+  aniso = useThree((s) => s.gl).capabilities.getMaxAnisotropy()
   const groups = useRef<THREE.Group[]>([])
   const names = useRef<THREE.MeshBasicMaterial[]>([])
   const pools = useRef<THREE.MeshBasicMaterial[]>([])
@@ -191,7 +194,7 @@ export function Wall() {
   const meshes = useMemo(
     () => complete.map((_, j) => {
       posters[j].colorSpace = THREE.SRGBColorSpace
-      posters[j].anisotropy = 8
+      posters[j].anisotropy = aniso
       const m = new THREE.Mesh(posterGeo, new THREE.MeshBasicMaterial({ map: posters[j], color: new THREE.Color().setScalar(0.84), transparent: true }))
       m.position.copy(PC).add(new THREE.Vector3(0, 0, 0.012))
       m.rotation.x = -LEAN

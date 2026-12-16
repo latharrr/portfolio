@@ -78,7 +78,7 @@ function Slider({ slug }: { slug: string }) {
     const cache = new Map<string, Promise<THREE.Texture>>()
     const tex = (s: string) => {
       if (!cache.has(s))
-        cache.set(s, loader.loadAsync(still(complete[idx(s)])).then((t) => ((t.colorSpace = THREE.SRGBColorSpace), t)))
+        cache.set(s, loader.loadAsync(still(complete[idx(s)])).then((t) => ((t.colorSpace = THREE.SRGBColorSpace), (t.anisotropy = renderer.capabilities.getMaxAnisotropy()), t)))
       return cache.get(s)!
     }
     const aspect = (t: THREE.Texture | null) => (t ? (t.image as HTMLImageElement).width / (t.image as HTMLImageElement).height : 1)
