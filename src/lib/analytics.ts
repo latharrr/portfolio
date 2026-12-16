@@ -3,7 +3,7 @@ import { stations } from '../data/content'
 import { useStore } from '../store/useStore'
 
 // Vercel Web Analytics: cookieless page views (pushState included, so /work/:slug counts) plus a few events.
-inject()
+if (import.meta.env.PROD) inject() // dev/preview page views would pollute the live numbers
 
 useStore.subscribe((s, prev) => {
   if (s.entered && s.activeStation !== prev.activeStation) track('station_reached', { name: stations[s.activeStation].id })
