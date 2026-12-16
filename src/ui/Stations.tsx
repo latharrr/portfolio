@@ -24,6 +24,7 @@ function useReveal(root: RefObject<HTMLElement | null>, on: boolean, onFirst?: (
   const seen = useRef(false)
   useLayoutEffect(() => {
     const boxes = root.current!.querySelectorAll<HTMLElement>('[data-reveal]')
+    if (!boxes.length) return // desktop reveals panels, mobile the sheet: the other wrapper has none
     gsap.killTweensOf(boxes)
     if (!on) return void gsap.to(boxes, { opacity: 0, filter: 'blur(12px)', duration: reduced ? 0 : 0.5, ease: 'expo.in' })
     if (!seen.current) (seen.current = true), onFirst?.()
@@ -32,7 +33,7 @@ function useReveal(root: RefObject<HTMLElement | null>, on: boolean, onFirst?: (
     const split = SplitText.create(root.current!.querySelectorAll('[data-split]'), { type: 'lines', mask: 'lines', aria: 'none' })
     const tl = gsap.timeline({ delay })
     tl.fromTo(boxes, { clipPath: 'inset(0% 0% 100% 0% round 20px)' }, { clipPath: 'inset(0% 0% 0% 0% round 20px)', duration: 0.9, ease: 'expo.out' })
-    tl.from(split.lines, { yPercent: 110, stagger: 0.03, duration: 0.9, ease: 'expo.out', clearProps: 'transform' }, 0.1)
+    if (split.lines.length) tl.from(split.lines, { yPercent: 110, stagger: 0.03, duration: 0.9, ease: 'expo.out', clearProps: 'transform' }, 0.1)
     tl.set(boxes, { clipPath: 'none' })
     return () => (tl.kill(), split.revert())
   }, [on])

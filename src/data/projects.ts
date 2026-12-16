@@ -162,9 +162,9 @@ export const projects: Project[] = [
 // shortcut: the six the owner named as his strongest live work (2026-12-14) carry status: 'complete' by hand; the rule
 // takes over as each of the others gets real copy. Real posters replaced the generated placeholders for those six.
 export const complete = projects.filter((p) => status(p) === 'complete') // the WORK wall, case-study pager, sitemap
-// WORK hall: one hero easel per complete project, their hero metres spread evenly from the landing to 226 m (where the
-// hall pitch lifts), so the hall is always filled: 4 projects stand 14.4 m apart, more stand closer.
-export const WORK_PITCH = complete.length > 1 ? (226 - WORK_LAND * LINE_LENGTH_M) / (complete.length - 1) : 12
+// WORK hall: one hero easel per complete project, their hero metres spread evenly from the landing to 222 m, so the hall
+// is always filled. Past ~224 m the line drops toward CONTACT and an easel there can't keep its floor name in frame.
+export const WORK_PITCH = complete.length > 1 ? (222 - WORK_LAND * LINE_LENGTH_M) / (complete.length - 1) : 12
 export const archive = projects.filter((p) => status(p) === 'archive') // LIST view only: no case-study page
 
 // Media is served immutable for a year (vercel.json), so a changed poster keeps the old URL alive in every browser
