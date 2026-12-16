@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Bloom, EffectComposer, N8AO, SMAA, Vignette } from '@react-three/postprocessing'
 import { Effect } from 'postprocessing'
-import { Uniform } from 'three'
+import { Color, Uniform } from 'three'
 import { isMobile } from '../lib/device'
 import { roomAt } from '../styles/palette'
 import { rig } from './CameraRig'
@@ -46,7 +46,7 @@ export function Effects({ low }: { low: boolean }) {
   return (
     <EffectComposer multisampling={low ? 0 : 4}>
       {/* contact shadows in every corner: this is what makes it read rendered, not flat */}
-      <N8AO aoRadius={0.5} intensity={1} distanceFalloff={1} quality={low || isMobile ? 'performance' : 'medium'} halfRes={low || isMobile} />
+      <N8AO aoRadius={0.5} intensity={1} distanceFalloff={1} color={AO_FLOOR} quality={low || isMobile ? 'performance' : 'medium'} halfRes={low || isMobile} />
       {low ? <></> : <Bloom luminanceThreshold={0.85} intensity={0.5} mipmapBlur />}
       <Vignette darkness={0.2} offset={0.3} />
       <primitive object={grade} />
@@ -55,3 +55,5 @@ export function Effects({ low }: { low: boolean }) {
   )
 }
 const EXPOSURE = 1.6
+// AO multiplies by this colour at full occlusion (it was black): a grazing slat gap darkens to ~35% of its own colour, never to 0
+const AO_FLOOR = new Color('#a0a0a0')
