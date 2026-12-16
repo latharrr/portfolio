@@ -214,12 +214,12 @@ export default function CaseStudy() {
   const i = idx(slug)
   const p = complete[i]
   const step = (d: number) => showCase(complete[(i + d + N) % N].slug)
-  // Esc / ✕: fade out over the 3D (which renders again), then close; the camera then flies back (Wall.tsx)
+  // Esc / ✕: fade out fully (0.15 s, styles.css), then close; only then does the camera fly back (Wall.tsx), so they never overlap
   const leave = () => {
     if (!root.current?.hasAttribute('data-on')) return
     setOn(false)
     useStore.setState({ covered: false })
-    setTimeout(closeCase, 350)
+    setTimeout(closeCase, 170)
   }
 
   useEffect(() => {
