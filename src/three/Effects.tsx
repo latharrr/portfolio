@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useRef, type Ref } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Bloom, EffectComposer, N8AO, SMAA, Vignette } from '@react-three/postprocessing'
-import { Effect } from 'postprocessing'
-import { Color, Uniform } from 'three'
+import { BloomEffect, Effect } from 'postprocessing'
+import { Color, MathUtils, Uniform } from 'three'
 import { isMobile } from '../lib/device'
+import { walk } from '../lib/lenis'
 import { roomAt } from '../styles/palette'
 import { rig } from './CameraRig'
 
@@ -42,12 +43,17 @@ class Grade extends Effect {
 // MSAA ×4 plus SMAA on the tone-mapped image: thin strips and text edges stop crawling while the camera moves.
 export function Effects({ low }: { low: boolean }) {
   const grade = useMemo(() => new Grade(), [])
-  useFrame(() => void (grade.uniforms.get('uExposure')!.value = EXPOSURE * 2 ** roomAt(rig.t).ev))
+  const bloom = useRef<BloomEffect | null>(null)
+  useFrame(() => {
+    grade.uniforms.get('uExposure')!.value = EXPOSURE * 2 ** roomAt(rig.t).ev
+    // Aerial ending: only the arch neon is over the threshold up there, so this lifts the rooms' colour bands and nothing else
+    if (bloom.current) bloom.current.intensity = 0.5 + 0.3 * MathUtils.smoothstep(walk.r, 0.05, 0.5)
+  })
   return (
     <EffectComposer multisampling={low ? 0 : 4}>
       {/* contact shadows in every corner: this is what makes it read rendered, not flat */}
       <N8AO aoRadius={0.5} intensity={1} distanceFalloff={1} color={AO_FLOOR} quality={low || isMobile ? 'performance' : 'medium'} halfRes={low || isMobile} />
-      {low ? <></> : <Bloom luminanceThreshold={0.85} intensity={0.5} mipmapBlur />}
+      {low ? <></> : <Bloom ref={bloom as unknown as Ref<typeof BloomEffect>} luminanceThreshold={0.85} intensity={0.5} mipmapBlur />}
       <Vignette darkness={0.2} offset={0.3} />
       <primitive object={grade} />
       <SMAA />

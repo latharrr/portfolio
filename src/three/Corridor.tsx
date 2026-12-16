@@ -214,7 +214,7 @@ export function Corridor() {
       {!isMobile && <Flood />}
       <Walls />
       <StationLines />
-      <Landmarks />
+      <ArchNeon />
       <RoomFloors />
     </group>
   )
@@ -260,17 +260,33 @@ function RoomFloors() {
   return <mesh ref={m} geometry={roomFloorGeo} material={roomFloorMat} position-y={0.04} renderOrder={4} raycast={() => {}} onAfterRender={() => void (drawn.current = true)} />
 }
 
-// One large matte sphere 4 m short of the ABOUT→STACK doorway, in STACK's colour: a landmark for the room change, behind
-// the camera once it lands. (The cone that stood at the EXPERIENCE door sat inside the STACK tag cloud's lane.)
-const LANDMARKS = starts.filter((u) => u > MID[0] && u < MID[1]).slice(0, 1).map((u) => {
-  const { p, side } = frame(u - toU(4))
-  return { u, at: p.addScaledVector(side, 2.6), c: new THREE.Color().setRGB(...lin(roomOwn(u))) }
-})
-function Landmarks() {
-  return LANDMARKS.map(({ u, at, c }) => (
-    <mesh key={u} position={[at.x, 1.2, at.z]} castShadow receiveShadow>
-      <sphereGeometry args={[1.2, 48, 32]} />
-      <meshStandardMaterial color={c} roughness={1} />
-    </mesh>
-  ))
+// Aerial ending: each portal's light panel sits inside the opening, so from the crane it is edge-on and the corridor's colour
+// is lost. A neon bar along every portal's crown carries that room's colour from above, so each room reads as a band of lit
+// colour across the floor. Lit only once the crane starts: from inside the corridor the bar is a hairline over each arch.
+const CROWN_H = 0.07
+const CROWN_D = 1.3 // a hair past the portal's 1.2 m depth, so the bar's edge reads from any angle
+const CROWN_W = 6.4 // one geometry for both widths; each instance scales x (see dims)
+function ArchNeon() {
+  const ref = useRef<THREE.InstancedMesh>(null!)
+  const geo = useMemo(() => new THREE.BoxGeometry(CROWN_W, CROWN_H, CROWN_D), [])
+  useLayoutEffect(() => {
+    const c = new THREE.Color()
+    arches.forEach((a, i) => {
+      const { p, yaw } = frame(a.u)
+      const { w, h } = dims(a.u)
+      place(ref.current, i, p, yaw, h + 0.6 + CROWN_H / 2, (w - 0.8) / (CROWN_W / 2), 1, 1) // on the crown's flat top edge
+      ref.current.setColorAt(i, panel(roomOwn(a.u), c))
+    })
+    ref.current.instanceMatrix.needsUpdate = true
+    ref.current.instanceColor!.needsUpdate = true
+  }, [geo])
+  useFrame(() => {
+    const k = 0.3 + 1.6 * ss(walk.r, 0.05, 0.5) // dim on the walk, a bright neon band from up there
+    ;(ref.current.material as THREE.MeshBasicMaterial).color.setScalar(k)
+  })
+  return (
+    <instancedMesh ref={ref} args={[geo, undefined, arches.length]}>
+      <meshBasicMaterial toneMapped={false} />
+    </instancedMesh>
+  )
 }

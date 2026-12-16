@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { shallow } from 'zustand/shallow'
 import { ContactShadows, RoundedBox, Text } from '@react-three/drei'
 import { easing } from 'maath'
 import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import sora from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
 import plex from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff?url'
-import { LINE_LENGTH_M, expCardM, expFocus, experience, stack, stations } from '../data/content'
+import { LINE_LENGTH_M, SHIPPED, expCardM, expFocus, experience, stack, stations } from '../data/content'
 import { useStore } from '../store/useStore'
 import { isMobile } from '../lib/device'
 import { lineAt, poseAt, probes, rig } from './CameraRig'
 import { arches, frame } from './Corridor'
-import { COBALT, INK as INK_HEX, LIME, PAPER, PEACH, T, VIOLET, hex, type LCH } from '../styles/palette'
+import { COBALT, INK as INK_HEX, LIME, PAPER, PEACH, SUN, T, VIOLET, hex, type LCH } from '../styles/palette'
 
 const L = LINE_LENGTH_M
 const M = (i: number) => stations[i].start * L
@@ -19,32 +20,44 @@ const camM = () => rig.t * L
 const ss = THREE.MathUtils.smoothstep
 const fwd = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
 
-// ---------- 6.1 ABOUT: a geometric bust from clean primitives (capsule head r 0.35, cylinder neck, 1.1 m rounded-box
-// shoulders), matte cobalt, on a 1.2 m-wide Paper plinth, left of the path, turning ±20° ----------
-// a little self-light so a yellow- or orange-lit underside stays blue
-const cobaltMat = new THREE.MeshStandardMaterial({ color: hex(COBALT), emissive: hex(COBALT), emissiveIntensity: 0.12, roughness: 0.85 })
-const facetMat = Object.assign(cobaltMat.clone(), { flatShading: true })
-// The ABOUT eye is 2.9 m up, so a head below that sits under the horizon (~46% down the frame): the plinth is tall
-// enough (2.1 m) to lift the head top to ~35% down the frame.
-const PLINTH_H = 2.1
-const HEAD_TOP = PLINTH_H + 1.03 + 0.37 // head centre + its half-height
-// plinth + bust, unscaled, with room for the ±20° turn
-const BUST_BOX = new THREE.Box3(new THREE.Vector3(-0.66, 0, -0.55), new THREE.Vector3(0.66, HEAD_TOP, 0.55))
+// ---------- 6.1 ABOUT: a stack of 29 shipped tokens in the room's palette, settling into place as the camera arrives ----------
+// The count is the stat (data/content.ts SHIPPED): one token per product, cobalt like the room, a Paper ✓ stamped on each,
+// the last one in the room's Sun accent. Each token drops and twists into its place as the camera comes into ABOUT.
+const TOK_W = 0.62 // m
+const TOK_H = 0.13
+const TOK_GAP = 0.008 // a hair of air between tokens: the stack reads as separate pieces, not one column
+const TOWER_H = SHIPPED * (TOK_H + TOK_GAP) - TOK_GAP
+const TOK_PAD = 0.03 // hand-stacked lean: each token a couple of cm off its neighbour
+// tower + its lean, with room for the ±turn: the fitting search keeps this whole box in the left third of the landing frame
+const TOK_BOX = new THREE.Box3(new THREE.Vector3(-TOK_W / 2 - TOK_PAD, 0, -TOK_W / 2 - TOK_PAD), new THREE.Vector3(TOK_W / 2 + TOK_PAD, TOWER_H, TOK_W / 2 + TOK_PAD))
+// A hash, not Math.random: the same stack every visit, and the same stack in a screenshot.
+const hash = (i: number, k: number) => {
+  const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453
+  return x - Math.floor(x)
+}
+const TOKENS = Array.from({ length: SHIPPED }, (_, i) => ({
+  y: i * (TOK_H + TOK_GAP) + TOK_H / 2,
+  x: (hash(i, 1) - 0.5) * 2 * TOK_PAD,
+  z: (hash(i, 2) - 0.5) * 2 * TOK_PAD,
+  yaw: (hash(i, 3) - 0.5) * 0.18,
+  spin: (0.3 + 0.55 * hash(i, 4)) * (i % 2 ? 1 : -1), // how far it turns into place
+  lift: 0.05 + 0.11 * hash(i, 5), // how far above its place it starts: the stack is a touch loose until it settles
+}))
 // Placed from the frustum of the settled ABOUT landing camera, per aspect: in front of the first arch past the station
-// (so no arch can cut it off), the whole figure inside the left third, the head top as near 35% down the frame as fits.
+// (so no arch can cut it off), the whole tower inside the left third, its top as near 35% down the frame as fits.
 const NEXT_ARCH_M = arches.find((a) => a.u > stations[1].start)!.u * L
-function fitBust(aspect: number, fov: number) {
+function fitTokens(aspect: number, fov: number) {
   const cam = poseAt(stations[1].start, new THREE.PerspectiveCamera(fov, aspect, 0.1, 200))
   cam.updateProjectionMatrix()
   const v = new THREE.Vector3()
   let best = { at: new THREE.Vector3(), yaw: 0, top: 0 }, err = Infinity
   for (let f = 4; f <= NEXT_ARCH_M - M(1) - 1.3; f += 0.25) {
     const { p, side, yaw } = frame((M(1) + f) / L)
-    for (let d = 0.6; d <= 3.3; d += 0.05) { // the plinth's outer edge stays inside the 4 m half-width
+    for (let d = 1.2; d <= 3.3; d += 0.05) { // clear of the walk (the tower is 0.68 m wide) and inside the 4 m half-width
       const at = p.clone().addScaledVector(side, -d).setY(0)
       let x0 = 1, x1 = -1, y0 = 1, y1 = -1
       for (let k = 0; k < 8; k++) {
-        v.set(k & 1 ? BUST_BOX.max.x : BUST_BOX.min.x, k & 2 ? BUST_BOX.max.y : BUST_BOX.min.y, k & 4 ? BUST_BOX.max.z : BUST_BOX.min.z)
+        v.set(k & 1 ? TOK_BOX.max.x : TOK_BOX.min.x, k & 2 ? TOK_BOX.max.y : TOK_BOX.min.y, k & 4 ? TOK_BOX.max.z : TOK_BOX.min.z)
           .applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(at).project(cam)
         ;(x0 = Math.min(x0, v.x)), (x1 = Math.max(x1, v.x)), (y0 = Math.min(y0, v.y)), (y1 = Math.max(y1, v.y))
       }
@@ -55,68 +68,77 @@ function fitBust(aspect: number, fov: number) {
     }
   }
   // viewport-dependent (portrait phones miss it and keep the best try): a layout note for dev, not an error in a visitor's console
-  if (import.meta.env.DEV) console.assert(err < 10, `ABOUT bust cannot fit the left third at aspect ${aspect.toFixed(2)}`)
-  if (import.meta.env.DEV) console.info(`[about] bust head top at ${(50 - 50 * best.top).toFixed(1)}% of the frame, aspect ${aspect.toFixed(2)}`)
+  if (import.meta.env.DEV) console.assert(err < 10, `ABOUT tokens cannot fit the left third at aspect ${aspect.toFixed(2)}`)
+  if (import.meta.env.DEV) console.info(`[about] token stack top at ${(50 - 50 * best.top).toFixed(1)}% of the frame, aspect ${aspect.toFixed(2)}`)
   return best
 }
-// The camera's heading on the floor plane, and the point under it.
-const camYaw = (c: THREE.Object3D) => {
-  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion)
-  return Math.atan2(f.x, f.z)
-}
-// The bust walks with the camera through ABOUT (p 0.10 to ~0.205), holding its landing-fit screen spot: its offset is
-// kept in the settled camera's floor frame. Outside that span it stands still, so it is approached and left behind.
-const BUST_END = 0.205 * L
-const poseCam = new THREE.PerspectiveCamera()
-export function AboutBust() {
+
+const tokenGeo = new RoundedBoxGeometry(TOK_W, TOK_H, TOK_W, 2, 0.035)
+const stampGeo = new THREE.PlaneGeometry(0.3, 0.3).rotateX(-Math.PI / 2) // lies on the token's top face, facing up
+// the ✓ stamped on each token, in Paper
+const stampTex = (() => {
+  const n = 128
+  const c = Object.assign(document.createElement('canvas'), { width: n, height: n })
+  const g = c.getContext('2d')!
+  g.strokeStyle = PAPER
+  g.lineWidth = 13
+  g.lineCap = 'round'
+  g.lineJoin = 'round'
+  g.beginPath()
+  g.moveTo(34, 66)
+  g.lineTo(56, 90)
+  g.lineTo(96, 40)
+  g.stroke()
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+})()
+const stampMat = new THREE.MeshBasicMaterial({ map: stampTex, transparent: true, depthWrite: false })
+const COBALT_C = new THREE.Color(hex(COBALT)), SUN_C = new THREE.Color(hex(SUN))
+const easeOut = (u: number) => 1 - (1 - u) ** 3 // falls in, never past its place (a token cannot sink into the one below)
+const easeBack = (u: number) => 1 + 2.1 * (u - 1) ** 3 + 1.1 * (u - 1) ** 2 // the turn overshoots a hair, then settles
+
+export function ShippedTokens() {
   const g = useRef<THREE.Group>(null!)
-  const bust = useRef<THREE.Group>(null!)
+  const bodies = useRef<THREE.InstancedMesh>(null!)
+  const stamps = useRef<THREE.InstancedMesh>(null!)
   const { aspect, fov } = useThree((s) => ({ aspect: s.size.width / s.size.height, fov: (s.camera as THREE.PerspectiveCamera).fov }), shallow)
-  const rel = useMemo(() => {
-    const { at, yaw } = fitBust(aspect, fov)
-    const land = poseAt(stations[1].start, poseCam)
-    const ly = camYaw(land)
-    return { off: at.clone().sub(land.position).setY(0).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -ly), turn: yaw - ly }
-  }, [aspect, fov])
-  useFrame(({ clock }) => {
+  const at = useMemo(() => fitTokens(aspect, fov), [aspect, fov])
+  const run = useRef({ on: false, t: 0 })
+  const o = useMemo(() => new THREE.Object3D(), [])
+  useLayoutEffect(() => {
+    TOKENS.forEach((_, i) => bodies.current.setColorAt(i, i === SHIPPED - 1 ? SUN_C : COBALT_C))
+    bodies.current.instanceColor!.needsUpdate = true
+  }, [])
+  useFrame((_, dt) => {
     const m = camM()
-    g.current.visible = m > M(1) - 40 && m < BUST_END + 25
-    if (!g.current.visible) return
-    const c = poseAt(THREE.MathUtils.clamp(m, M(1), BUST_END) / L, poseCam), y = camYaw(c)
-    g.current.position.copy(rel.off).applyAxisAngle(THREE.Object3D.DEFAULT_UP, y).add(c.position).setY(0)
-    g.current.rotation.y = y + rel.turn
-    bust.current.rotation.y = Math.sin(clock.elapsedTime * 0.2) * THREE.MathUtils.degToRad(20) // slow, ±20° only
+    // in view from the approach through HOME, gone once STACK's panels are up
+    g.current.visible = m > M(1) - 45 && m < M(2) - 8
+    if (!g.current.visible) return void (run.current.on = false) // a return replays the settle
+    if (!run.current.on && m > M(1) - 14) (run.current.on = true), (run.current.t = 0)
+    if (run.current.on) run.current.t = Math.min(run.current.t + dt, 6)
+    const t = run.current.t
+    TOKENS.forEach((tk, i) => {
+      // bottom-up: each token lands a beat after the one under it
+      const u = THREE.MathUtils.clamp((t - i * 0.028) / 0.5, 0, 1)
+      o.position.set(tk.x, tk.y + tk.lift * (1 - easeOut(u)), tk.z)
+      o.rotation.set(0, tk.yaw + tk.spin * (1 - easeBack(u)), 0)
+      o.updateMatrix()
+      bodies.current.setMatrixAt(i, o.matrix)
+      o.position.y += TOK_H / 2 + 0.002
+      o.updateMatrix()
+      stamps.current.setMatrixAt(i, o.matrix)
+    })
+    bodies.current.instanceMatrix.needsUpdate = true
+    stamps.current.instanceMatrix.needsUpdate = true
   })
   return (
-    <group ref={g}>
-      <group ref={bust} position-y={PLINTH_H}>
-        {/* low-poly person, not a pawn: tapered shoulders leaning in, a Paper collar line, a faceted head with a flat face plane (−z) */}
-        <group rotation-x={-0.1}>
-          <mesh position-y={0.23} scale-z={0.5} material={facetMat} castShadow receiveShadow>
-            <cylinderGeometry args={[0.4, 0.58, 0.46, 8]} />
-          </mesh>
-          <mesh position-y={0.465} rotation-x={Math.PI / 2}>
-            <torusGeometry args={[0.19, 0.014, 6, 40]} />
-            <meshStandardMaterial color={PAPER} roughness={0.85} />
-          </mesh>
-          <mesh position-y={0.58} material={facetMat} castShadow receiveShadow>
-            <cylinderGeometry args={[0.12, 0.14, 0.3, 7]} />
-          </mesh>
-          <group position-y={1.03} rotation-x={-0.06}>
-            <mesh scale={[0.8, 1.08, 0.9]} material={facetMat} castShadow receiveShadow>
-              <icosahedronGeometry args={[0.34, 1]} />
-            </mesh>
-            <mesh position={[0, -0.03, -0.27]} rotation-x={0.12} material={facetMat} castShadow>
-              <boxGeometry args={[0.34, 0.42, 0.05]} />
-            </mesh>
-          </group>
-        </group>
-      </group>
-      <mesh position-y={PLINTH_H / 2} castShadow receiveShadow>
-        <boxGeometry args={[1.2, PLINTH_H, 1]} />
-        <meshStandardMaterial color={PAPER} roughness={0.85} />
-      </mesh>
-      <ContactShadows position-y={0.01} scale={3} resolution={256} far={1.2} blur={2.4} opacity={0.55} frames={1} />
+    <group ref={g} position={[at.at.x, 0, at.at.z]} rotation-y={at.yaw}>
+      <instancedMesh ref={bodies} args={[tokenGeo, undefined, SHIPPED]} castShadow receiveShadow>
+        <meshStandardMaterial roughness={0.6} emissive={hex(COBALT)} emissiveIntensity={0.08} />
+      </instancedMesh>
+      <instancedMesh ref={stamps} args={[stampGeo, stampMat, SHIPPED]} renderOrder={3} />
     </group>
   )
 }
@@ -361,6 +383,9 @@ const PX = 250 // canvas px per metre
 const TILT = THREE.MathUtils.degToRad(25)
 // 1.25× on desktop: at the 6 m landing the card fills ~35% of the width and its 23 px body text reads ≥ 13 px
 const CARD_S = isMobile ? 0.75 : 1.25
+// the turn spring: ω rad/s, ζ (0.62: one soft overshoot before it settles)
+const TURN_W = 6.4, TURN_Z = 0.62
+const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
 function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lh: number) {
   let line = ''
@@ -474,7 +499,7 @@ export function ExperienceCards() {
   const cards = useRef<THREE.Group[]>([])
   probes.cards = cards.current
   const looks = useRef<{ face: THREE.MeshBasicMaterial; line: THREE.MeshBasicMaterial; shade: THREE.MeshBasicMaterial }[]>([])
-  const k = useMemo(() => CARDS.map(() => ({ b: 0.5 })), [])
+  const k = useMemo(() => CARDS.map((c) => ({ b: 0.5, a: c.base, v: 0 })), []) // b: focus blend, a/v: the turn spring
   const maps = useMemo(() => CARDS.map((_, i) => [cardTexture(i, true), cardTexture(i)]), [])
   const faces = useMemo(() => maps.map(([m]) => new THREE.MeshBasicMaterial({ map: m, alphaTest: 0.5 })), [maps])
 
@@ -492,9 +517,16 @@ export function ExperienceCards() {
       easing.damp(g.scale, 'x', c.m - m > 4.5 ? CARD_S : 0, 0.12, dt)
       g.scale.setScalar(g.scale.x)
       g.visible = g.scale.x > 0.01
-      // the card in focus turns to face the camera; the rest keep their wall angle
-      const target = on ? Math.atan2(camera.position.x - c.at.x, camera.position.z - c.at.z) : c.base
-      easing.dampAngle(g.rotation, 'y', target, 0.45, dt)
+      // Every card turns to face the camera as it approaches (from ~17 m, square on by ~6 m) and settles with a soft spring:
+      // ω 6.4, ζ 0.62 gives one gentle overshoot in about half a second, no wobble after it. Inside 4.5 m the card is bowing
+      // out, so it turns back to the wall where the turn cannot be seen.
+      const ahead = c.m - m
+      const turn = ahead > 4.5 ? Math.max(on ? 1 : 0, 1 - ss(ahead, 6, 17)) : 0
+      const to = c.base + wrapPi(Math.atan2(camera.position.x - c.at.x, camera.position.z - c.at.z) - c.base) * turn
+      const st = k[i], h = Math.min(dt, 1 / 30)
+      st.v += (TURN_W * TURN_W * (to - st.a) - 2 * TURN_Z * TURN_W * st.v) * h
+      st.a += st.v * h
+      g.rotation.y = st.a
       easing.damp(k[i], 'b', on ? 1 : 0.5, 0.35, dt)
       const l = looks.current[i]
       l.face.map = maps[i][on ? 1 : 0] // only the card in focus carries body text
@@ -534,6 +566,8 @@ export function ExperienceCards() {
 
 // ---------- 8.6 WORK: the empty stretch of the hall gets a subject: matte cobalt rounded cubes stacked like shipped
 // products, right of the line before the wall starts (171 m), so the camera arcs past it. ----------
+// matte cobalt with a little self-light, so a yellow- or orange-lit underside stays blue
+const cobaltMat = new THREE.MeshStandardMaterial({ color: hex(COBALT), emissive: hex(COBALT), emissiveIntensity: 0.12, roughness: 0.85 })
 const SCULPT_M = 170
 const BLOCKS: [number, number, number, number][] = [ // size, x, z, yaw — stacked bottom up
   [2.2, 0, 0, 0.2], [1.7, 0.25, -0.15, -0.35], [1.3, -0.15, 0.1, 0.5], [0.95, 0.1, 0, -0.15],

@@ -189,6 +189,7 @@ export function Wall() {
   const groups = useRef<THREE.Group[]>([])
   const names = useRef<THREE.MeshBasicMaterial[]>([])
   const pools = useRef<THREE.MeshBasicMaterial[]>([])
+  const poolMeshes = useRef<THREE.Mesh[]>([])
   const easelMats = useMemo(() => complete.map(() => Object.assign(easelMat.clone(), { transparent: true })), [])
   // one poster plane per project, inside its easel group: centred on PC, leaning back LEAN
   const meshes = useMemo(
@@ -309,7 +310,10 @@ export function Wall() {
       ;(meshes[t.j].material as THREE.MeshBasicMaterial).opacity = k * c
       meshes[t.j].children[0].visible = k > 0.3 && c > 0.5 // mount
       if (names.current[t.j]) names.current[t.j].opacity = k * c
-      if (pools.current[t.j]) pools.current[t.j].opacity = 0.75 * k * c
+      // hover: the poster's spotlight comes up under it (a touch wider and brighter) while the print lifts
+      const up = s.hov === t && !s.from ? s.h : 0
+      if (pools.current[t.j]) pools.current[t.j].opacity = (0.75 + 0.5 * up) * k * c
+      if (poolMeshes.current[t.j]) poolMeshes.current[t.j].scale.setScalar(1 + 0.1 * up)
     })
 
     // videos: the 2 nearest matching posters within 25 m play their loop on the poster; every other video pauses
@@ -341,10 +345,10 @@ export function Wall() {
     if (t) {
       const pm = meshes[t.j]
       pm.updateWorldMatrix(true, false)
-      MT.copy(pm.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.15 * s.h + 0.006))
+      MT.copy(pm.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.03 * s.h + 0.006)) // ~3 cm off the easel
       MT.decompose(overlay.position, overlay.quaternion, P)
-      overlay.scale.setScalar(1 + 0.02 * s.h)
-      overlay.children[0].getObjectByName('shade')!.position.set(0.1 * s.h, -0.1 * s.h, -0.15 * s.h - 0.003) // down and behind, offset with the lift
+      overlay.scale.setScalar(1 + 0.006 * s.h)
+      overlay.children[0].getObjectByName('shade')!.position.set(0.02 * s.h, -0.02 * s.h, -0.03 * s.h - 0.003) // down and behind, offset with the lift
       shadeMat.opacity = 0.85 * s.h
     }
 
@@ -379,7 +383,7 @@ export function Wall() {
       <mesh geometry={floorGeo} material={gridMat} position-y={0.002} />
       {complete.map((p, j) => (
         <group key={p.slug} ref={(g) => void (g && (groups.current[j] = g))}>
-          <mesh geometry={poolGeo} position={[0, 0.03, 1.2]} renderOrder={5}> {/* clear of the floor: mm offsets z-fight at 20 m */}
+          <mesh ref={(m) => void (m && (poolMeshes.current[j] = m))} geometry={poolGeo} position={[0, 0.03, 1.2]} renderOrder={5}> {/* clear of the floor: mm offsets z-fight at 20 m */}
             <meshBasicMaterial ref={(m) => void (m && (pools.current[j] = m))} color={PAPER} alphaMap={poolTex} transparent opacity={0.75} depthWrite={false} />
           </mesh>
           <mesh geometry={easelGeo} material={easelMats[j]} castShadow receiveShadow raycast={() => {}} />
