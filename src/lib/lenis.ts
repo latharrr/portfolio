@@ -49,9 +49,16 @@ export const loop = { t: 0, paused: false, render: (_t: number) => {} }
 // One wheel notch moves at most 2% of the line, so a fast mouse can't skip a station's content; trackpad deltas are far smaller.
 let lastInput = 0
 let snapped = true
+// A nav jump is already an eased tween: the camera follows it directly (the spring would add ~1 s of tail).
+let jumping = false
+const endJump = () => {
+  jumping = false
+  if (useStore.getState().navTarget !== null) useStore.setState({ navTarget: null })
+}
 function clampWheel(d: { deltaY: number; event: Event }) {
   lastInput = performance.now()
   snapped = false
+  endJump()
   if (d.event.type !== 'wheel' || !lenis.limit) return
   const p = toP(lenis.targetScroll / lenis.limit)
   const max = (toS(Math.min(1, p + 0.02)) - toS(p)) * lenis.limit || 0.02 * lenis.limit
@@ -73,7 +80,9 @@ const liteStation = () => stations.findLastIndex((s, i) => !i || (document.getEl
 export function step(dt: number) {
   loop.t += Math.min(dt, 1 / 30)
   lenis.raf(loop.t * 1000)
-  spring(lenis.limit ? toP(lenis.progress) : 0, Math.min(dt, 1 / 30))
+  const to = lenis.limit ? toP(lenis.progress) : 0
+  if (jumping && dt > 0) (walk.v = (to - walk.p) / Math.min(dt, 1 / 30)), (walk.p = to)
+  else spring(to, Math.min(dt, 1 / 30))
   const st = useStore.getState()
   if (walk.p !== st.progress) st.lite ? useStore.setState({ progress: walk.p, activeStation: liteStation() }) : st.setProgress(walk.p)
   loop.render(loop.t)
@@ -96,10 +105,16 @@ export function enterSite() {
 const expoInOut = gsap.parseEase('expo.inOut')
 // +1 px past the line so float rounding can't leave progress a hair short of the station.
 // WORK lands in front of the project block, CONTACT at the very end where the crate opens.
-export const scrollToStation = (i: number) =>
-  document.documentElement.classList.contains('no-webgl')
-    ? lenis.scrollTo(i ? '#' + stations[i].id : 0, { duration: 1.2, offset: -96 }) // clear of the fixed top bar
-    : lenis.scrollTo(i ? Math.ceil(toS(i === 4 ? (isMobile ? stations[4].start : WORK_LAND) : i === 5 ? 1 : stations[i].start) * lenis.limit) + 1 : 0, { duration: 1.8, easing: expoInOut })
+// 1.2 s for a neighbour, up to 1.8 s for half the line or more.
+export function scrollToStation(i: number) {
+  if (document.documentElement.classList.contains('no-webgl')) return lenis.scrollTo(i ? '#' + stations[i].id : 0, { duration: 1.2, offset: -96 }) // clear of the fixed top bar
+  const to = i ? Math.ceil(toS(i === 4 ? (isMobile ? stations[4].start : WORK_LAND) : i === 5 ? 1 : stations[i].start) * lenis.limit) + 1 : 0
+  const far = Math.abs(toP(to / lenis.limit) - walk.p)
+  if (far < 0.002) return
+  jumping = true
+  useStore.setState({ navTarget: i })
+  lenis.scrollTo(to, { duration: 1.2 + 0.6 * Math.min(1, far / 0.5), easing: expoInOut, onComplete: () => ((walk.v = 0), endJump()) }) // landed: no speed left for the spring to overshoot with
+}
 // Footer "Back to top": the camera flies the whole line back in 2.5 s.
 export const backToTop = () => lenis.scrollTo(0, { duration: document.documentElement.classList.contains('no-webgl') ? 1.2 : 2.5, easing: expoInOut })
 
@@ -113,6 +128,7 @@ function onKey(e: KeyboardEvent) {
   const by = { ArrowDown: step, PageDown: step, ArrowUp: -step, PageUp: -step, ' ': e.shiftKey ? -step : step }[e.key]
   lastInput = performance.now()
   snapped = false
+  if (by !== undefined) endJump()
   if (by !== undefined) lenis.scrollTo(lenis.targetScroll + by, { duration: 0.9 })
   else if (e.key === 'Home') scrollToStation(0)
   else if (e.key === 'End') lenis.scrollTo(lenis.limit, { duration: 1.8, easing: expoInOut })

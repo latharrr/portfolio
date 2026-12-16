@@ -3,7 +3,7 @@ import { stack, stations } from '../data/content'
 import type { Category } from '../data/projects'
 import { lite } from '../lib/device'
 
-export const stationAt = (p: number) => stations.findLastIndex((s) => p >= s.start)
+export const stationAt = (p: number) => Math.max(0, stations.findLastIndex((s) => p >= s.start)) // a spring can dip a hair below 0
 
 type State = {
   progress: number
@@ -12,6 +12,7 @@ type State = {
   loadProgress: number // drei useProgress, mirrored by the 3D chunk
   loading: boolean
   activeStation: number
+  navTarget: number | null // a nav jump's destination: the bar marks it while the camera is still flying
   sound: boolean
   viewMode: 'slider' | 'list'
   chip: number // STACK filter, shared by the HTML chips and the 3D tags
@@ -35,6 +36,7 @@ export const useStore = create<State>((set) => ({
   loadProgress: 0,
   loading: false,
   activeStation: 0,
+  navTarget: null,
   sound: (() => {
     try {
       return localStorage.getItem('sound') === '1'

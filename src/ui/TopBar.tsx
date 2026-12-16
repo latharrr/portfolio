@@ -105,7 +105,7 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
 }
 
 export function TopBar() {
-  const active = useStore((s) => s.activeStation)
+  const active = useStore((s) => s.navTarget ?? s.activeStation)
   const sound = useStore((s) => s.sound)
   const entered = useStore((s) => s.entered)
   const toggleSound = useStore((s) => s.toggleSound)
