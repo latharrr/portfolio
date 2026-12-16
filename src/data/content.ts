@@ -130,8 +130,9 @@ export const experience: Exp[] = [
     body: 'Community survey fieldwork and cyber-safety sessions for children.' },
 ]
 // Where card i stands on the line, in metres (shared by the 3D cards and the mobile sheet).
-// Card 0 stands 6 m past the station line, so the nav jump / key 4 lands with it as the hero of the frame.
-export const expCardM = (i: number) => stations[3].start * LINE_LENGTH_M + 6 + i * 7.5
+// Card 0 stands 10 m past the station line: the STACK panels clear ~1 m past it, and a card bows out 4.5 m short of
+// the lens, so a 6 m lead left card 0 on screen for barely a metre of scroll. 7 m pitch keeps card 5 short of WORK.
+export const expCardM = (i: number) => stations[3].start * LINE_LENGTH_M + 10 + i * 7
 // The card in focus: the one nearest 6 m ahead of the camera (reading distance), never one already beside the lens.
 // Past the last card it stays on the last one (the mobile sheet keeps showing it).
 export const expFocus = (camM: number) => {
