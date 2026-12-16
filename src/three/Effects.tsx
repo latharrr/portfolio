@@ -26,6 +26,10 @@ class Grade extends Effect {
         c = pow(c, vec3(1.35));
         c = max(vec3(0.0), l + 1.4 * (c - l));
         c = LINEAR_REC2020_TO_LINEAR_SRGB * pow(outset * c, vec3(2.2));
+        // AgX greys paper (0.84 in → ~#C0 out): lift near-neutral highlights so cards, posters and tags read white, colours untouched
+        float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+        float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c *= 1.0 + 0.7 * smoothstep(0.3, 0.5, lum) * (1.0 - smoothstep(0.04, 0.1, chroma / max(lum, 1e-3)));
         outputColor = vec4(clamp(c, 0.0, 1.0), inputColor.a);
       }`,
       { uniforms: new Map([['uExposure', new Uniform(1)]]) },
@@ -42,7 +46,7 @@ export function Effects({ low }: { low: boolean }) {
   return (
     <EffectComposer multisampling={low ? 0 : 4}>
       {/* contact shadows in every corner: this is what makes it read rendered, not flat */}
-      <N8AO aoRadius={1.2} intensity={1} distanceFalloff={1} quality={low || isMobile ? 'performance' : 'medium'} halfRes={low || isMobile} />
+      <N8AO aoRadius={0.5} intensity={1} distanceFalloff={1} quality={low || isMobile ? 'performance' : 'medium'} halfRes={low || isMobile} />
       {low ? <></> : <Bloom luminanceThreshold={0.85} intensity={0.5} mipmapBlur />}
       <Vignette darkness={0.2} offset={0.3} />
       <primitive object={grade} />
