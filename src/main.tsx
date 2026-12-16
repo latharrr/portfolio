@@ -43,7 +43,6 @@ const reloadOnce = () => {
   return true
 }
 addEventListener('vite:preloadError', (e) => reloadOnce() && e.preventDefault())
-addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('chunk-reload'), 10000))
 
 class AppBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
