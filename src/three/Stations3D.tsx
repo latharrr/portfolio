@@ -139,8 +139,8 @@ function edgeGeo(w: number) {
 const S0 = M(2)
 const S1 = M(3)
 // whites kept just under the bloom threshold (0.85): only the light panels glow
-const HOT = new THREE.Color(hex(LIME)).multiplyScalar(0.95)
-const WHITE = new THREE.Color(PAPER).multiplyScalar(0.84)
+const HOT = new THREE.Color(hex([0.74, 0.2, 352])) // STACK's magenta room, lifted: lit tags
+const WHITE = new THREE.Color(hex([0.95, 0.035, 355])).multiplyScalar(0.84) // and a blush for the rest
 // Golden-angle spread on the screen plane plus 0–9 m of depth, then relaxed (below). 12 tags at most.
 console.assert(stack.chips.every((c) => stack.tags.slice(0, 12).filter((t) => t.chips.includes(c.id)).length >= 3), 'every chip lights ≥ 3 of the 3D tags')
 const TAGS = stack.tags.slice(0, 12).map((t, i, all) => {
@@ -152,7 +152,7 @@ const TAGS = stack.tags.slice(0, 12).map((t, i, all) => {
 const HOT_Z = 2.5 // a lit tag drifts this far toward the camera
 const DIM_S = 0.7, HOT_S = 1 // unselected tags small, the selected ones larger
 // Relaxation: from every camera position on the path through the station (to p 0.36, every 2 m, placed exactly as the
-// frame loop places the root), no two lit pills may touch, for every chip. Overlapping pairs are pushed apart on the
+// frame loop places the root), no two pills, lit or dim, may touch, for every chip. Overlapping pairs are pushed apart on the
 // screen plane along their smaller overlap, each by the same screen amount. Every pill also stays inside the arch profile
 // (4 m half-width, 6 m tall, rounded top corners) and, seen from the STACK landing camera, clear of the open panels' rects.
 const BX = 3.6, TOP = 5.4, BOT = 0.4 // m: inside the arch (4 m half-width, 6 m tall, 0.8 m corner radius) with margin
@@ -180,7 +180,7 @@ function relax(panels: DOMRect[] = [], W = 1, H = 1) {
   const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1)
   const v = new THREE.Vector3(), dw = new THREE.Vector3()
   const k = Math.tan(THREE.MathUtils.degToRad(25)), asp = W / H
-  const GAP = 0.04 // m, at the pill's depth
+  const GAP = 0.08 // m, at the pill's depth
   let moved = true
   for (let it = 0; it < 400 && moved; it++) {
     moved = false
@@ -188,7 +188,6 @@ function relax(panels: DOMRect[] = [], W = 1, H = 1) {
       for (const [cx, cy, cz] of views)
         for (let i = 0; i < TAGS.length; i++)
           for (let j = i + 1; j < TAGS.length; j++) {
-            if (!hot[i] || !hot[j]) continue // a dim tag may pass behind a lit one
             const a = TAGS[i], b = TAGS[j]
             const da = a.z - (hot[i] ? HOT_Z : 0) - cz, db = b.z - (hot[j] ? HOT_Z : 0) - cz
             if (da < 3 || db < 3) continue // faded out by distance
@@ -263,7 +262,7 @@ export function StackTags() {
   const live = useRef(false)
   const geos = useMemo(() => TAGS.map((t) => [pillGeo(t.w), edgeGeo(t.w)]), [])
   const mats = useMemo(() => TAGS.map(() => ({
-    fill: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }),
+    fill: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, fog: false }), // UI: true pink, not fogged grey
     edge: new THREE.MeshBasicMaterial({ color: INK_HEX, transparent: true, depthWrite: false }),
     text: undefined as THREE.MeshBasicMaterial | undefined,
   })), [])
@@ -326,8 +325,8 @@ export function StackTags() {
   })
 
   const over = (e: ThreeEvent<PointerEvent>, i: number) => {
+    if (state[i].o < 0.5 || !root.current.visible) return // a dim tag lets the pointer through to a lit one behind
     e.stopPropagation()
-    if (state[i].o < 0.5 || !root.current.visible) return
     useStore.setState({ tip: { text: `used in: ${TAGS[i].usedIn.join(' · ')}`, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }, cursor: 'USED IN' })
   }
   const out = () => useStore.setState({ tip: null, cursor: '' })
