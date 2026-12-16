@@ -214,13 +214,20 @@ export default function CaseStudy() {
   const i = idx(slug)
   const p = complete[i]
   const step = (d: number) => showCase(complete[(i + d + N) % N].slug)
+  // Esc / ✕: fade out over the 3D (which renders again), then close; the camera then flies back (Wall.tsx)
+  const leave = () => {
+    if (!root.current?.hasAttribute('data-on')) return
+    setOn(false)
+    useStore.setState({ covered: false })
+    setTimeout(closeCase, 350)
+  }
 
   useEffect(() => {
     const from = document.activeElement as HTMLElement | null // the poster that opened it (3D tiles leave body)
     requestAnimationFrame(() => setOn(true)) // next frame, so the fade-in transition runs
     root.current?.focus({ preventScroll: true }) // the dialog, not ✕: a stray Enter (deep link, loader) must not close it
     return () => {
-      useStore.setState({ covered: false, flip: false })
+      useStore.setState({ covered: false })
       if (from?.isConnected) from.focus({ preventScroll: true })
     }
   }, [])
@@ -231,7 +238,7 @@ export default function CaseStudy() {
     let x0: number | null = null
     const slider = () => useStore.getState().viewMode === 'slider'
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeCase()
+      if (e.key === 'Escape') leave()
       else if (e.key === 'Tab') {
         const f = root.current!.querySelectorAll<HTMLElement>('button, a[href], [tabindex="0"]')
         const [a, z] = [f[0], f[f.length - 1]]
@@ -287,7 +294,7 @@ export default function CaseStudy() {
             <button key={m} role="tab" aria-selected={mode === m} onClick={() => useStore.getState().setViewMode(m)}>{m.toUpperCase()}</button>
           ))}
         </div>
-        <button className="case-close" aria-label="Close case study" onClick={closeCase}>✕</button>
+        <button className="case-close" aria-label="Close case study" onClick={leave}>✕</button>
       </header>
       {mode === 'list' ? (
         <List />

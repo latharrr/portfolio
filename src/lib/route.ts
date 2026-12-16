@@ -15,7 +15,7 @@ const show = (slug: string, flip = false, viewMode: 'slider' | 'list' = 'slider'
   lenis.stop()
 }
 const shut = () => {
-  useStore.setState({ caseSlug: null, covered: false })
+  useStore.setState({ caseSlug: null, covered: false, flip: false })
   lenis.start()
 }
 

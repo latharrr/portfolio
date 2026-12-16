@@ -12,7 +12,7 @@ import { lenis, toS } from '../lib/lenis'
 import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { hud } from '../ui/hud'
-import { lineAt, poseAt, rig } from './CameraRig'
+import { dive, lineAt, poseAt, rig } from './CameraRig'
 import { COBALT, INK, PAPER, SUN, hex } from '../styles/palette'
 
 // WORK hall: a curated show. Each complete project stands alone on a large Ink easel, alternating right and left of the
@@ -215,7 +215,7 @@ export function Wall() {
     m.renderOrder = 10
     return m
   }, [])
-  const s = useMemo(() => ({ k: complete.map(() => 1), hov: null as Tile | null, h: 0, acc: 1, flip: { v: 0 }, from: null as Tile | null, hit: null as Tile | null }), [])
+  const s = useMemo(() => ({ k: complete.map(() => 1), hov: null as Tile | null, h: 0, acc: 1, from: null as Tile | null, hit: null as Tile | null }), [])
 
   const pick = (x: number, y: number) => {
     ray.setFromCamera(ndc.set(x, y), camera)
@@ -246,7 +246,13 @@ export function Wall() {
       useStore.setState({ cursor: '' })
       overlayMat.map = mapFor(t)
       overlayMat.needsUpdate = true
-      gsap.to(s.flip, { v: 1, duration: 0.8, ease: 'expo.inOut', overwrite: true })
+      // dive: the camera flies square onto the lifted print, close enough that it covers the viewport
+      const pm = meshes[t.j]
+      MT.copy(pm.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.156))
+      MT.decompose(dive.pos, dive.quat, P)
+      const d = (0.98 * Math.min(TH, TW / camera.aspect)) / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+      dive.pos.add(P.set(0, 0, d).applyQuaternion(dive.quat))
+      gsap.to(dive, { v: 1, duration: 1, ease: 'power2.inOut', overwrite: true })
       openCase(complete[t.j].slug, true)
     }
     if (location.search.includes('debug')) Object.assign(window, { __wall: { playing: () => [...vids.values()].filter((x) => !x.el.paused && x.el.readyState >= 3).length } })
@@ -255,7 +261,7 @@ export function Wall() {
     addEventListener('click', click)
     const unsub = useStore.subscribe((st, prev) => {
       // closing: fly the FLIP tile back onto its easel
-      if (prev.caseSlug && !st.caseSlug && s.from) gsap.to(s.flip, { v: 0, duration: 0.7, ease: 'expo.inOut', overwrite: true, onComplete: () => void (s.from = null) })
+      if (prev.caseSlug && !st.caseSlug && s.from) gsap.to(dive, { v: 0, duration: 1, ease: 'power2.inOut', overwrite: true, onComplete: () => void (s.from = null) })
       // filter: re-pack, then a short reframe back to the landing so the first match is the hero
       if (st.workFilter !== prev.workFilter) {
         repack(st.workFilter)
@@ -274,7 +280,6 @@ export function Wall() {
 
   const P = new THREE.Vector3()
   const MT = new THREE.Matrix4()
-  const Q = new THREE.Quaternion()
   useFrame((_, dt) => {
     const st = useStore.getState()
     const on = rig.t > IN[0] - 0.03 && rig.t < IN[1]
@@ -332,7 +337,7 @@ export function Wall() {
     }
     if (!s.from) easing.damp(s, 'h', hit ? 1 : 0, 0.12, dt)
     const t = s.from ?? s.hov
-    overlay.visible = !!t && (s.h > 0.005 || s.flip.v > 0)
+    overlay.visible = !!t && s.h > 0.005
     if (t) {
       const pm = meshes[t.j]
       pm.updateWorldMatrix(true, false)
@@ -341,17 +346,6 @@ export function Wall() {
       overlay.scale.setScalar(1 + 0.02 * s.h)
       overlay.children[0].getObjectByName('shade')!.position.set(0.1 * s.h, -0.1 * s.h, -0.15 * s.h - 0.003) // down and behind, offset with the lift
       shadeMat.opacity = 0.85 * s.h
-      if (s.flip.v > 0) {
-        // FLIP: fly to a camera-facing plane 1 m ahead that covers the viewport
-        const d = 1
-        const vh = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-        camera.getWorldDirection(P).multiplyScalar(d).add(camera.position)
-        overlay.position.lerp(P, s.flip.v)
-        overlay.quaternion.slerp(Q.copy(camera.quaternion), s.flip.v)
-        overlay.scale.setScalar(THREE.MathUtils.lerp(1.02, Math.max((vh * camera.aspect) / TW, vh / TH), s.flip.v))
-      }
-      overlayMat.depthTest = s.flip.v === 0
-      overlay.children[0].visible = s.flip.v === 0 // the mount (and its shadow) stays on the easel during the FLIP
     }
 
     // hover label: under the easel's base (the lowest projected point of its feet and poster), left-aligned with the

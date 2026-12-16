@@ -147,7 +147,10 @@ const hallPitch = (m: number) =>
 const AHEAD = 6 / LINE_LENGTH_M
 export const look = new THREE.Vector3()
 const aim = new THREE.PerspectiveCamera()
+const baseQ = new THREE.Quaternion()
 let aimed = false
+// Case-study dive (Wall.tsx): v 0..1 blends the walk pose into a pose square in front of the clicked poster.
+export const dive = { v: 0, pos: new THREE.Vector3(), quat: new THREE.Quaternion() }
 
 function orient(cam: THREE.Object3D, t: number) {
   cam.lookAt(look)
@@ -178,8 +181,10 @@ export function CameraRig() {
     }
     aim.position.copy(camera.position)
     orient(aim, t)
-    if (aimed) easing.dampQ(camera.quaternion, aim.quaternion, 0.12, dt, Infinity, undefined, 1e-6)
-    else (camera.quaternion.copy(aim.quaternion), (aimed = true))
+    if (aimed) easing.dampQ(baseQ, aim.quaternion, 0.12, dt, Infinity, undefined, 1e-6)
+    else (baseQ.copy(aim.quaternion), (aimed = true))
+    camera.quaternion.copy(baseQ)
+    if (dive.v > 0) (camera.position.lerp(dive.pos, dive.v), camera.quaternion.slerp(dive.quat, dive.v))
   })
   return null
 }
