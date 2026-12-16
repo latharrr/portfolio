@@ -3,7 +3,8 @@ import { useFrame } from '@react-three/fiber'
 import { Center, Float, Text3D } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { PAPER, SUN, hex } from '../styles/palette'
+import { PAPER, SUN, hex, roomOwn } from '../styles/palette'
+import { panel } from './Corridor'
 import { LINE_LENGTH_M } from '../data/content'
 import { handoff, heroAnchor } from '../lib/handoff'
 import { lineAt, probes, rig } from './CameraRig'
@@ -121,6 +122,18 @@ const beamsGeo = mergeGeometries(
   }),
 )
 const beamsMat = new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.85, transparent: true, opacity: 0 })
+// The "?"'s dot (cut from the font file) as a plinth in its exact box (glyph x 218-501, y 0-242 at 3 mm/unit, + the
+// 4 cm text bevel): two blocks chamfered 5 cm on every edge, and in the V-groove between them a glowing core in the
+// home arch's panel colour, the arches' light strip in miniature.
+function block(w: number, h: number, d: number, y: number, b = 0.05) {
+  const [x, t, c] = [w / 2 - b, h / 2 - b, b * 0.6]
+  const s = new THREE.Shape().moveTo(-x + c, -t).lineTo(x - c, -t).lineTo(x, -t + c).lineTo(x, t - c).lineTo(x - c, t).lineTo(-x + c, t).lineTo(-x, t - c).lineTo(-x, -t + c)
+  return new THREE.ExtrudeGeometry(s, { depth: d - 2 * b, bevelSize: b, bevelThickness: b, bevelSegments: 1 }).translate(1.0785, y, 0.25 - (d - 2 * b) / 2)
+}
+const [PW, PD, GAP_Y, GAP] = [0.929, 0.58, 0.54, 0.024] // plinth spans y -0.04 to 0.766
+const plinthGeo = mergeGeometries([block(PW, GAP_Y + 0.04, PD, (GAP_Y - 0.04) / 2), block(PW, 0.766 - GAP_Y - GAP, PD, (0.766 + GAP_Y + GAP) / 2)])
+const seamGeo = new THREE.BoxGeometry(PW - 0.05, GAP + 0.05, PD - 0.05).translate(1.0785, GAP_Y + GAP / 2, 0.25)
+const seamMat = new THREE.MeshBasicMaterial({ color: panel(roomOwn(0)), toneMapped: false })
 const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(CUBE + BEAM, CUBE + BEAM, CUBE + BEAM))
 const edgesMat = new THREE.LineBasicMaterial({ color: hex(SUN), transparent: true, opacity: 0 })
 // a setting-sun glow disc behind the "?": radial falloff, 40% at the core
@@ -209,6 +222,10 @@ export function Hero() {
                 ?
                 <meshStandardMaterial ref={solid} color={PAPER} emissive={PAPER} emissiveIntensity={0.55} roughness={0.9} />
               </Text3D>
+              <mesh geometry={plinthGeo} castShadow>
+                <meshStandardMaterial ref={solid} color={PAPER} emissive={PAPER} emissiveIntensity={0.55} roughness={0.9} />
+              </mesh>
+              <mesh geometry={seamGeo} material={seamMat} ref={(m) => dissolvable(m?.material as THREE.Material)} />
             </Center>
           </group>
         </Float>
