@@ -100,9 +100,11 @@ function Slider({ slug }: { slug: string }) {
     gsap.ticker.add(render)
 
     const vid = video.current!
+    // removing src alone keeps the old loop playing, and its next 'playing' event would show it over the new slide
+    const stop = () => (delete vid.dataset.on, vid.pause(), vid.removeAttribute('src'), vid.load())
     const idle = (s: string) => {
       const q = complete[idx(s)]
-      if (q.device !== 'laptop') return vid.removeAttribute('src')
+      if (q.device !== 'laptop') return
       vid.src = media(s, 'loop.mp4')
       vid.play().catch(() => {})
     }
@@ -111,7 +113,7 @@ function Slider({ slug }: { slug: string }) {
       want = s
       const t = await tex(s)
       if (want !== s || shown === s || tw) return
-      delete vid.dataset.on
+      stop()
       if (!shown) {
         u.uTex0.value = t
         shown = s
@@ -146,9 +148,7 @@ function Slider({ slug }: { slug: string }) {
       ro.disconnect()
       gsap.ticker.remove(render)
       tw?.kill()
-      vid.pause()
-      vid.removeAttribute('src')
-      vid.load()
+      stop()
       cache.forEach((t) => t.then((x) => x.dispose()))
       disp.dispose()
       mat.dispose()
