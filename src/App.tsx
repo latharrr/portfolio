@@ -27,7 +27,7 @@ export default function App() {
   return (
     <>
       {!lite && (
-        <div className="stage" ref={stage}>
+        <div className="stage" ref={stage} aria-hidden="true">{/* decorative: every station's content is also in the DOM */}
           <StageBoundary>
             <Suspense fallback={null}>
               <Experience />

@@ -145,11 +145,11 @@ export function TopBar() {
       )}
       {!isMobile && (
         <div className="bar-right">
-          <button className="pill" aria-pressed={sound} onClick={toggleSound}>
+          <button className="pill" aria-pressed={sound} onClick={toggleSound} title={sound ? chrome.soundOn : chrome.soundOff}>
             <Eq on={sound} />
             <span className="roll"><span>{sound ? chrome.soundOn : chrome.soundOff}</span></span>
           </button>
-          <a className="pill status" href="#contact" onClick={(e) => go(e, stations.length - 1)}>
+          <a className="pill status" href="#contact" onClick={(e) => go(e, stations.length - 1)} title={chrome.status}>
             <i className="dot" aria-hidden />
             <span className="roll"><span>{chrome.status}</span></span>
           </a>

@@ -164,8 +164,13 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   // (otherwise the hidden name link took focus and swallowed Enter). Focus ENTER on mount and pull it back if it strays.
   useEffect(() => {
     // only touch siblings not already aria-hidden, so cleanup can't strip a hidden state some component set itself
-    const shell = [...root.current!.parentElement!.children].filter((n): n is HTMLElement => n !== root.current && n instanceof HTMLElement && !n.hasAttribute('aria-hidden'))
-    for (const n of shell) (n.inert = true, n.setAttribute('aria-hidden', 'true'))
+    const own = (n: Node): n is HTMLElement => n !== root.current && n instanceof HTMLElement && !n.hasAttribute('aria-hidden')
+    const shell = [...root.current!.parentElement!.children].filter(own)
+    const hide = (n: HTMLElement) => (n.inert = true, n.setAttribute('aria-hidden', 'true'))
+    shell.forEach(hide)
+    // the lazy Site chunk can mount after this ran: its header and stations join the shell too
+    const mo = new MutationObserver((rs) => rs.forEach((r) => r.addedNodes.forEach((n) => own(n) && (shell.push(n), hide(n)))))
+    mo.observe(root.current!.parentElement!, { childList: true })
     const pin = () => !leavingRef.current && document.activeElement !== enterBtn.current && enterBtn.current?.focus({ preventScroll: true })
     window.focus()
     pin()
@@ -173,6 +178,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
     document.addEventListener('focusout', onFocusOut)
     return () => {
       document.removeEventListener('focusout', onFocusOut)
+      mo.disconnect()
       for (const n of shell) (n.inert = false, n.removeAttribute('aria-hidden'))
     }
   }, [])

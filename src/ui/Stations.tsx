@@ -277,7 +277,7 @@ function Contact({ on }: { on: boolean }) {
 // Follows the pointer over a 3D tag (set from the 3D chunk). Screen readers get the same text in the tag list.
 // 3D tag tooltip: gone on scroll, chip change, leaving STACK or the window; placed beside the cursor clear of the open panels.
 useStore.subscribe((s, prev) => {
-  if (s.tip && (s.chip !== prev.chip || s.activeStation !== 2 || s.progress !== prev.progress)) useStore.setState({ tip: null })
+  if (s.tip && (s.chip !== prev.chip || s.activeStation !== 2 || s.progress !== prev.progress)) useStore.setState({ tip: null, cursor: '' })
 })
 document.documentElement.addEventListener('pointerleave', () => useStore.setState({ tip: null }))
 const hits = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
@@ -304,7 +304,7 @@ export function Stations() {
   const caseOpen = useStore((s) => !!s.caseSlug)
   const lite = useStore((s) => s.lite)
   return (
-    <div className="stations">
+    <div className="stations" id="content" tabIndex={-1}>
       <About on={a === 1} />
       <Stack on={a === 2} />
       <Experience on={a === 3} />

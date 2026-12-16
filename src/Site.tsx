@@ -18,10 +18,11 @@ export default function Site() {
   const lite = useStore((s) => s.lite)
   return (
     <>
+      <a className="skip" href="#content" onClick={(e) => (e.preventDefault(), document.getElementById('content')!.focus())}>Skip to content</a>
+      <TopBar />
       <HeroCopy />
       <Stations />
       {!lite && <WorkUI />}
-      <TopBar />
       <DistanceMeter />
       <BottomBar />
       <main style={{ height: `${SCROLL_VH}vh` }} />
@@ -30,7 +31,7 @@ export default function Site() {
           <CaseStudy />
         </Suspense>
       )}
-      {cursorOn && <Cursor />}
+      {cursorOn && !lite && <Cursor />}
     </>
   )
 }

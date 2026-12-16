@@ -6,7 +6,8 @@ test('fresh tab: Enter at 100% enters the site, sound stays off', async ({ page 
   await expect(page.locator('.boot-bar')).toHaveAttribute('aria-valuenow', '100', { timeout: 45_000 })
   await expect(page.locator('.boot-enter')).toBeFocused()
   expect(await page.evaluate(() => document.activeElement?.className)).toBe('boot-enter') // not the inert name link behind it
-  expect(await page.evaluate(() => (document.querySelector('.top a, header a') as HTMLElement | null)?.closest('[inert]') != null)).toBe(true)
+  // the header is either not mounted yet (Site loads after the loader) or inside the inert shell
+  expect(await page.evaluate(() => { const a = document.querySelector('.top a, header a'); return !a || a.closest('[inert]') != null })).toBe(true)
   await page.keyboard.press('Enter')
   await expect(page.locator('.boot')).toHaveCount(0, { timeout: 5_000 })
   await expect(page.locator('.pill[aria-pressed]')).toHaveAttribute('aria-pressed', 'false')

@@ -84,7 +84,7 @@ html::-webkit-scrollbar { display: none; }
 .hero-copy { color: var(--room-fg); transition: color 0.4s; }
 .hero-copy p { margin: 0; max-width: 44ch; font: 400 12px/1.6 var(--mono); letter-spacing: 0.08em; opacity: 0.85; }
 /* a soft paper wash keeps ink ≥ 4.5:1 over the bright scene */
-.hero-copy::before { content: ''; position: absolute; inset: -80px -120px -60px -80px; z-index: -1; background: radial-gradient(closest-side, var(--room-back), transparent); }
+.hero-copy::before { content: ''; position: absolute; inset: -80px -120px -60px -80px; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--room) 55%, transparent), transparent); } /* room-tinted scrim over the pale floor */
 
 /* ---------- 5.1+ UI chrome: overlays ignore the pointer, controls take it ---------- */
 .bar, .foot, .chrome-fade { pointer-events: none; }
@@ -158,6 +158,7 @@ a, button { color: inherit; text-decoration: none; -webkit-tap-highlight-color: 
 .meter-label {
   position: absolute; right: 14px; top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; white-space: nowrap;
   font-variant-numeric: tabular-nums; color: var(--room-fg);
+  text-shadow: 0 0 4px var(--room), 0 0 10px var(--room); /* a halo of the room colour: readable over bright scenes */
 }
 .meter-h { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(17, 19, 23, 0.08); }
 .meter-h > div { height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; }
@@ -244,7 +245,7 @@ html.has-cursor :is(input, textarea, select, [contenteditable]) { cursor: auto !
 .kicker { font: 500 11px/1 var(--mono); letter-spacing: 0.08em; color: var(--mono-ink); margin-bottom: 16px !important; }
 .station h2 { margin: 0 0 16px; font: 700 clamp(30px, 2.5vw, 48px)/1.02 var(--display); letter-spacing: -0.03em; text-wrap: balance; }
 .station .ln { display: block; }
-.station .dim { opacity: 0.45; }
+.station .dim { opacity: 0.72; } /* muted second line: ≥ 3:1 on every panel (0.45 fell to ~2:1 on pink and orange) */
 .station .body { font: 400 16px/1.6 var(--body); opacity: 0.8; max-width: 46ch; }
 .stats { list-style: none; padding: 24px 0 0; margin: 24px 0 24px !important; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .stats b { display: block; font: 600 32px/1 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
@@ -277,8 +278,13 @@ html.has-cursor :is(input, textarea, select, [contenteditable]) { cursor: auto !
 /* visually hidden while the 3D carries the content; shown in the no-WebGL page */
 html:not(.no-webgl) .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (min-width: 768px) {
-  html:not(.no-webgl) :is(.exp, .tags) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html:not(.no-webgl) .exp { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+/* the 3D tag cloud only fits beside the panels in a landscape frame; portrait tablets get the panel's own tag row */
+@media (min-width: 768px) and (orientation: landscape) {
+  html:not(.no-webgl) .tags { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 768px) and (orientation: portrait) { .hint-line { display: none; } }
 @media (max-width: 767px) {
   .sheet {
     display: block; position: fixed; z-index: 4; left: var(--gutter); right: var(--gutter); bottom: calc(var(--gutter) + 30px);
@@ -335,7 +341,10 @@ html.no-webgl .tags { margin-bottom: 16px; }
   opacity: 0; pointer-events: none; transition: opacity 0.5s;
 }
 .work-head[data-on] { opacity: 1; pointer-events: auto; }
-.work-head p { margin: 0; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.work-head p {
+  margin: 0; padding: 9px 12px; border-radius: 999px; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: var(--glass); color: var(--fg); /* readable over the posters */
+}
 .work-head .chip { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: var(--glass); color: var(--fg); }
 /* chips (~530 px) + count row (~370 px) only share a line from ~1100 px */
 @media (min-width: 768px) and (max-width: 1099px) { .work-head { top: calc(var(--gutter) + 88px); } }
@@ -541,3 +550,19 @@ html:not(.no-webgl) .work-grid[data-on] { opacity: 1; pointer-events: auto; }
 @keyframes nudge { 50% { transform: translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { .wg-next span { animation: none; } }
 @media (max-width: 767px) { .wg-list { gap: 10px; } .poster .cap b { font-size: 12px; } }
+
+/* skip link: first stop for the keyboard, off screen until focused */
+.skip { position: fixed; z-index: 60; left: var(--gutter); top: var(--gutter); padding: 10px 14px; border-radius: 999px; background: var(--ink); color: var(--paper); font: 500 12px/1 var(--mono); letter-spacing: 0.08em; transform: translateY(-200%); }
+.skip:focus-visible { transform: none; outline: 2px solid var(--accent); outline-offset: 3px; }
+.stations:focus { outline: none; }
+/* app crash fallback (failed chunk after a deploy, render error) */
+.crash { position: fixed; inset: 0; z-index: 200; display: grid; place-content: center; gap: 20px; justify-items: center; background: #F7F5F0; color: #111317; font: 700 32px/1.1 var(--display); letter-spacing: -0.03em; }
+.crash p { margin: 0; }
+.crash button { padding: 14px 22px; border: 0; border-radius: 999px; background: #111317; color: #F7F5F0; font: 500 12px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+/* touch: every control ≥ 44 px tall */
+@media (pointer: coarse) {
+  .chip, .links a, .foot a, .foot button, .exp a { min-height: 44px; display: inline-flex; align-items: center; }
+  .foot a, .foot button { margin-block: -16px; } /* 44 px hit box, same 11 px row: the panel above stays clear */
+}
+/* phones: one bottom bar, no ticker */
+@media (max-width: 599px) { .ticker { display: none; } }
