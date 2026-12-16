@@ -289,11 +289,13 @@ function Tip() {
     if (!el || !tip) return
     const panels = [...document.querySelectorAll('.station[data-on] .panel')].map((p) => p.getBoundingClientRect())
     const { width: w, height: h } = el.getBoundingClientRect()
-    // right-below, left-below, right-above, left-above of the cursor, kept on screen: the first that covers the least panel
+    // beside, then above / below the cursor (then further out), kept on screen. The ring (r 28 px hot) and its label (34-53 px below, centred)
+    // count as an obstacle too: the first spot clear of both wins, else the one covering least.
     const clamp = (v: number, max: number) => Math.min(Math.max(v, 8), max - 8)
-    const spots = [[16, 16], [-16 - w, 16], [16, -16 - h], [-16 - w, -16 - h]].map(([dx, dy]) => new DOMRect(clamp(tip.x + dx, innerWidth - w), clamp(tip.y + dy, innerHeight - h), w, h))
-    const cover = (r: DOMRect) => panels.reduce((a, p) => a + (hits(r, p) ? (Math.min(r.right, p.right) - Math.max(r.left, p.left)) * (Math.min(r.bottom, p.bottom) - Math.max(r.top, p.top)) : 0), 0)
-    const r = spots.reduce((best, r) => (cover(r) < cover(best) ? r : best))
+    const spots = [[44, -h / 2], [-44 - w, -h / 2], [-w / 2, -40 - h], [-w / 2, 64], [-w / 2, -88 - h], [-w / 2, 112]].map(([dx, dy]) => new DOMRect(clamp(tip.x + dx, innerWidth - w), clamp(tip.y + dy, innerHeight - h), w, h))
+    const blocks = [...panels, new DOMRect(tip.x - 40, tip.y - 30, 80, 88)]
+    const cover = (r: DOMRect) => blocks.reduce((a, p) => a + (hits(r, p) ? (Math.min(r.right, p.right) - Math.max(r.left, p.left)) * (Math.min(r.bottom, p.bottom) - Math.max(r.top, p.top)) : 0), 0)
+    const r = spots.find((r) => !cover(r)) ?? spots.reduce((best, r) => (cover(r) < cover(best) ? r : best))
     el.style.transform = `translate(${r.left}px, ${r.top}px)`
   }, [tip])
   return tip && <div ref={ref} className="tip" aria-hidden>{tip.text}</div>
