@@ -84,7 +84,7 @@ export const stack = {
     { id: 'web', label: 'WEB & 3D', body: 'Shopify stores, scroll-driven 3D sites, high-performance frontends.' },
   ],
   defaultChip: 3, // AI AUTOMATION
-  hint: 'Keep walking — select a chip to see where each tool shipped.',
+  hint: 'Keep walking — pick a chip, then hover a tool to see where it shipped.',
   // usedIn is a first draft from the project list: check and correct before launch
   tags: [
     { name: 'Next.js', chips: ['product', 'tools', 'web'], usedIn: ['Saathi', '143.lat', 'Picapool internal suite'] },

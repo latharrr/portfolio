@@ -276,7 +276,7 @@ export function StackTags() {
     const m = camM()
     const r = root.current
     // Gone before EXPERIENCE: fades out over p 0.33–0.37, then not drawn at all.
-    r.visible = !isMobile && m > S0 - 45 && rig.t < 0.37
+    r.visible = !isMobile && width > height && m > S0 - 45 && rig.t < 0.37 // portrait: no room beside the panels (CSS shows the DOM tag row)
     const chip = stack.chips[useStore.getState().chip].id
     if (!r.visible) {
       // on exit, snap every tag to its rest pose for the current chip: a return never starts mid-drift
@@ -328,9 +328,9 @@ export function StackTags() {
   const over = (e: ThreeEvent<PointerEvent>, i: number) => {
     e.stopPropagation()
     if (state[i].o < 0.5 || !root.current.visible) return
-    useStore.setState({ tip: { text: `used in: ${TAGS[i].usedIn.join(' · ')}`, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } })
+    useStore.setState({ tip: { text: `used in: ${TAGS[i].usedIn.join(' · ')}`, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }, cursor: 'USED IN' })
   }
-  const out = () => useStore.setState({ tip: null })
+  const out = () => useStore.setState({ tip: null, cursor: '' })
 
   return (
     <group ref={root}>
@@ -411,8 +411,13 @@ function cardTexture(i: number, compact = false) {
     }
     if (compact) {
       g.fillStyle = T.ink
-      g.font = '700 84px "Sora Variable"'
-      wrap(g, e.org, pad, pad + bs + 120, W - pad * 2, 92)
+      // largest size (≤ 84 px) at which the longest word fits the card: LPU ADMISSIONS ran off the edge at 84
+      let fs = 84
+      for (; fs > 36; fs -= 4) {
+        g.font = `700 ${fs}px "Sora Variable"`
+        if (Math.max(...e.org.split(' ').map((w) => g.measureText(w).width)) <= W - pad * 2) break
+      }
+      wrap(g, e.org, pad, pad + bs + 120, W - pad * 2, fs * 1.1)
       tex.needsUpdate = true
       return
     }
@@ -506,7 +511,8 @@ export function ExperienceCards() {
           <mesh material={faces[i]} castShadow ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], face: faces[i] }))}>
             <planeGeometry args={[CW, CH]} />
           </mesh>
-          <Text font={sora} fontSize={0.92} letterSpacing={-0.02} anchorX="center" anchorY="bottom" position={[0, -CH / 2 + 0.1, 0.01]}>
+          <Text font={sora} fontSize={0.92} letterSpacing={-0.02} anchorX="center" anchorY="bottom" position={[0, -CH / 2 + 0.1, 0.01]}
+            onSync={(t: any) => { const [x0, , x1] = t.textRenderInfo.blockBounds; t.scale.setScalar(Math.min(1, (CW - 0.2) / (x1 - x0))) }}>
             {c.e.ghost}
             <meshBasicMaterial color={hex(VIOLET)} transparent opacity={0.15} depthWrite={false} />
           </Text>
