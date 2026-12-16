@@ -289,11 +289,12 @@ function Tip() {
     if (!el || !tip) return
     const panels = [...document.querySelectorAll('.station[data-on] .panel')].map((p) => p.getBoundingClientRect())
     const { width: w, height: h } = el.getBoundingClientRect()
-    // right-below, left-below, right-above, left-above of the cursor: the first spot that misses every panel and the viewport edge
-    const spots = [[16, 16], [-16 - w, 16], [16, -16 - h], [-16 - w, -16 - h]].map(([dx, dy]) => new DOMRect(tip.x + dx, tip.y + dy, w, h))
-    const r = spots.find((r) => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && !panels.some((p) => hits(r, p)))
-    el.style.visibility = r ? '' : 'hidden'
-    if (r) el.style.transform = `translate(${r.left}px, ${r.top}px)`
+    // right-below, left-below, right-above, left-above of the cursor, kept on screen: the first that covers the least panel
+    const clamp = (v: number, max: number) => Math.min(Math.max(v, 8), max - 8)
+    const spots = [[16, 16], [-16 - w, 16], [16, -16 - h], [-16 - w, -16 - h]].map(([dx, dy]) => new DOMRect(clamp(tip.x + dx, innerWidth - w), clamp(tip.y + dy, innerHeight - h), w, h))
+    const cover = (r: DOMRect) => panels.reduce((a, p) => a + (hits(r, p) ? (Math.min(r.right, p.right) - Math.max(r.left, p.left)) * (Math.min(r.bottom, p.bottom) - Math.max(r.top, p.top)) : 0), 0)
+    const r = spots.reduce((best, r) => (cover(r) < cover(best) ? r : best))
+    el.style.transform = `translate(${r.left}px, ${r.top}px)`
   }, [tip])
   return tip && <div ref={ref} className="tip" aria-hidden>{tip.text}</div>
 }
