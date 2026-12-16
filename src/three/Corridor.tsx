@@ -94,7 +94,8 @@ function Portals({ hall }: { hall: boolean }) {
     list.forEach((a, i) => {
       const { p, yaw } = frame(a.u)
       place(body.current, i, p, yaw)
-      place(glow.current, i, p, yaw, 0, a.station ? 0 : 1) // doorway arches get their own split panel (Doorways)
+      const k = a.station ? 0 : 1 // doorway arches get their own split panel (Doorways); scale only x to 0 and a hairline still rasterises
+      place(glow.current, i, p, yaw, 0, k, k, k)
       glow.current.setColorAt(i, panel(roomOwn(a.u), c))
     })
     for (const m of [body, glow]) m.current.instanceMatrix.needsUpdate = true
