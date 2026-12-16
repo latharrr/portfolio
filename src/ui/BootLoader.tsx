@@ -137,9 +137,10 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
         return [r.left + r.width / 2, r.top + r.height / 2, r.height]
       }
       const s = heroAnchor.h ? heroAnchor.h / centre(cells[0])[2] : 1
-      tl.to(root.current!.querySelectorAll('.boot-enter, .boot-hint, .boot-term, .boot-clock'), { opacity: 0, duration: 0.25 }, 0)
-      tl.to(cells, { x: (_, el) => heroAnchor.x - centre(el)[0], y: (_, el) => heroAnchor.y - centre(el)[1], scale: s, duration: 0.95, ease: 'expo.inOut' }, 0.05)
-      tl.to(cells, { opacity: 0, duration: 0.5, ease: 'expo.in' }, 0.4) // thin out before they pile up on the "?"
+      tl.to(root.current!.querySelectorAll('.boot-enter, .boot-hint, .boot-term, .boot-clock, .boot-swatch'), { opacity: 0, duration: 0.25 }, 0)
+      tl.to(cells, { x: (_, el) => heroAnchor.x - centre(el)[0], y: (_, el) => heroAnchor.y - centre(el)[1], scale: s, duration: 0.6, ease: 'power3.out' }, 0.05)
+      // front-loaded flight, gone by 0.5 s: the letters land and thin out over the paper, before the scene shows through as a dark pile on the "?"
+      tl.to(cells, { opacity: 0, duration: 0.35, ease: 'power1.in' }, 0.15)
       tl.to(bg.current, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.7, ease: 'expo.inOut' }, 0.3)
       tl.to(stage.current, { opacity: 1, scale: 1, duration: 0.8, ease: 'expo.out' }, 0.4)
       tl.to(handoff, { intro: 1, duration: 0.9, ease: 'expo.out' }, 0.7)

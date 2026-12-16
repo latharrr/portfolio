@@ -43,7 +43,7 @@ export const boot = {
   place: 'DELHI, IN',
   log: ['product questions loaded', '29 products indexed', 'growth systems online', 'ready to ship'],
   enter: 'ENTER →',
-  hint: 'sound recommended',
+  hint: 'sound is off · toggle it in the header',
 }
 
 // UI chrome (top bar, meter, bottom bar)
