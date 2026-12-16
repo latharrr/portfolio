@@ -234,6 +234,9 @@ function Contact({ on }: { on: boolean }) {
   const cta = useRef<HTMLAnchorElement>(null)
   const [hover, setHover] = useState(0)
   const [copied, setCopied] = useState(false)
+  const [over, setOver] = useState(false)
+  useEffect(() => useStore.setState({ sealed: over || copied }), [over, copied])
+  useEffect(() => () => useStore.setState({ sealed: false }), [])
   const text = useScramble(CTA.text, hover ? 'in' : 'static', 450, 16, hover)
   useReveal(root, on, undefined, 0.7)
   useEffect(() => {
@@ -258,7 +261,8 @@ function Contact({ on }: { on: boolean }) {
             <span className="ln dim" data-split>{contact.title[1]}</span>
           </h2>
           <a ref={cta} className="cta" href={CTA.href} data-cursor="SAY HI" aria-label={CTA.label} {...(!MAIL && { target: '_blank', rel: 'noopener noreferrer' })}
-            onMouseEnter={() => setHover((n) => n + 1)} onMouseMove={pull} onMouseLeave={release} onClick={copy}>
+            onMouseEnter={() => (setHover((n) => n + 1), setOver(true))} onMouseMove={pull} onMouseLeave={() => (release(), setOver(false))} onClick={copy}
+            onFocus={() => setOver(true)} onBlur={() => setOver(false)}>
             <span aria-hidden>{text}</span><span className="arr" aria-hidden>→</span>
           </a>
           <ul className="links">
