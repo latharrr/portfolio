@@ -11,7 +11,7 @@ import { useStore } from '../store/useStore'
 import { isMobile } from '../lib/device'
 import { lineAt, poseAt, probes, rig } from './CameraRig'
 import { arches, frame } from './Corridor'
-import { COBALT, INK as INK_HEX, LIME, PAPER, PEACH, T, VIOLET, hex } from '../styles/palette'
+import { COBALT, INK as INK_HEX, LIME, PAPER, PEACH, T, VIOLET, hex, type LCH } from '../styles/palette'
 
 const L = LINE_LENGTH_M
 const M = (i: number) => stations[i].start * L
@@ -139,7 +139,9 @@ function edgeGeo(w: number) {
 const S0 = M(2)
 const S1 = M(3)
 // whites kept just under the bloom threshold (0.85): only the light panels glow
-const HOT = new THREE.Color(hex([0.74, 0.2, 352])) // STACK's magenta room, lifted: lit tags
+const PINK: LCH = [0.68, 0.22, 352] // STACK's magenta room, a step deeper than its walls: lit tags and their ring
+const HOT = new THREE.Color(hex(PINK))
+const INK_C = new THREE.Color(INK_HEX), WHITE_EDGE = new THREE.Color('#ffffff')
 const WHITE = new THREE.Color(hex([0.95, 0.035, 355])).multiplyScalar(0.84) // and a blush for the rest
 // Golden-angle spread on the screen plane plus 0–9 m of depth, then relaxed (below). 12 tags at most.
 console.assert(stack.chips.every((c) => stack.tags.slice(0, 12).filter((t) => t.chips.includes(c.id)).length >= 3), 'every chip lights ≥ 3 of the 3D tags')
@@ -252,7 +254,7 @@ const local = new THREE.Vector3()
 const unspin = new THREE.Quaternion()
 const c = new THREE.Vector3()
 let n = 0
-const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex(LIME)).multiplyScalar(2.2), transparent: true, depthWrite: false, toneMapped: false })
+const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex(PINK)).multiplyScalar(2.2), transparent: true, depthWrite: false, toneMapped: false })
 
 export function StackTags() {
   const root = useRef<THREE.Group>(null!)
@@ -313,7 +315,8 @@ export function StackTags() {
       const a = show * (0.6 + 0.4 * h) * ss(pos.distanceTo(camera.position), 3, 5) // unselected: Paper at 60%
       k.fill.color.copy(WHITE).lerp(HOT, h)
       k.fill.opacity = a
-      k.edge.opacity = 0.1 * a * (1 - h)
+      k.edge.color.copy(INK_C).lerp(WHITE_EDGE, h) // dim: a faint ink line; lit: a white rim against the pink walls
+      k.edge.opacity = a * (0.1 + 0.85 * h)
       if (k.text) k.text.opacity = a
       if (hot) n++, c.add(local.set(-t.x, 0, t.z - HOT_Z))
     })
