@@ -108,7 +108,7 @@ function Slider({ slug }: { slug: string }) {
       vid.src = media(s, 'loop.mp4')
       vid.play().catch(() => {})
     }
-    // go to the slug in the store: first one cuts in, every later one runs the displacement transition (1.1 s, expo.inOut)
+    // go to the slug in the store: first one cuts in, every later one runs the displacement transition (0.6 s, expo.out)
     const go = async (s: string) => {
       want = s
       const t = await tex(s)
@@ -124,7 +124,7 @@ function Slider({ slug }: { slug: string }) {
       fit()
       sfx('whoosh')
       tw = gsap.fromTo(u.uProgress, { value: 0 }, {
-        value: 1, duration: 1.1, ease: 'expo.inOut',
+        value: 1, duration: 0.6, ease: 'expo.out',
         onUpdate: () => void (dirty = true),
         onComplete: () => {
           // both slots hold the new art at rest, drawn at once: no frame of the old texture or its displacement survives
