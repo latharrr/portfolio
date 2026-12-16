@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { Component, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import '@fontsource/ibm-plex-mono/400.css'
@@ -34,8 +34,39 @@ const paint = (p: number) => {
 paint(0)
 useStore.subscribe((s) => paint(s.progress))
 
+// A deploy while the tab is open leaves it asking for chunks that are gone: reload once into the new build
+// (the flag stops a loop if the chunk is missing for some other reason; the boundary below then shows a way out).
+const reloadOnce = () => {
+  if (sessionStorage.getItem('chunk-reload')) return false
+  sessionStorage.setItem('chunk-reload', '1')
+  location.reload()
+  return true
+}
+addEventListener('vite:preloadError', (e) => reloadOnce() && e.preventDefault())
+addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('chunk-reload'), 10000))
+
+class AppBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(e: Error) {
+    if (/dynamically imported module|Importing a module script failed|error loading dynamically/i.test(e.message)) reloadOnce()
+  }
+  render() {
+    return this.state.failed ? (
+      <div className="crash" role="alert">
+        <p>Something moved.</p>
+        <button onClick={() => location.reload()}>Reload</button>
+      </div>
+    ) : this.props.children
+  }
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <AppBoundary>
+      <App />
+    </AppBoundary>
   </StrictMode>,
 )
