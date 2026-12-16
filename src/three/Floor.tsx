@@ -6,8 +6,11 @@ import { useFrame } from '@react-three/fiber'
 import { LINE_LENGTH_M } from '../data/content'
 import { CRATE, lineAt, rig } from './CameraRig'
 
-const W = 90
-const L = 340
+// 1 km square: past the opened fog of the aerial ending (CameraRig), so its edge never shows. Whole 6 m tiles from the
+// same corner phase as before (x ±3, z 25 − 6k), so no seam moves.
+const W = 1002
+const L = 1002
+const NEAR_EDGE = 25 + 6 * 60
 const TILE_M = 6
 
 // One 6 m tile: white with a 1 cm seam on two edges, multiplied into the floor colour.
@@ -93,7 +96,7 @@ export function Floor({ low }: { low: boolean }) {
     <mesh material={padMat} position={[CRATE.x, 0.004, CRATE.z]} rotation-x={-Math.PI / 2}>
       <circleGeometry args={[5, 64]} />
     </mesh>
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -L / 2 + 25]} receiveShadow>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, NEAR_EDGE - L / 2]} receiveShadow>
       <planeGeometry args={[W, L]} />
       {low ? (
         <meshStandardMaterial color={PAPER} map={map} roughness={0.85} metalness={0.05} normalMap={normal} roughnessMap={rough} />

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { stations } from '../data/content'
 import { darker, lin, roomAt } from '../styles/palette'
 import { rig } from './CameraRig'
+import { walk } from '../lib/lenis'
 
 const ss = THREE.MathUtils.smoothstep
 const R = 30 // half-size of the shadow box, m: covers the corridor ~45 m ahead of the lens
@@ -19,6 +20,7 @@ function angAt(t: number) {
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]
 }
 
+const white = new THREE.Color(1, 1, 1)
 const dir = new THREE.Vector3(), fwd = new THREE.Vector3(), c = new THREE.Vector3()
 const O = new THREE.Vector3(), neg = new THREE.Vector3()
 const right = new THREE.Vector3(), up = new THREE.Vector3(), m = new THREE.Matrix4()
@@ -46,8 +48,10 @@ export function Sun() {
     s.target.position.copy(c)
     s.target.updateMatrixWorld()
     s.color.setRGB(...lin(r.key))
-    hemi.current.color.setRGB(...lin(r.room))
-    hemi.current.groundColor.setRGB(...lin(darker(r.room)))
+    // aerial ending: the fill eases to neutral, so the six rooms' own arch colours carry the frame, not the finale's coral
+    const n = 0.75 * ss(walk.r, 0.2, 1)
+    hemi.current.color.setRGB(...lin(r.room)).lerp(white, n)
+    hemi.current.groundColor.setRGB(...lin(darker(r.room))).lerp(white, n)
   })
   return (
     <>

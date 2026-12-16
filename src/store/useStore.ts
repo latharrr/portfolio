@@ -24,6 +24,8 @@ type State = {
   covered: boolean // case overlay fully opaque: the 3D frame is skipped
   lite: boolean // the static 2D page (lib/device.ts); the footer toggle can switch it on live
   shipped: boolean // finale: the crate lid is open (p ≥ 0.97); the contact card follows it
+  rising: boolean // the aerial ending has begun: the contact card steps aside
+  aerial: boolean // the crane is up over the whole corridor: "Back to start" shows
   sealed: boolean // the email pill is hovered/focused or just copied: the lid shuts and SHIPPED is stamped on it
   setProgress: (p: number) => void
   toggleSound: () => void
@@ -56,6 +58,8 @@ export const useStore = create<State>((set) => ({
   lite,
   shipped: false,
   sealed: false,
+  rising: false,
+  aerial: false,
   setProgress: (progress) => set({ progress, activeStation: stationAt(progress) }),
   toggleSound: () =>
     set((s) => {

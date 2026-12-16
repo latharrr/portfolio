@@ -17,7 +17,8 @@ lenis.stop()
 // The walk: a critically damped spring (Unity SmoothDamp) from scroll progress to the position everything shows.
 // Its velocity is continuous, so a wheel notch bends the camera's speed curve instead of kinking it.
 const SMOOTH = 0.4 // s
-export const walk = { p: 0, v: 0 }
+// r: the aerial ending, 0..1 over the scroll tail past 290 m (CameraRig cranes up over the whole corridor). p stays 1 there.
+export const walk = { p: 0, v: 0, r: 0 }
 function spring(to: number, dt: number) {
   const w = 2 / SMOOTH
   const x = w * dt
@@ -34,12 +35,14 @@ function spring(to: number, dt: number) {
 const [WA, WB] = [stations[4].start, stations[5].start]
 // Phones show WORK as one grid sheet, not the walk past the easels: about one screen of scroll is enough there.
 const SLOW = isMobile ? 0.35 : Math.max(1 / 0.75, WORK_PITCH / 9)
-const SPAN = WA + (WB - WA) * SLOW + (1 - WB)
+const TAIL = 0.12 // ≈ one screen of scroll past the crate for the aerial ending
+const SPAN = WA + (WB - WA) * SLOW + (1 - WB) + TAIL
 export const SCROLL_VH = Math.round(900 * SPAN)
 export const toP = (s: number) => {
   const x = s * SPAN
-  return x < WA ? x : x < WA + (WB - WA) * SLOW ? WA + (x - WA) / SLOW : x - (WB - WA) * (SLOW - 1)
+  return x < WA ? x : x < WA + (WB - WA) * SLOW ? WA + (x - WA) / SLOW : Math.min(1, x - (WB - WA) * (SLOW - 1))
 }
+const toR = (s: number) => Math.min(1, Math.max(0, (s * SPAN - (SPAN - TAIL)) / TAIL))
 export const toS = (p: number) => (p < WA ? p : p < WB ? WA + (p - WA) * SLOW : p + (WB - WA) * (SLOW - 1)) / SPAN
 console.assert([0, 0.3, 0.6, 0.9, 1].every((p) => Math.abs(toP(toS(p)) - p) < 1e-9), 'toP/toS must invert')
 
@@ -83,7 +86,10 @@ export function step(dt: number) {
   const to = lenis.limit ? toP(lenis.progress) : 0
   if (jumping && dt > 0) (walk.v = (to - walk.p) / Math.min(dt, 1 / 30)), (walk.p = to)
   else spring(to, Math.min(dt, 1 / 30))
+  const r = lenis.limit ? toR(lenis.progress) : 0
+  walk.r = Math.abs(r - walk.r) < 1e-4 ? r : walk.r + (r - walk.r) * (1 - Math.exp(-4 * Math.min(dt, 1 / 30)))
   const st = useStore.getState()
+  if (walk.r > 0.15 !== st.rising || walk.r > 0.85 !== st.aerial) useStore.setState({ rising: walk.r > 0.15, aerial: walk.r > 0.85 })
   if (walk.p !== st.progress) st.lite ? useStore.setState({ progress: walk.p, activeStation: liteStation() }) : st.setProgress(walk.p)
   loop.render(loop.t)
 }

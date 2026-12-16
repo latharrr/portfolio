@@ -30,6 +30,7 @@ export const contact = {
   copied: 'Copied ✓',
   credit: 'Designed & built by Deepanshu Lathar · 2026',
   top: 'Back to top ↑',
+  start: 'Back to start ↑',
 }
 
 export const hero = {

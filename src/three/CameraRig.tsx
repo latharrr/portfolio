@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { LINE_LENGTH_M, WORK_LAND, stations } from '../data/content'
 import { walk } from '../lib/lenis'
 import { isMobile } from '../lib/device'
+import { T } from '../styles/palette'
 
 // Edit KEYS to reshape the walk: [x, y, f] where f ≈ scroll progress at that point (0..1).
 // x = S-bends, y = camera height (eye 1.7). z is solved so the whole line is exactly LINE_LENGTH_M.
@@ -166,10 +167,34 @@ export function poseAt<C extends THREE.Object3D>(t: number, cam: C) {
   return cam
 }
 
+// Aerial ending (walk.r 0→1, the scroll tail past 290 m): a crane shot. The camera pulls back, up and off to the side to a
+// high three-quarter view over the corridor's middle, so all six rooms lie across the frame; far plane and fog open up.
+export const AIR = { at: 0.94, side: 102, h: 87, look: 0.71, far: 420 }
+const AIR_TALL = { ...AIR, at: 1, side: 15, h: 90, look: 0.42 } // portrait: 280 m won't fit across, so look down the line
+const air = new THREE.Vector3(), airLook = new THREE.Vector3()
+const boom = new THREE.PerspectiveCamera() // a camera, so lookAt aims its -z
+// Blended from the walk pose (k: fast in), so a "Back to start" from up here descends onto the moving walk instead of
+// leaving the camera at the crate while r decays.
+function crane(r: number, cam: THREE.Camera, aimer: THREE.Object3D, fog: THREE.Fog | null) {
+  const e = ss(r, 0, 1), k = ss(r, 0, 0.25), c = cam as THREE.PerspectiveCamera
+  const A = c.aspect < 1 ? AIR_TALL : AIR
+  lineAt(A.at, air).x += A.side
+  air.y = A.h
+  lineAt(A.look, airLook).y = 0
+  boom.position.lerpVectors(END, air, e)
+  boom.lookAt(look.lerp(airLook, e))
+  cam.position.lerp(boom.position, k)
+  aimer.quaternion.slerp(boom.quaternion, k)
+  const far = THREE.MathUtils.lerp(140, AIR.far, e)
+  if (c.far !== far) ((c.far = far), c.updateProjectionMatrix())
+  // the fog closes exactly at the far plane, so the floor never shows a clipped edge
+  if (fog) (fog.near = THREE.MathUtils.lerp(T.fogNear, AIR.far * 0.6, e)), (fog.far = THREE.MathUtils.lerp(T.fogFar, AIR.far, e))
+}
+
 // Position comes straight from the walk (already smooth); orientation is aimed 6 m ahead (onto the crate at the end),
 // pitched and banked from the precomputed arrays, then damped as one quaternion.
 export function CameraRig() {
-  useFrame(({ camera }, dt) => {
+  useFrame(({ camera, scene }, dt) => {
     const t = (rig.t = walk.p)
     lineAt(settle(t), camera.position)
     lineAt(Math.min(t + AHEAD, 1), look).lerp(CRATE_LOOK, ss(t, 0.93, 1))
@@ -181,6 +206,7 @@ export function CameraRig() {
     }
     aim.position.copy(camera.position)
     orient(aim, t)
+    if (walk.r > 0 || (camera as THREE.PerspectiveCamera).far !== 140) crane(walk.r, camera, aim, scene.fog as THREE.Fog | null)
     if (aimed) easing.dampQ(baseQ, aim.quaternion, 0.12, dt, Infinity, undefined, 1e-6)
     else (baseQ.copy(aim.quaternion), (aimed = true))
     camera.quaternion.copy(baseQ)

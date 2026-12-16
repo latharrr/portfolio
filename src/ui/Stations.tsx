@@ -3,7 +3,7 @@ import gsap from 'gsap'
 import { SplitText } from 'gsap/SplitText'
 import { EMAIL, LINE_LENGTH_M, WORK_TITLE, about, contact, expFocus, experience, stack, stations } from '../data/content'
 import { useStore } from '../store/useStore'
-import { scrollToStation } from '../lib/lenis'
+import { backToTop, scrollToStation } from '../lib/lenis'
 import { finePointer, isMobile } from '../lib/device'
 import { CATEGORIES, catLine, complete, media, posterSmall } from '../data/projects'
 import { openCase } from '../lib/route'
@@ -307,7 +307,8 @@ function Tip() {
 
 export function Stations() {
   const a = useStore((s) => (s.entered ? s.activeStation : -1))
-  const shipped = useStore((s) => s.shipped)
+  const shipped = useStore((s) => s.shipped && !s.rising)
+  const aerial = useStore((s) => s.aerial)
   const caseOpen = useStore((s) => !!s.caseSlug)
   const lite = useStore((s) => s.lite)
   return (
@@ -317,6 +318,7 @@ export function Stations() {
       <Experience on={a === 3} />
       {(lite || isMobile) && <WorkGrid on={lite || (a === 4 && !caseOpen)} />}
       <Contact on={lite || shipped} />
+      <button className="pill start" data-on={aerial || undefined} tabIndex={aerial ? 0 : -1} aria-hidden={!aerial} onClick={backToTop}>{contact.start}</button>
       <Tip />
     </div>
   )
