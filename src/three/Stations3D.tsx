@@ -54,7 +54,8 @@ function fitBust(aspect: number, fov: number) {
       if (e < err) (err = e), (best = { at, yaw, top: y1 })
     }
   }
-  console.assert(err < 10, `ABOUT bust cannot fit the left third at aspect ${aspect.toFixed(2)}`)
+  // viewport-dependent (portrait phones miss it and keep the best try): a layout note for dev, not an error in a visitor's console
+  if (import.meta.env.DEV) console.assert(err < 10, `ABOUT bust cannot fit the left third at aspect ${aspect.toFixed(2)}`)
   if (import.meta.env.DEV) console.info(`[about] bust head top at ${(50 - 50 * best.top).toFixed(1)}% of the frame, aspect ${aspect.toFixed(2)}`)
   return best
 }
@@ -243,7 +244,7 @@ function relax(panels: DOMRect[] = [], W = 1, H = 1) {
       a.y = THREE.MathUtils.clamp(a.y, Y0, Y1)
     }
   }
-  console.assert(!moved, 'STACK tag relaxation did not converge')
+  if (import.meta.env.DEV) console.assert(!moved, 'STACK tag relaxation did not converge') // viewport-dependent, see fitBust
 }
 relax()
 const pos = new THREE.Vector3()
