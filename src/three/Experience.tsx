@@ -40,6 +40,7 @@ export default function Experience() {
     <Canvas
       shadows
       frameloop="never"
+      resize={{ scroll: false }} // the canvas is fixed: re-measuring on every scroll end re-sized R3F (setSize + the STACK relax), a 50 ms phone hitch
       flat
       dpr={[1, isMobile ? 1.25 : 1.5]}
       camera={{ fov: 50, near: 0.1, far: 140, position: [0, 1.7, 0] }}
