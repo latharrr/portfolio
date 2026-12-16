@@ -277,7 +277,8 @@ export function Wall() {
     const on = rig.t > IN[0] - 0.03 && rig.t < IN[1]
     gridMat.uniforms.uCam.value.copy(camera.position)
 
-    // filter: easels glide to their re-packed slots; non-matching ones drop to 15% and sink 0.3 m
+    // filter: easels glide to their re-packed slots; non-matching ones fade out and sink 0.3 m (a 15% ghost overlapped the
+    // matches gliding past it and z-fought their prints)
     tiles.forEach((t) => {
       const g = groups.current[t.j]
       if (!g) return
@@ -295,11 +296,11 @@ export function Wall() {
       }
       const band = -1 + (2 * 80) / size.height
       const c = THREE.MathUtils.smoothstep(low, band, band + 140 / size.height)
-      g.visible = c > 0
-      easelMats[t.j].opacity = c
-      ;(meshes[t.j].material as THREE.MeshBasicMaterial).opacity = (0.15 + 0.85 * k) * c
+      g.visible = c > 0 && k > 0.01
+      easelMats[t.j].opacity = c * k
+      ;(meshes[t.j].material as THREE.MeshBasicMaterial).opacity = k * c
       meshes[t.j].children[0].visible = k > 0.3 && c > 0.5 // mount
-      if (names.current[t.j]) names.current[t.j].opacity = (0.15 + 0.85 * k) * c
+      if (names.current[t.j]) names.current[t.j].opacity = k * c
       if (pools.current[t.j]) pools.current[t.j].opacity = 0.75 * k * c
     })
 
