@@ -1,21 +1,22 @@
 import { SHIPPED_COUNT, complete } from './projects'
 
 // All copy, stations and stats live here. Components read, never hardcode.
-export const LINE_LENGTH_M = 290
+export const LINE_LENGTH_M = 250
 // Nav / key 5 / #work land here, not at the WORK line: the camera stands 3 m short of the project block (three/Wall.tsx).
-export const WORK_LAND = 0.63
-// WORK hall: one hero easel per complete project, their hero metres spread evenly from the landing to 222 m, so the hall
-// is always filled. Past ~224 m the line drops toward CONTACT and an easel there can't keep its floor name in frame.
-export const WORK_PITCH = complete.length > 1 ? (222 - WORK_LAND * LINE_LENGTH_M) / (complete.length - 1) : 12
+export const WORK_LAND = 0.667
+// WORK hall: one hero easel per complete project, their hero metres spread evenly from the landing to HALL_END, so the hall
+// is always filled. Just past it the line drops toward CONTACT and an easel there can't keep its floor name in frame.
+export const HALL_END = 206
+export const WORK_PITCH = complete.length > 1 ? (HALL_END - WORK_LAND * LINE_LENGTH_M) / (complete.length - 1) : 12
 
 export const stations = [
   // each station is a room of coloured light: see ROOMS in styles/palette.ts
   { id: 'home', n: '01', label: 'HOME', floor: 'THE QUESTION', start: 0 },
-  { id: 'about', n: '02', label: 'ABOUT', floor: 'ABOUT', start: 0.1 },
-  { id: 'stack', n: '03', label: 'STACK', floor: 'STACK', start: 0.22 },
-  { id: 'experience', n: '04', label: 'EXPERIENCE', floor: 'EXPERIENCE', start: 0.39 },
-  { id: 'work', n: '05', label: 'WORK', floor: 'WORK', start: 0.55 },
-  { id: 'contact', n: '06', label: 'CONTACT', floor: 'SHIPPED', start: 0.82 },
+  { id: 'about', n: '02', label: 'ABOUT', floor: 'ABOUT', start: 0.086 },
+  { id: 'stack', n: '03', label: 'STACK', floor: 'STACK', start: 0.223 },
+  { id: 'experience', n: '04', label: 'EXPERIENCE', floor: 'EXPERIENCE', start: 0.42 },
+  { id: 'work', n: '05', label: 'WORK', floor: 'WORK', start: 0.6 },
+  { id: 'contact', n: '06', label: 'CONTACT', floor: 'SHIPPED', start: 0.869 },
 ] as const
 
 // The contact CTA mails and copies this. While it holds TODO the CTA falls back to LinkedIn, and `npm run build` refuses to run.

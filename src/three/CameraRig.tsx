@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { easing } from 'maath'
 import * as THREE from 'three'
-import { LINE_LENGTH_M, WORK_LAND, stations } from '../data/content'
+import { HALL_END, LINE_LENGTH_M, WORK_LAND, stations } from '../data/content'
 import { walk } from '../lib/lenis'
 import { isMobile } from '../lib/device'
 import { T } from '../styles/palette'
@@ -11,19 +11,19 @@ import { T } from '../styles/palette'
 const HX = isMobile ? 1 : 4 // the hall sweep; the phone wall is only 2 tiles wide
 const KEYS: [number, number, number][] = [
   [0, 1.7, 0],
-  [0, 2.0, 0.05],
-  [7, 3.2, 0.12], // ABOUT: rise 1.5 m
+  [0, 2.0, 0.057],
+  [7, 3.2, 0.1072], // ABOUT: rise 1.5 m
   [0, 3.2, 0.2],
-  [-9, 3.0, 0.3], // STACK
-  [0, 3.0, 0.4],
-  [8, 3.1, 0.48], // EXPERIENCE
-  [0, 3.2, 0.56], // into the WORK hall
-  [-HX, 4.0, 0.63], // sweep over the project wall (Wall.tsx), ~2.4 m above the tiles
-  [0, 4.4, 0.69],
-  [HX, 4.2, 0.76],
-  [0, 2.4, 0.83],
-  [-7, 2.4, 0.9], // SHIPPED
-  [-2, 2.7, 0.96],
+  [-9, 3.0, 0.316], // STACK
+  [0, 3.0, 0.432],
+  [8, 3.1, 0.5248], // EXPERIENCE
+  [0, 3.2, 0.5973], // into the WORK hall
+  [-HX, 4.0, 0.6668], // sweep over the project wall (Wall.tsx), ~2.4 m above the tiles
+  [0, 4.4, 0.7364],
+  [HX, 4.2, 0.8176],
+  [0, 2.4, 0.8744],
+  [-7, 2.4, 0.9166], // SHIPPED
+  [-2, 2.7, 0.9536],
   [0, 3.1, 1], // 3/4 high over the crate (~1.4 m above its lid)
 ]
 
@@ -143,7 +143,7 @@ const HALL_PITCH = THREE.MathUtils.degToRad(20)
 const LAND_M = WORK_LAND * LINE_LENGTH_M
 const LAND_PITCH = THREE.MathUtils.degToRad(5)
 const hallPitch = (m: number) =>
-  ss(m, 164, 176) * (1 - ss(m, 226, 236)) * HALL_PITCH + ss(m, LAND_M - 12, LAND_M - 2) * (1 - ss(m, LAND_M + 3, LAND_M + 15)) * LAND_PITCH
+  ss(m, LAND_M - 17, LAND_M - 7) * (1 - ss(m, HALL_END + 4, HALL_END + 11)) * HALL_PITCH + ss(m, LAND_M - 12, LAND_M - 2) * (1 - ss(m, LAND_M + 3, LAND_M + 15)) * LAND_PITCH
 
 const AHEAD = 6 / LINE_LENGTH_M
 export const look = new THREE.Vector3()
@@ -167,10 +167,10 @@ export function poseAt<C extends THREE.Object3D>(t: number, cam: C) {
   return cam
 }
 
-// Aerial ending (walk.r 0→1, the scroll tail past 290 m): a crane shot. The camera pulls back, up and off to the side to a
+// Aerial ending (walk.r 0→1, the scroll tail past the end of the line): a crane shot. The camera pulls back, up and off to the side to a
 // high three-quarter view over the corridor's middle, so all six rooms lie across the frame; far plane and fog open up.
 export const AIR = { at: 0.94, side: 102, h: 87, look: 0.71, far: 420 }
-const AIR_TALL = { ...AIR, at: 1, side: 15, h: 90, look: 0.42 } // portrait: 280 m won't fit across, so look down the line
+const AIR_TALL = { ...AIR, at: 1, side: 15, h: 90, look: 0.42 } // portrait: 240 m won't fit across, so look down the line
 const air = new THREE.Vector3(), airLook = new THREE.Vector3()
 const boom = new THREE.PerspectiveCamera() // a camera, so lookAt aims its -z
 // Blended from the walk pose (k: fast in), so a "Back to start" from up here descends onto the moving walk instead of

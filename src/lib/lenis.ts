@@ -1,7 +1,7 @@
 import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
 import gsap from 'gsap'
-import { WORK_LAND, WORK_PITCH, stations } from '../data/content'
+import { LINE_LENGTH_M, WORK_LAND, WORK_PITCH, stations } from '../data/content'
 import { useStore } from '../store/useStore'
 import { isMobile, lite } from './device'
 import { enterDeep } from './route'
@@ -16,7 +16,7 @@ lenis.stop()
 // The walk: a critically damped spring (Unity SmoothDamp) from scroll progress to the position everything shows.
 // Its velocity is continuous, so a wheel notch bends the camera's speed curve instead of kinking it.
 const SMOOTH = 0.4 // s
-// r: the aerial ending, 0..1 over the scroll tail past 290 m (CameraRig cranes up over the whole corridor). p stays 1 there.
+// r: the aerial ending, 0..1 over the scroll tail past the end of the line (CameraRig cranes up over the whole corridor). p stays 1 there.
 export const walk = { p: 0, v: 0, r: 0 }
 function spring(to: number, dt: number) {
   const w = 2 / SMOOTH
@@ -29,14 +29,14 @@ function spring(to: number, dt: number) {
   if (Math.abs(walk.p - to) < 1e-6 && Math.abs(walk.v) < 1e-5) (walk.p = to), (walk.v = 0)
 }
 
-// Scroll fraction ↔ walk p. WORK (p 0.55–0.82) takes a bigger share of the scroll: 0.75× speed at a 12 m easel pitch, slower
-// as fewer projects stand wider apart. SCROLL_VH grows to match, so every other section keeps its feel (900 vh at 1×).
+// Scroll fraction ↔ walk p. WORK takes a bigger share of the scroll: 0.75× speed at a 12 m easel pitch, slower
+// as fewer projects stand wider apart. SCROLL_VH grows to match, so every other section keeps its feel (about 3.1 vh a metre at 1×).
 const [WA, WB] = [stations[4].start, stations[5].start]
 // Phones show WORK as one grid sheet, not the walk past the easels: about one screen of scroll is enough there.
 const SLOW = isMobile ? 0.35 : Math.max(1 / 0.75, WORK_PITCH / 9)
-const TAIL = 0.12 // ≈ one screen of scroll past the crate for the aerial ending
+const TAIL = 0.14 // ≈ one screen of scroll past the crate for the aerial ending
 const SPAN = WA + (WB - WA) * SLOW + (1 - WB) + TAIL
-export const SCROLL_VH = Math.round(900 * SPAN)
+export const SCROLL_VH = Math.round(LINE_LENGTH_M * 3.1 * SPAN)
 export const toP = (s: number) => {
   const x = s * SPAN
   return x < WA ? x : x < WA + (WB - WA) * SLOW ? WA + (x - WA) / SLOW : Math.min(1, x - (WB - WA) * (SLOW - 1))

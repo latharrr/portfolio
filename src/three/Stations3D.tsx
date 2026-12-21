@@ -176,7 +176,7 @@ const TAGS = stack.tags.slice(0, 12).map((t, i, all) => {
 })
 const HOT_Z = 2.5 // a lit tag drifts this far toward the camera
 const DIM_S = 0.7, HOT_S = 1 // unselected tags small, the selected ones larger
-// Relaxation: from every camera position on the path through the station (to p 0.36, every 2 m, placed exactly as the
+// Relaxation: from every camera position on the path through the station (to 9 m before EXPERIENCE, every 2 m, placed exactly as the
 // frame loop places the root), no two pills, lit or dim, may touch, for every chip. Overlapping pairs are pushed apart on the
 // screen plane along their smaller overlap, each by the same screen amount. Every pill also stays inside the arch profile
 // (4 m half-width, 6 m tall, rounded top corners) and, seen from the STACK landing camera, clear of the open panels' rects.
@@ -189,7 +189,7 @@ const Y = new THREE.Vector3(0, 1, 0)
 const views: number[][] = []
 {
   const rp = new THREE.Vector3(), rt = new THREE.Vector3(), cp = new THREE.Vector3()
-  for (let m = S0 - 4; m <= 0.36 * L; m += 2) {
+  for (let m = S0 - 4; m <= S1 - 9; m += 2) {
     lineAt(THREE.MathUtils.clamp(m + 12, S0 + 12, S1 - 2) / L, rp, rt).setY(3.1)
     views.push(lineAt(m / L, cp).sub(rp).applyAxisAngle(Y, -Math.atan2(rt.x, rt.z)).toArray()) // camera in the root's frame
   }
@@ -299,8 +299,8 @@ export function StackTags() {
   useFrame(({ camera, clock }, dt) => {
     const m = camM()
     const r = root.current
-    // Gone before EXPERIENCE: fades out over p 0.33–0.37, then not drawn at all.
-    r.visible = !isMobile && width > height && m > S0 - 45 && rig.t < 0.37 // portrait: no room beside the panels (CSS shows the DOM tag row)
+    // Gone before EXPERIENCE: fades out over its last 17 to 6 m, then not drawn at all.
+    r.visible = !isMobile && width > height && m > S0 - 45 && m < S1 - 6 // portrait: no room beside the panels (CSS shows the DOM tag row)
     const chip = stack.chips[useStore.getState().chip].id
     if (!r.visible) {
       // on exit, snap every tag to its rest pose for the current chip: a return never starts mid-drift
@@ -321,7 +321,7 @@ export function StackTags() {
     r.rotation.y = Math.atan2(tan.x, tan.z)
     r.updateMatrixWorld()
     unspin.copy(r.quaternion).invert().multiply(camera.quaternion) // billboard: face the camera from inside the root
-    const show = ss(m, S0 - 30, S0 - 12) * (1 - ss(rig.t, 0.33, 0.37)) // up out of the fog on the approach, out before EXPERIENCE
+    const show = ss(m, S0 - 30, S0 - 12) * (1 - ss(m, S1 - 17, S1 - 6)) // up out of the fog on the approach, out before EXPERIENCE
     TAGS.forEach((t, i) => {
       const hot = t.chips.includes(chip)
       const st = state[i]

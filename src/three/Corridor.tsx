@@ -24,7 +24,7 @@ export const panel = (l: LCH, out = new THREE.Color()) => {
 
 // One portal per 8 m, plus one exactly on every station start. The middle corridor (p 0.15–0.45) breaks the grid with a
 // 6/9/12 m rhythm so the walk through STACK and EXPERIENCE doesn't read as tiled.
-const MID = [0.15, 0.45]
+const MID = [0.142, 0.49]
 const RHYTHM = [6, 9, 12]
 const starts: number[] = stations.slice(1).map((s) => s.start)
 const midMarks: number[] = []

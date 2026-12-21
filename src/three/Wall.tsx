@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import gsap from 'gsap'
 import * as THREE from 'three'
 import sora from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
-import { LINE_LENGTH_M, WORK_LAND, WORK_PITCH, stations } from '../data/content'
+import { HALL_END, LINE_LENGTH_M, WORK_LAND, WORK_PITCH, stations } from '../data/content'
 import { catLine, complete, media } from '../data/projects'
 import { lenis, toS, walk } from '../lib/lenis'
 import { openCase } from '../lib/route'
@@ -82,7 +82,7 @@ function repack(f: string) {
 function matches(j: number, f: string) { return f === 'ALL' || (complete[j].cats as string[]).includes(f) }
 
 // the yellow gallery floor and its faint grid, from the hall's start to under the CONTACT approach
-const [M0, M1] = [164, 245]
+const [M0, M1] = [LAND_M - 17, HALL_END + 15]
 const z0 = lineAt(M0 / L, new THREE.Vector3()).z
 const z1 = lineAt(M1 / L, new THREE.Vector3()).z
 const floorGeo = new THREE.PlaneGeometry(20, z0 - z1).rotateX(-Math.PI / 2).translate(0, Y, (z0 + z1) / 2)
