@@ -308,6 +308,7 @@ export default function CaseStudy() {
           <aside className="case-col" key={`c-${slug}`}>
             {row('PROBLEM', p.problem)}
             {row('WHAT I BUILT', p.built)}
+            {p.metric && <p className="metric"><b>{p.metric.value}</b><span>{p.metric.label}</span></p>}
             {row('RESULT', p.result)}
             {p.stack.length > 0 && <ul className="case-chips">{p.stack.map((s) => <li key={s}>{s}</li>)}</ul>}
             {p.links.length > 0 && (

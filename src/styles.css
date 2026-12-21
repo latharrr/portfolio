@@ -423,6 +423,9 @@ html.no-webgl .tags { margin-bottom: 16px; }
 }
 .case-col h3 { margin: 0 0 6px; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; opacity: 0.5; }
 .case-col p { margin: 0 0 20px; opacity: 0.85; }
+.case-col .metric { display: grid; gap: 6px; opacity: 1; }
+.metric b { font: 800 40px/1 var(--display); letter-spacing: -0.03em; }
+.metric span { font: 500 11px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
 
 .case-chips { list-style: none; padding: 0; margin: 0 0 18px; display: flex; flex-wrap: wrap; gap: 6px; }
 .case-chips li { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); font: 500 11px/1 var(--mono); letter-spacing: 0.08em; }

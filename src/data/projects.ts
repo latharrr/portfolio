@@ -12,6 +12,8 @@ export type Project = {
   built: string
   result: string
   stack: string[]
+  // TODO(deepanshu): one real number per case study (ProofMart, Gapl, Spraykart, LpuTV, Saathi, Picapool Ops Suite, Sola, Meridian, Second Crack)
+  metric?: { value: string; label: string }
   links: { label: string; href: string }[]
   device: 'laptop' | 'phone' // phone for the chat-bot builds
   realPoster?: boolean // true once a real poster.avif replaces the generated placeholder in public/media/<slug>
