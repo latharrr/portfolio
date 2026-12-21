@@ -383,7 +383,7 @@ export const CH = 3.4
 const PX = 250 // canvas px per metre
 const TILT = THREE.MathUtils.degToRad(25)
 // 1.25× on desktop: at the 6 m landing the card fills ~35% of the width and its 23 px body text reads ≥ 13 px
-const CARD_S = isMobile ? 0.75 : 1.25
+const CARD_S = 1.25
 // the turn spring: ω rad/s, ζ (0.62: one soft overshoot before it settles)
 const TURN_W = 6.4, TURN_Z = 0.62
 const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -489,7 +489,7 @@ const CARDS = experience.map((e, i) => {
   const m = expCardM(i)
   const { p, yaw, side } = frame(m / L)
   const s = i % 2 ? -1 : 1 // first card on the right wall
-  const at = p.clone().addScaledVector(side, s * (isMobile ? 1.7 : 2.3)).setY(isMobile ? 2 : 2.25) // 1.25×2.4 m card stays inside the 4 m arch posts
+  const at = p.clone().addScaledVector(side, s * 2.3).setY(2.25) // 1.25×2.4 m card stays inside the 4 m arch posts
   // facing the path, opened 25° toward the approaching camera
   const n = side.clone().multiplyScalar(-s * Math.cos(TILT)).addScaledVector(fwd(yaw), -Math.sin(TILT))
   return { e, m, at, base: Math.atan2(n.x, n.z) }

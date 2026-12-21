@@ -66,7 +66,8 @@ export default function Experience() {
         <FloorLabels />
         <Hero />
         <StackTags />
-        <ExperienceCards />
+        {/* phones: the bottom sheets carry both, a 3D card would sit half behind the sheet */}
+        {!isMobile && <ExperienceCards />}
         {!isMobile && <Wall />}
       </Suspense>
       <ShippedTokens />
