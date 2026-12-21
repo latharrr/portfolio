@@ -16,6 +16,7 @@ export type Project = {
   metric?: { value: string; label: string }
   links: { label: string; href: string }[]
   device: 'laptop' | 'phone' // phone for the chat-bot builds
+  stillOnly?: boolean // the loop is unusable: show the poster instead
   realPoster?: boolean // true once a real poster.avif replaces the generated placeholder in public/media/<slug>
   status?: Status // hand override of the rule below; leave unset and the rule decides
 }
@@ -39,6 +40,8 @@ export const projects: Project[] = [
     links: [{ label: 'Live', href: 'https://proofmart.shop' }, { label: 'GitHub', href: 'https://github.com/latharrr/Proofmart.shop' }],
     device: 'laptop', realPoster: true, status: 'complete',
   },
+  // TODO(deepanshu): new Gapl screenshot of a real result (no SAMPLE badge) as poster.avif, 01.avif, sm/ copy and og.jpg. loop.mp4
+  // was recorded with its left edge cut off ("apl reads…"), so it stays off until a new recording replaces it.
   {
     slug: 'gapl', name: 'Gapl', cats: ['PRODUCT'], year: '2025',
     problem: 'Recruiters give a resume about six seconds, and the candidate never finds out what sank it.',
@@ -46,7 +49,7 @@ export const projects: Project[] = [
     result: 'Live and self-serve at gapl.143.lat, built solo to learn payments end to end.',
     stack: ['Razorpay'],
     links: [{ label: 'Live', href: 'https://gapl.143.lat' }],
-    device: 'laptop', realPoster: true, status: 'complete',
+    device: 'laptop', realPoster: true, stillOnly: true, status: 'complete',
   },
   {
     slug: 'spraykart', name: 'Spraykart', cats: ['CLIENT WEB'], year: '2026',

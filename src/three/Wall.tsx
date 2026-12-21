@@ -310,7 +310,7 @@ export function Wall() {
           .sort((a, b) => a.pos.distanceTo(camera.position) - b.pos.distanceTo(camera.position)).slice(0, 2)
         : []
       const want = new Set(near.map((t) => complete[t.j].slug))
-      near.forEach((t) => vid(complete[t.j].slug))
+      near.forEach((t) => complete[t.j].stillOnly || vid(complete[t.j].slug))
       vids.forEach((x, slug) => (want.has(slug) ? x.el.paused && x.el.play().catch(() => {}) : x.el.paused || x.el.pause()))
       meshes.forEach((m, j) => {
         const mat = m.material as THREE.MeshBasicMaterial, map = mapFor(tiles[j])

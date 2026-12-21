@@ -39,7 +39,7 @@ export function DistanceMeter() {
       {isMobile ? (
         <div className="meter-h"><div ref={fill} /></div>
       ) : (
-        <div className="meter">
+        <div className="meter" data-soft={active === 4 || undefined}>
           <div className="meter-track">
             {stations.map((s, i) => (
               <button key={s.id} className="meter-tick" style={{ top: s.start * TRACK }} data-label={s.label}

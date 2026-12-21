@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import * as THREE from 'three'
-import { archive, catLine, complete, filled, media, type Project } from '../data/projects'
+import { SHIPPED_COUNT, archive, catLine, complete, filled, media, type Project } from '../data/projects'
 import { isMobile } from '../lib/device'
 import { closeCase, showCase } from '../lib/route'
 import { useStore } from '../store/useStore'
@@ -104,7 +104,7 @@ function Slider({ slug }: { slug: string }) {
     const stop = () => (delete vid.dataset.on, vid.pause(), vid.removeAttribute('src'), vid.load())
     const idle = (s: string) => {
       const q = complete[idx(s)]
-      if (q.device !== 'laptop') return
+      if (q.device !== 'laptop' || q.stillOnly) return
       vid.src = media(s, 'loop.mp4')
       vid.play().catch(() => {})
     }
@@ -288,7 +288,7 @@ export default function CaseStudy() {
       onTransitionEnd={(e) => e.target === root.current && on && useStore.setState({ covered: true })}
     >
       <header className="case-top">
-        <span className="case-n">05 / WORK — {pad(i + 1)}/{pad(N)}</span>
+        <span className="case-n">05 / WORK — {mode === 'list' ? `${SHIPPED_COUNT} projects` : `${pad(i + 1)}/${pad(N)}`}</span>
         <div className="case-toggle" role="tablist" aria-label="View">
           {(['slider', 'list'] as const).map((m) => (
             <button key={m} role="tab" aria-selected={mode === m} onClick={() => useStore.getState().setViewMode(m)}>{m.toUpperCase()}</button>
