@@ -28,7 +28,7 @@ const right = new THREE.Vector3(), up = new THREE.Vector3(), m = new THREE.Matri
 // 8.6 Light Rooms: a hemisphere in the room colour fills everything; a low accent-coloured key casts the shadows,
 // so they tint toward the complement (fog and background: Sky.tsx); all crossfade in OKLCH (palette.ts).
 // The shadow box rides with the camera (centred ~15 m ahead) and snaps to whole texels, so shadow edges don't swim.
-export function Sun() {
+export function Sun({ shadows }: { shadows: boolean }) {
   const sun = useRef<THREE.DirectionalLight>(null!)
   const hemi = useRef<THREE.HemisphereLight>(null!)
   useFrame(({ camera }) => {
@@ -59,7 +59,7 @@ export function Sun() {
       <directionalLight
         ref={sun}
         intensity={0.6}
-        castShadow
+        castShadow={shadows}
         shadow-mapSize={[MAP, MAP]}
         shadow-radius={6}
         shadow-bias={-0.0004}

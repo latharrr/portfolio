@@ -1,4 +1,4 @@
-import { isMobile } from '../lib/device'
+import { isMobile, startLight } from '../lib/device'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Canvas, advance } from '@react-three/fiber'
 import { Environment, Lightformer, PerformanceMonitor, useProgress } from '@react-three/drei'
@@ -27,9 +27,10 @@ syncLoad(useProgress.getState())
 useProgress.subscribe(syncLoad)
 
 export default function Experience() {
-  // Below 45 fps the reflector (and bloom, in post) drop out for the rest of the visit: one switch, never back.
+  // Render tier, one way for the rest of the visit. 0 full; 1 (below 45 fps, or a known weak GPU) no AO, reflector, bloom
+  // or MSAA at 1× pixels; 2 (still below 28 fps, so a phone's 30 fps battery saver stays on 1) 0.7× pixels, no shadows.
   // Not under ?debug=motion, whose frame-stepped capture runs far below 45 fps.
-  const [low, setLow] = useState(false)
+  const [tier, setTier] = useState(startLight ? 1 : 0)
   // Render inside the one clock (lib/lenis.ts), after Lenis and the walk spring. advance() takes seconds.
   useEffect(() => {
     loop.render = (t) => void (useStore.getState().covered || advance(t)) // the case study covers the scene: skip it
@@ -42,7 +43,7 @@ export default function Experience() {
       frameloop="never"
       resize={{ scroll: false }} // the canvas is fixed: re-measuring on every scroll end re-sized R3F (setSize + the STACK relax), a 50 ms phone hitch
       flat
-      dpr={[1, isMobile ? 1.25 : 1.5]}
+      dpr={tier === 2 ? 0.7 : tier ? (isMobile ? [1, 1.25] : 1) : [1, 1.5]}
       camera={{ fov: 50, near: 0.1, far: 140, position: [0, 1.7, 0] }}
       // the 900vh spacer sits over the canvas: take pointer events from #root so 3D tags can be hovered
       eventSource={document.getElementById('root')!}
@@ -50,18 +51,18 @@ export default function Experience() {
       onCreated={() => useStore.setState({ sceneReady: true })}
     >
       <StageGuard />
-      <PerformanceMonitor bounds={() => [45, 240]} onDecline={() => debugMotion || setLow(true)} />
+      <PerformanceMonitor bounds={() => [tier ? 28 : 45, 240]} onDecline={() => debugMotion || setTier((t) => Math.min(2, t + 1))} />
       <color attach="background" args={[PAPER]} />
       <fog attach="fog" args={[PAPER, T.fogNear, T.fogFar]} /* recoloured per frame by Sun */ />
       <Sky />
-      <Sun />
+      <Sun shadows={tier < 2} />
       <Suspense fallback={null}>
         {/* a faint softbox for gloss only: any stronger and white IBL washes the room colour out */}
         <Environment environmentIntensity={0.12} resolution={128} frames={1}>
           <Lightformer form="rect" color="#ffffff" intensity={1} position={[0, 10, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 14, 1]} />
           <Lightformer form="ring" color="#FFF4E5" intensity={0.6} position={[0, 2, -12]} scale={8} />
         </Environment>
-        <Floor low={low || isMobile} />
+        <Floor low={tier > 0} />
         <FloorLabels />
         <Hero />
         <StackTags />
@@ -73,7 +74,7 @@ export default function Experience() {
       <CameraRig />
       <Corridor />
       <ShippedCrate />
-      <Effects low={low} />
+      <Effects key={tier} low={tier > 0} />{/* key: the composer only reads the pixel ratio when it is built */}
       {debugMotion && (
         <Suspense fallback={null}>
           <MotionProbe />

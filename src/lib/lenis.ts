@@ -52,6 +52,7 @@ export const loop = { t: 0, paused: false, render: (_t: number) => {} }
 // One wheel notch moves at most 2% of the line, so a fast mouse can't skip a station's content; trackpad deltas are far smaller.
 let lastInput = 0
 let snapped = true
+let dir = 0 // the last input's direction: 1 down the line, -1 back up
 // A nav jump is already an eased tween: the camera follows it directly (the spring would add ~1 s of tail).
 let jumping = false
 const endJump = () => {
@@ -61,20 +62,22 @@ const endJump = () => {
 function clampWheel(d: { deltaY: number; event: Event }) {
   lastInput = performance.now()
   snapped = false
+  dir = Math.sign(d.deltaY) || dir
   endJump()
   if (d.event.type !== 'wheel' || !lenis.limit) return
   const p = toP(lenis.targetScroll / lenis.limit)
   const max = (toS(Math.min(1, p + 0.02)) - toS(p)) * lenis.limit || 0.02 * lenis.limit
   d.deltaY = Math.max(-max, Math.min(max, d.deltaY))
 }
-// Soft snap: 400 ms after the last input, a rest within ±1.5% of a station start eases onto it.
+// Soft snap: 400 ms after the last input, a rest within 1.5% short of a station start eases onto it. Only one still ahead:
+// a wheel notch can be under 1.5%, so snapping back to the station just left pinned the page there (WORK never came back).
 function snap() {
   if (snapped || !lenis.limit || lenis.isScrolling || useStore.getState().lite || performance.now() - lastInput < 400) return
   snapped = true
   if (useStore.getState().caseSlug) return
   const p = toP(lenis.targetScroll / lenis.limit)
-  const s = stations.find((st) => Math.abs(p - st.start) < 0.015)
-  if (s && Math.abs(p - s.start) > 0.001) lenis.scrollTo(Math.ceil(toS(s.start) * lenis.limit) + (s.start ? 1 : 0), { duration: 0.6 })
+  const s = stations.find((st) => (st.start - p) * dir > 0.001 && (st.start - p) * dir < 0.015)
+  if (s) lenis.scrollTo(Math.ceil(toS(s.start) * lenis.limit) + (s.start ? 1 : 0), { duration: 0.6 })
 }
 
 // The static page has its own section heights: the active station is the last section whose top passed a third of the screen.
@@ -89,7 +92,8 @@ export function step(dt: number) {
   const r = lenis.limit ? toR(lenis.progress) : 0
   walk.r = Math.abs(r - walk.r) < 1e-4 ? r : walk.r + (r - walk.r) * (1 - Math.exp(-4 * Math.min(dt, 1 / 30)))
   const st = useStore.getState()
-  if (walk.r > 0.15 !== st.rising || walk.r > 0.85 !== st.aerial) useStore.setState({ rising: walk.r > 0.15, aerial: walk.r > 0.85 })
+  const up = st.lite ? 0 : walk.r // the static page has no crane shot: its END line would print over the contact card
+  if (up > 0.15 !== st.rising || up > 0.85 !== st.aerial) useStore.setState({ rising: up > 0.15, aerial: up > 0.85 })
   if (walk.p !== st.progress) st.lite ? useStore.setState({ progress: walk.p, activeStation: liteStation() }) : st.setProgress(walk.p)
   loop.render(loop.t)
 }
@@ -134,8 +138,7 @@ function onKey(e: KeyboardEvent) {
   const by = { ArrowDown: step, PageDown: step, ArrowUp: -step, PageUp: -step, ' ': e.shiftKey ? -step : step }[e.key]
   lastInput = performance.now()
   snapped = false
-  if (by !== undefined) endJump()
-  if (by !== undefined) lenis.scrollTo(lenis.targetScroll + by, { duration: 0.9 })
+  if (by !== undefined) (dir = Math.sign(by)), endJump(), lenis.scrollTo(lenis.targetScroll + by, { duration: 0.9 })
   else if (e.key === 'Home') scrollToStation(0)
   else if (e.key === 'End') lenis.scrollTo(lenis.limit, { duration: 1.8, easing: expoInOut })
   else if (/^[1-6]$/.test(e.key)) scrollToStation(+e.key - 1)

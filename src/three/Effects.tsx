@@ -3,7 +3,6 @@ import { useFrame } from '@react-three/fiber'
 import { Bloom, EffectComposer, N8AO, SMAA, Vignette } from '@react-three/postprocessing'
 import { BloomEffect, Effect } from 'postprocessing'
 import { Color, MathUtils, Uniform } from 'three'
-import { isMobile } from '../lib/device'
 import { walk } from '../lib/lenis'
 import { roomAt } from '../styles/palette'
 import { rig } from './CameraRig'
@@ -24,9 +23,9 @@ class Grade extends Effect {
         c = clamp((log2(max(c, 1e-10)) + 12.47393) / 16.499999, 0.0, 1.0);
         c = agxDefaultContrastApprox(c);
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); // Punchy: power 1.35, saturation 1.4
-        c = pow(c, vec3(1.35));
+        c = pow(max(vec3(0.0), c), vec3(1.35)); // both max(): pow of a negative is NaN, a solid black patch on dark saturated colours
         c = max(vec3(0.0), l + 1.4 * (c - l));
-        c = LINEAR_REC2020_TO_LINEAR_SRGB * pow(outset * c, vec3(2.2));
+        c = LINEAR_REC2020_TO_LINEAR_SRGB * pow(max(vec3(0.0), outset * c), vec3(2.2));
         // AgX greys paper (0.84 in → ~#C0 out): lift near-neutral highlights so cards, posters and tags read white, colours untouched
         float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -39,8 +38,8 @@ class Grade extends Effect {
 }
 
 // Light Rooms post: AO, bloom only on the light panels (threshold 0.85), a soft vignette, AgX Punchy. No grain or fringing.
-// Canvas is `flat`, so Grade is the only tone mapping. `low` (fps < 45) drops bloom and AO quality.
-// MSAA ×4 plus SMAA on the tone-mapped image: thin strips and text edges stop crawling while the camera moves.
+// Canvas is `flat`, so Grade is the only tone mapping. `low` (Experience's light tiers) keeps only vignette, grade and SMAA.
+// MSAA ×2 plus SMAA on the tone-mapped image: thin strips and text edges stop crawling while the camera moves.
 export function Effects({ low }: { low: boolean }) {
   const grade = useMemo(() => new Grade(), [])
   const bloom = useRef<BloomEffect | null>(null)
@@ -50,9 +49,9 @@ export function Effects({ low }: { low: boolean }) {
     if (bloom.current) bloom.current.intensity = 0.5 + 0.3 * MathUtils.smoothstep(walk.r, 0.05, 0.5)
   })
   return (
-    <EffectComposer multisampling={low ? 0 : 4}>
-      {/* contact shadows in every corner: this is what makes it read rendered, not flat */}
-      <N8AO aoRadius={0.5} intensity={1} distanceFalloff={1} color={AO_FLOOR} quality={low || isMobile ? 'performance' : 'medium'} halfRes={low || isMobile} />
+    <EffectComposer multisampling={low ? 0 : 2}>
+      {/* contact shadows in every corner: this is what makes it read rendered, not flat. The dearest pass: half the frame at full res */}
+      {low ? <></> : <N8AO aoRadius={0.5} intensity={1} distanceFalloff={1} color={AO_FLOOR} quality="medium" halfRes />}
       {low ? <></> : <Bloom ref={bloom as unknown as Ref<typeof BloomEffect>} luminanceThreshold={0.85} intensity={0.5} mipmapBlur />}
       <Vignette darkness={0.2} offset={0.3} />
       <primitive object={grade} />

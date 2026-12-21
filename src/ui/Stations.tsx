@@ -270,7 +270,7 @@ function Contact({ on }: { on: boolean }) {
               <li key={l.label}><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label} <span aria-hidden>↗</span></a></li>
             ))}
           </ul>
-          <p className="note" data-split>{contact.note}</p>
+          <p className="note" data-split>{contact.note}<br />{contact.credit}</p>
         </div>
       </div>
       <p className="toast" role="status" data-on={copied || undefined}>{copied ? contact.copied : ''}</p>

@@ -73,17 +73,6 @@ const SLOTS: Slot[] = complete.map((_, k) => {
   return best
 })
 
-// Clip-safe: walking past, an easel would slide off a bottom corner under the ticker. Each frame its lowest in-frame
-// point (a grid over poster, ledge, legs and floor name) is projected; the whole exhibit fades out over the ~70 px above
-// the bottom 80 px band, so nothing of it is ever drawn there.
-const G = [0, 0.25, 0.5, 0.75, 1]
-const EDGE = G.flatMap((u) => [
-  ...G.map((v) => new THREE.Vector3((u - 0.5) * TW, FOOT + v * TH * Math.cos(LEAN), -v * TH * Math.sin(LEAN))), // poster
-  new THREE.Vector3((u - 0.5) * (TW + 0.4), FOOT - 0.1, 0.12), // ledge
-  ...[-1, 1].map((x) => new THREE.Vector3(x * (TW / 2 - 0.3), u * FOOT, -0.06 - u * FOOT * Math.tan(LEAN))), // legs, floor to ledge
-  ...[-0.45, 0.45].map((z) => new THREE.Vector3((u - 0.5) * NAME_W, 0, NAME_Z + z)), // floor name
-])
-
 type Tile = { j: number; k: number; pos: THREE.Vector3; yaw: number }
 const tiles: Tile[] = complete.map((_, j) => ({ j, k: j, pos: SLOTS[j].pos.clone(), yaw: SLOTS[j].yaw }))
 // filter re-pack: matches take the first slots along the path (in project order), the rest queue behind them
@@ -296,23 +285,20 @@ export function Wall() {
       easing.damp(s.k as unknown as Record<string, number>, String(t.j), matches(t.j, st.workFilter) ? 1 : 0, 0.18, dt)
       const k = s.k[t.j]
       g.position.copy(t.pos).setY(Y - 0.3 * (1 - k))
-      g.rotation.y = t.yaw + Math.PI * THREE.MathUtils.smoothstep(walk.r, 0.2, 0.8) // aerial ending: the easels turn their prints up to the crane
+      // arrival: a far easel stands smaller and turned away, and swings up to face you; tied to distance, so it plays backwards too
+      const far = THREE.MathUtils.smoothstep(t.pos.distanceTo(camera.position), 13, 26) * (1 - THREE.MathUtils.smoothstep(walk.r, 0, 0.1))
+      g.scale.setScalar(1 - 0.18 * far)
+      g.rotation.y = t.yaw * (1 + 1.2 * far) + Math.PI * THREE.MathUtils.smoothstep(walk.r, 0.2, 0.8) // aerial ending: the easels turn their prints up to the crane
       g.updateMatrixWorld()
-      let low = 1
-      for (const pt of EDGE) {
-        P.copy(pt).applyMatrix4(g.matrixWorld).project(camera)
-        if (P.z < 1 && Math.abs(P.x) < 1) low = Math.min(low, P.y)
-      }
-      const band = -1 + (2 * 80) / size.height
-      const c = THREE.MathUtils.smoothstep(low, band, band + 140 / size.height)
-      g.visible = c > 0 && k > 0.01
-      easelMats[t.j].opacity = c * k
-      ;(meshes[t.j].material as THREE.MeshBasicMaterial).opacity = k * c
-      meshes[t.j].children[0].visible = k > 0.3 && c > 0.5 // mount
-      if (names.current[t.j]) names.current[t.j].opacity = k * c
+      // walking past, an easel stays solid and slides out of frame beside you; only the filter fades one
+      g.visible = k > 0.01
+      easelMats[t.j].opacity = k
+      ;(meshes[t.j].material as THREE.MeshBasicMaterial).opacity = k
+      meshes[t.j].children[0].visible = k > 0.3 // mount
+      if (names.current[t.j]) names.current[t.j].opacity = k
       // hover: the poster's spotlight comes up under it (a touch wider and brighter) while the print lifts
       const up = s.hov === t && !s.from ? s.h : 0
-      if (pools.current[t.j]) pools.current[t.j].opacity = (0.75 + 0.5 * up) * k * c
+      if (pools.current[t.j]) pools.current[t.j].opacity = (0.75 + 0.5 * up) * k
       if (poolMeshes.current[t.j]) poolMeshes.current[t.j].scale.setScalar(1 + 0.1 * up)
     })
 

@@ -26,7 +26,7 @@ const paint = (p: number) => {
   root.setProperty('--room', r)
   root.setProperty('--room-ink', fg)
   root.setProperty('--room-fg', fg)
-  root.setProperty('--dim', fg === INK ? '0.7' : '0.8') // hint, meter, ticker: Ink 70% on light rooms, Paper 80% on deep ones
+  root.setProperty('--dim', fg === INK ? '0.7' : '0.8') // hint, meter: Ink 70% on light rooms, Paper 80% on deep ones
   root.setProperty('--room-back', ok ? 'transparent' : fg === INK ? 'rgb(247 245 240 / 0.12)' : 'rgb(20 20 26 / 0.12)') // 12% backing when < 4.5:1
   root.setProperty('--accent', a)
   root.setProperty('--accent-ink', textOn(accent))

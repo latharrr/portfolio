@@ -6,12 +6,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { PAPER, SUN, hex, roomOwn } from '../styles/palette'
 import { panel } from './Corridor'
 import { LINE_LENGTH_M } from '../data/content'
-import { handoff, heroAnchor } from '../lib/handoff'
+import { handoff } from '../lib/handoff'
 import { lineAt, probes, rig } from './CameraRig'
 
 const AHEAD_M = 10 // the "?" rides this far ahead of the camera…
 const PARK = 0.06 // …until here; then it stays put and the camera flies through the cube
-const Q_HEIGHT = 2.1 // m, Sora 800 "?" at size 3
 const CUBE = 2.4
 const N = 400 // dust motes, all behind/around the "?" (never over its silhouette)
 const TILT = THREE.MathUtils.degToRad(6)
@@ -148,7 +147,6 @@ const glowMat = new THREE.ShaderMaterial({
 
 const mouse = { x: 0, y: 0 }
 const tan = new THREE.Vector3()
-const v = new THREE.Vector3()
 
 // p 0–0.10: the "?" (question) dissolves while its haze assembles a wireframe cube (build).
 export function Hero() {
@@ -202,12 +200,6 @@ export function Hero() {
     const dist = camera.position.distanceTo(root.current.position)
     edgesMat.opacity = beamsMat.opacity = ss(morph, 0.8, 1) * ss(dist, 1.5, 5)
     beams.current.visible = beamsMat.opacity > 0.01 // a transparent mesh still casts a full shadow
-
-    // screen box of the "?" for the loader handoff
-    v.copy(root.current.position).project(camera)
-    heroAnchor.x = ((v.x + 1) / 2) * size.width
-    heroAnchor.y = ((1 - v.y) / 2) * size.height
-    heroAnchor.h = (Q_HEIGHT / (2 * dist * Math.tan(THREE.MathUtils.degToRad(25)))) * size.height
   })
 
   return (

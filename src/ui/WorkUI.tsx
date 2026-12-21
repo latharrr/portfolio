@@ -1,4 +1,4 @@
-import { CATEGORIES, complete, ticker } from '../data/projects'
+import { CATEGORIES, complete } from '../data/projects'
 import { SHIPPED, WORK_TITLE } from '../data/content'
 import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
@@ -10,9 +10,8 @@ export const workCount = `${WORK_TITLE} — ${String(complete.length).padStart(2
 // the LIST view lives in the case-study overlay: open it on the first project, in list mode
 export const openList = () => openCase(complete[0].slug, false, 'list')
 
-// WORK chrome over the 3D wall: filter row, the top-right readout and the tile hover label (both written by three/Wall.tsx), ticker.
+// WORK chrome over the 3D wall: filter row, the top-right readout and the tile hover label (both written by three/Wall.tsx).
 export function WorkUI() {
-  const tick = useStore((s) => s.entered && s.activeStation >= 4 && !s.caseSlug)
   const on = useStore((s) => s.entered && s.activeStation === 4 && !s.caseSlug)
   const filter = useStore((s) => s.workFilter)
   return (
@@ -29,12 +28,6 @@ export function WorkUI() {
         <button className="chip" tabIndex={on ? 0 : -1} onClick={openList}>Full list →</button>
       </div>}
       <p className="tile-label" aria-hidden ref={(e) => void (hud.label = e)} />
-      <div className="ticker" data-on={tick || undefined}>
-        <div className="ticker-track">
-          <span>{ticker}&nbsp;</span>
-          <span aria-hidden>{ticker}&nbsp;</span>
-        </div>
-      </div>
     </>
   )
 }

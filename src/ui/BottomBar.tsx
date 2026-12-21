@@ -1,4 +1,5 @@
 import { chrome, contact, stations } from '../data/content'
+import { ticker } from '../data/projects'
 import { useStore } from '../store/useStore'
 import { backToTop, scrollToStation } from '../lib/lenis'
 import { useClock } from './useClock'
@@ -33,23 +34,25 @@ export function BottomBar() {
   const atStart = useStore((s) => s.progress < 0.02)
   const atEnd = useStore((s) => s.progress >= 0.97)
   const aerial = useStore((s) => s.aerial)
+  const lite = useStore((s) => s.lite)
   return (
-    <footer className="foot chrome-fade" data-on={entered || undefined} data-end={atEnd || undefined} data-aerial={aerial || undefined}>
+    <footer className="foot chrome-fade" data-on={entered || undefined} data-aerial={aerial || undefined}>
       <Clock />
       <p className="hint" data-on={atStart || undefined} aria-hidden>
         {chrome.hint} <span>↓</span>
       </p>
-      {atEnd ? (
-        <p className="foot-right">
-          {contact.credit} ·<Motion /><a href="#top" onClick={(e) => (e.preventDefault(), backToTop())}>{contact.top}</a>
-        </p>
-      ) : (
-        <p className="foot-right">
-          {chrome.year}
-          <Motion />
-          <a href="#work" onClick={(e) => (e.preventDefault(), scrollToStation(WORK))}>{chrome.skip}</a>
-        </p>
-      )}
+      {!lite && <div className="ticker">
+        <div>
+          <div className="ticker-track"><span>{ticker}&nbsp;</span><span aria-hidden>{ticker}&nbsp;</span></div>
+        </div>
+      </div>}
+      <p className="foot-right">
+        {chrome.year}
+        <Motion />
+        {atEnd
+          ? <a href="#top" onClick={(e) => (e.preventDefault(), backToTop())}>{contact.top}</a>
+          : <a href="#work" onClick={(e) => (e.preventDefault(), scrollToStation(WORK))}>{chrome.skip}</a>}
+      </p>
     </footer>
   )
 }

@@ -3,7 +3,7 @@ import gsap from 'gsap'
 import { boot } from '../data/content'
 import { useStore } from '../store/useStore'
 import { enterSite } from '../lib/lenis'
-import { handoff, heroAnchor } from '../lib/handoff'
+import { handoff } from '../lib/handoff'
 import { primeAudio } from '../lib/audio'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
 import { useScramble } from './Scramble'
@@ -16,7 +16,7 @@ const SWATCH = ROOMS.map((r) => hex(r.room)) // the six rooms, in walking order:
 const TYPE_MS = 28
 const LINE_MS = 180
 const MIN_MS = 600
-const SHORT_MS = 300 // return visit: ~400ms in all with the fade
+const SHORT_MS = 300 // return visit in the same tab: no typing, ENTER straight away
 const STALL_MS = 8000 // past this, a 3D asset that never settles (blocked, hung, slow link) no longer holds the visitor at the door
 const HARD_MS = 12000 // past this the loader gives up on the 3D entirely: the plain page takes over (no frames needed) 
 const TYPED_MS = boot.prompt.length * TYPE_MS
@@ -53,7 +53,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   const [pct, setPct] = useState(0)
   // a /work/:slug link keeps the Enter gate too: its Enter must enter, not land on the case's close button (route.ts opens the case after)
   const [skip, setSkip] = useState(short)
-  const [leaving, setLeaving] = useState(false)
+  const [wantsIn, setWantsIn] = useState(false) // Enter pressed early: go in when ready. An early click or scroll only skips the typing, so ENTER always shows
   const skipRef = useRef(short)
   const shownRef = useRef(0) // the same number the bar draws, for the hard deadline below
   const leavingRef = useRef(false)
@@ -61,8 +61,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   const bg = useRef<HTMLDivElement>(null)
   const enterBtn = useRef<HTMLButtonElement>(null)
 
-  // on exit the glyphs vanish over ~1 s, the length of the flight into the "?"
-  const name = useScramble(boot.name, short || reduced ? 'static' : leaving ? 'out' : 'in', 900, leaving ? 55 : 25)
+  const name = useScramble(boot.name, short || reduced ? 'static' : 'in')
   const typed = skip ? boot.prompt.length : Math.min(boot.prompt.length, Math.floor(el / TYPE_MS))
   const lines = skip ? boot.log.length : el < TYPED_MS ? 0 : Math.min(boot.log.length, Math.floor((el - TYPED_MS) / LINE_MS) + 1)
   const ready = pct >= 100 && lines === boot.log.length
@@ -115,32 +114,21 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   const dismiss = (gesture: boolean) => {
     if (leavingRef.current) return
     leavingRef.current = true
-    setLeaving(true)
     if (gesture) primeAudio()
     markSeen()
-    if (!short) track('enter_clicked') // a repeat visit in the same tab dismisses itself
-    const fade = reduced || short
+    track('enter_clicked')
     const enter = () => useStore.setState({ entered: true })
     const tl = gsap.timeline({ onComplete: () => (enterSite(), onDone()) })
-    if (fade) {
+    if (reduced) {
       handoff.intro = 1
       tl.set(stage.current, { scale: 1 })
-      tl.to(root.current, { opacity: 0, duration: short ? 0.1 : 0.5, ease: 'expo.in' }, 0)
-      tl.to(stage.current, { opacity: 1, duration: short ? 0.1 : 0.5 }, 0)
+      tl.to(root.current, { opacity: 0, duration: 0.5, ease: 'expo.in' }, 0)
+      tl.to(stage.current, { opacity: 1, duration: 0.5 }, 0)
       tl.call(enter, [], 0)
     } else {
-      // One shot: the name's letters fly onto the 3D "?" (FLIP to its screen box) while scrambling out,
-      // the background wipes up, and the "?" dissolves in where they land.
-      const cells = root.current!.querySelectorAll<HTMLElement>('.boot-name .cell')
-      const centre = (el: Element) => {
-        const r = el.getBoundingClientRect()
-        return [r.left + r.width / 2, r.top + r.height / 2, r.height]
-      }
-      const s = heroAnchor.h ? heroAnchor.h / centre(cells[0])[2] : 1
+      // One shot: the name lifts off letter by letter, the background wipes up after it, and the "?" dissolves in.
       tl.to(root.current!.querySelectorAll('.boot-enter, .boot-hint, .boot-term, .boot-clock, .boot-swatch'), { opacity: 0, duration: 0.25 }, 0)
-      tl.to(cells, { x: (_, el) => heroAnchor.x - centre(el)[0], y: (_, el) => heroAnchor.y - centre(el)[1], scale: s, duration: 0.6, ease: 'power3.out' }, 0.05)
-      // front-loaded flight, gone by 0.5 s: the letters land and thin out over the paper, before the scene shows through as a dark pile on the "?"
-      tl.to(cells, { opacity: 0, duration: 0.35, ease: 'power1.in' }, 0.15)
+      tl.to(root.current!.querySelectorAll('.boot-name .cell'), { yPercent: -70, opacity: 0, duration: 0.45, ease: 'power2.in', stagger: 0.018 }, 0)
       tl.to(bg.current, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.7, ease: 'expo.inOut' }, 0.3)
       tl.to(stage.current, { opacity: 1, scale: 1, duration: 0.8, ease: 'expo.out' }, 0.4)
       tl.to(handoff, { intro: 1, duration: 0.9, ease: 'expo.out' }, 0.7)
@@ -150,15 +138,15 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
 
   const fastForward = () => {
     if (skipRef.current) return
-    primeAudio() // this click/key is the gesture; dismissal comes later, outside it
+    primeAudio()
     skipRef.current = true
     setSkip(true)
   }
 
   useEffect(() => {
-    if (ready && skip) dismiss(false)
+    if (ready && wantsIn) dismiss(false)
     else if (ready) (enterBtn.current?.focus({ preventScroll: true }), window.focus())
-  }, [ready, skip]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, wantsIn]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The app behind the loader is inert until the loader unmounts, so the dialog is the only focusable region
   // (otherwise the hidden name link took focus and swallowed Enter). Focus ENTER on mount and pull it back if it strays.
@@ -188,13 +176,14 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
     if (e.key === 'Escape' && !ready) fastForward()
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault() // handled here; no second activation from the focused button
-      ready ? dismiss(true) : fastForward()
+      ready ? dismiss(true) : (fastForward(), setWantsIn(true))
     }
   }
   useEffect(() => () => void (onBootKey = null), [])
 
-  const filled = Math.floor(pct / 10)
-  const bar = `[${'█'.repeat(filled)}${'░'.repeat(10 - filled)}] ${String(Math.round(pct)).padStart(3, '0')}%`
+  const shown = ready ? 100 : Math.min(99, Math.floor(pct)) // 100% only once ENTER is up
+  const filled = Math.floor(shown / 10)
+  const bar = `[${'█'.repeat(filled)}${'░'.repeat(10 - filled)}] ${String(shown).padStart(3, '0')}%`
 
   return (
     <div
@@ -231,12 +220,12 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
           ref={enterBtn}
           className="boot-enter"
           data-cursor="ENTER"
-          style={ready && !skip ? undefined : { opacity: 0, pointerEvents: 'none' }}
+          style={ready ? undefined : { opacity: 0, pointerEvents: 'none' }}
           onClick={(e) => (e.stopPropagation(), ready ? dismiss(true) : fastForward())}
         >
           <span className="roll"><span>{boot.enter}</span></span>
         </button>
-        <span className="boot-hint" style={{ visibility: ready && !skip ? 'visible' : 'hidden' }}>
+        <span className="boot-hint" style={{ visibility: ready ? 'visible' : 'hidden' }}>
           {boot.hint}
         </span>
       </div>
@@ -252,7 +241,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
             </p>
           ))}
         </div>
-        <p className="boot-bar" role="progressbar" aria-label="Loading" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+        <p className="boot-bar" role="progressbar" aria-label="Loading" aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100}>
           {bar}
         </p>
       </div>

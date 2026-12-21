@@ -61,3 +61,32 @@ test('scrolling through STACK switches to the next chip', async ({ page }) => {
   }
   expect(seen).toEqual(['PRODUCT', 'GROWTH', 'INTERNAL TOOLS', 'AI AUTOMATION', 'WEB & 3D'])
 })
+
+// An early click or scroll used to hide ENTER for good and enter by itself.
+for (const how of ['click', 'scroll'] as const) {
+  test(`an early ${how} on the loader still shows ENTER`, async ({ page }) => {
+    await page.goto('/')
+    await page.locator('.boot').waitFor()
+    how === 'click' ? await page.mouse.click(300, 200) : await page.mouse.wheel(0, 100)
+    await expect(page.locator('.boot-bar')).toHaveAttribute('aria-valuenow', '100', { timeout: 45_000 })
+    await expect(page.locator('.boot-enter')).toHaveCSS('opacity', '1')
+    await page.waitForTimeout(600)
+    await expect(page.locator('.boot-enter')).toBeVisible()
+  })
+}
+
+// The soft snap pulled every slow notch back to the CONTACT line, so walking back never reached the projects.
+test('scrolling back up from CONTACT, one slow notch at a time, returns to WORK', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.boot-bar')).toHaveAttribute('aria-valuenow', '100', { timeout: 45_000 })
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.boot')).toHaveCount(0, { timeout: 5_000 })
+  await page.keyboard.press('6')
+  await expect(page).toHaveTitle(/^Contact/, { timeout: 8_000 })
+  await page.waitForTimeout(1500)
+  for (let i = 0; i < 24 && !/^Work/.test(await page.title()); i++) {
+    await page.mouse.wheel(0, -500)
+    await page.waitForTimeout(1200) // past the 400 ms idle and the 0.6 s snap
+  }
+  await expect(page).toHaveTitle(/^Work/)
+})
