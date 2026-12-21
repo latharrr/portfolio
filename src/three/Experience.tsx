@@ -11,7 +11,7 @@ import { Floor } from './Floor'
 import { FloorLabels } from './FloorLabels'
 import { Hero } from './Hero'
 import { ShippedCrate } from './ShippedCrate'
-import { ExperienceCards, ShippedTokens, StackTags } from './Stations3D'
+import { ExperienceCards, StackTags } from './Stations3D'
 import { Wall } from './Wall'
 import { Sky } from './Sky'
 import { StageGuard } from './StageGuard'
@@ -70,7 +70,6 @@ export default function Experience() {
         {!isMobile && <ExperienceCards />}
         {!isMobile && <Wall />}
       </Suspense>
-      <ShippedTokens />
       <CameraRig />
       <Corridor />
       <ShippedCrate />

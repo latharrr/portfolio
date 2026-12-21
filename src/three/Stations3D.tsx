@@ -1,148 +1,23 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { shallow } from 'zustand/shallow'
 import { Text } from '@react-three/drei'
 import { easing } from 'maath'
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import sora from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
 import plex from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff?url'
 import { LINE_LENGTH_M, expCardM, expFocus, experience, stack, stations } from '../data/content'
-import { SHIPPED_COUNT } from '../data/projects'
 import { useStore } from '../store/useStore'
 import { isMobile } from '../lib/device'
 import { lineAt, poseAt, probes, rig } from './CameraRig'
-import { arches, frame } from './Corridor'
-import { COBALT, INK as INK_HEX, LIME, PAPER, PEACH, SUN, T, VIOLET, hex, type LCH } from '../styles/palette'
+import { frame } from './Corridor'
+import { INK as INK_HEX, PEACH, T, VIOLET, hex, type LCH } from '../styles/palette'
 
 const L = LINE_LENGTH_M
 const M = (i: number) => stations[i].start * L
 const camM = () => rig.t * L
 const ss = THREE.MathUtils.smoothstep
 const fwd = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
-
-// ---------- 6.1 ABOUT: a stack of shipped tokens in the room's palette, settling into place as the camera arrives ----------
-// The count is the stat (data/projects.ts SHIPPED_COUNT): one token per product, cobalt like the room, a Paper ✓ stamped on each,
-// the last one in the room's Sun accent. Each token drops and twists into its place as the camera comes into ABOUT.
-const TOK_W = 0.62 // m
-const TOK_H = 0.13
-const TOK_GAP = 0.008 // a hair of air between tokens: the stack reads as separate pieces, not one column
-const TOWER_H = SHIPPED_COUNT * (TOK_H + TOK_GAP) - TOK_GAP
-const TOK_PAD = 0.03 // hand-stacked lean: each token a couple of cm off its neighbour
-// tower + its lean, with room for the ±turn: the fitting search keeps this whole box in the left third of the landing frame
-const TOK_BOX = new THREE.Box3(new THREE.Vector3(-TOK_W / 2 - TOK_PAD, 0, -TOK_W / 2 - TOK_PAD), new THREE.Vector3(TOK_W / 2 + TOK_PAD, TOWER_H, TOK_W / 2 + TOK_PAD))
-// A hash, not Math.random: the same stack every visit, and the same stack in a screenshot.
-const hash = (i: number, k: number) => {
-  const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453
-  return x - Math.floor(x)
-}
-const TOKENS = Array.from({ length: SHIPPED_COUNT }, (_, i) => ({
-  y: i * (TOK_H + TOK_GAP) + TOK_H / 2,
-  x: (hash(i, 1) - 0.5) * 2 * TOK_PAD,
-  z: (hash(i, 2) - 0.5) * 2 * TOK_PAD,
-  yaw: (hash(i, 3) - 0.5) * 0.18,
-  spin: (0.3 + 0.55 * hash(i, 4)) * (i % 2 ? 1 : -1), // how far it turns into place
-  lift: 0.05 + 0.11 * hash(i, 5), // how far above its place it starts: the stack is a touch loose until it settles
-}))
-// Placed from the frustum of the settled ABOUT landing camera, per aspect: in front of the first arch past the station
-// (so no arch can cut it off), the whole tower inside the left third, its top as near 35% down the frame as fits.
-const NEXT_ARCH_M = arches.find((a) => a.u > stations[1].start)!.u * L
-function fitTokens(aspect: number, fov: number) {
-  const cam = poseAt(stations[1].start, new THREE.PerspectiveCamera(fov, aspect, 0.1, 200))
-  cam.updateProjectionMatrix()
-  const v = new THREE.Vector3()
-  let best = { at: new THREE.Vector3(), yaw: 0, top: 0 }, err = Infinity
-  for (let f = 4; f <= NEXT_ARCH_M - M(1) - 1.3; f += 0.25) {
-    const { p, side, yaw } = frame((M(1) + f) / L)
-    for (let d = 1.2; d <= 3.3; d += 0.05) { // clear of the walk (the tower is 0.68 m wide) and inside the 4 m half-width
-      const at = p.clone().addScaledVector(side, -d).setY(0)
-      let x0 = 1, x1 = -1, y0 = 1, y1 = -1
-      for (let k = 0; k < 8; k++) {
-        v.set(k & 1 ? TOK_BOX.max.x : TOK_BOX.min.x, k & 2 ? TOK_BOX.max.y : TOK_BOX.min.y, k & 4 ? TOK_BOX.max.z : TOK_BOX.min.z)
-          .applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(at).project(cam)
-        ;(x0 = Math.min(x0, v.x)), (x1 = Math.max(x1, v.x)), (y0 = Math.min(y0, v.y)), (y1 = Math.max(y1, v.y))
-      }
-      // inside the left third with a margin; the base clear of the bottom HUD line
-      const fits = x0 > -0.94 && x1 < -1 / 3 - 0.04 && y0 > -0.86
-      const e = Math.abs(y1 - 0.3) + 0.25 * Math.abs((x0 + x1) / 2 + 2 / 3) + (fits ? 0 : 10)
-      if (e < err) (err = e), (best = { at, yaw, top: y1 })
-    }
-  }
-  // viewport-dependent (portrait phones miss it and keep the best try): a layout note for dev, not an error in a visitor's console
-  if (import.meta.env.DEV) console.assert(err < 10, `ABOUT tokens cannot fit the left third at aspect ${aspect.toFixed(2)}`)
-  if (import.meta.env.DEV) console.info(`[about] token stack top at ${(50 - 50 * best.top).toFixed(1)}% of the frame, aspect ${aspect.toFixed(2)}`)
-  return best
-}
-
-const tokenGeo = new RoundedBoxGeometry(TOK_W, TOK_H, TOK_W, 2, 0.035)
-const stampGeo = new THREE.PlaneGeometry(0.3, 0.3).rotateX(-Math.PI / 2) // lies on the token's top face, facing up
-// the ✓ stamped on each token, in Paper
-const stampTex = (() => {
-  const n = 128
-  const c = Object.assign(document.createElement('canvas'), { width: n, height: n })
-  const g = c.getContext('2d')!
-  g.strokeStyle = PAPER
-  g.lineWidth = 13
-  g.lineCap = 'round'
-  g.lineJoin = 'round'
-  g.beginPath()
-  g.moveTo(34, 66)
-  g.lineTo(56, 90)
-  g.lineTo(96, 40)
-  g.stroke()
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 4
-  return t
-})()
-const stampMat = new THREE.MeshBasicMaterial({ map: stampTex, transparent: true, depthWrite: false })
-const COBALT_C = new THREE.Color(hex(COBALT)), SUN_C = new THREE.Color(hex(SUN))
-const easeOut = (u: number) => 1 - (1 - u) ** 3 // falls in, never past its place (a token cannot sink into the one below)
-const easeBack = (u: number) => 1 + 2.1 * (u - 1) ** 3 + 1.1 * (u - 1) ** 2 // the turn overshoots a hair, then settles
-
-export function ShippedTokens() {
-  const g = useRef<THREE.Group>(null!)
-  const bodies = useRef<THREE.InstancedMesh>(null!)
-  const stamps = useRef<THREE.InstancedMesh>(null!)
-  const { aspect, fov } = useThree((s) => ({ aspect: s.size.width / s.size.height, fov: (s.camera as THREE.PerspectiveCamera).fov }), shallow)
-  const at = useMemo(() => fitTokens(aspect, fov), [aspect, fov])
-  const run = useRef({ on: false, t: 0 })
-  const o = useMemo(() => new THREE.Object3D(), [])
-  useLayoutEffect(() => {
-    TOKENS.forEach((_, i) => bodies.current.setColorAt(i, i === SHIPPED_COUNT - 1 ? SUN_C : COBALT_C))
-    bodies.current.instanceColor!.needsUpdate = true
-  }, [])
-  useFrame((_, dt) => {
-    const m = camM()
-    // in view from the approach through HOME, gone once STACK's panels are up
-    g.current.visible = m > M(1) - 45 && m < M(2) - 8
-    if (!g.current.visible) return void (run.current.on = false) // a return replays the settle
-    if (!run.current.on && m > M(1) - 14) (run.current.on = true), (run.current.t = 0)
-    if (run.current.on) run.current.t = Math.min(run.current.t + dt, 6)
-    const t = run.current.t
-    TOKENS.forEach((tk, i) => {
-      // bottom-up: each token lands a beat after the one under it
-      const u = THREE.MathUtils.clamp((t - i * 0.028) / 0.5, 0, 1)
-      o.position.set(tk.x, tk.y + tk.lift * (1 - easeOut(u)), tk.z)
-      o.rotation.set(0, tk.yaw + tk.spin * (1 - easeBack(u)), 0)
-      o.updateMatrix()
-      bodies.current.setMatrixAt(i, o.matrix)
-      o.position.y += TOK_H / 2 + 0.002
-      o.updateMatrix()
-      stamps.current.setMatrixAt(i, o.matrix)
-    })
-    bodies.current.instanceMatrix.needsUpdate = true
-    stamps.current.instanceMatrix.needsUpdate = true
-  })
-  return (
-    <group ref={g} position={[at.at.x, 0, at.at.z]} rotation-y={at.yaw}>
-      <instancedMesh ref={bodies} args={[tokenGeo, undefined, SHIPPED_COUNT]} castShadow receiveShadow>
-        <meshStandardMaterial roughness={0.6} emissive={hex(COBALT)} emissiveIntensity={0.08} />
-      </instancedMesh>
-      <instancedMesh ref={stamps} args={[stampGeo, stampMat, SHIPPED_COUNT]} renderOrder={3} />
-    </group>
-  )
-}
 
 // ---------- 6.2 STACK: tag cloud of white pills (selected: lime, ink text, a lime ring on the floor below), filtered by the chip ----------
 const FS = 0.2 // font size, m (Plex Mono: 0.6 em advance)
