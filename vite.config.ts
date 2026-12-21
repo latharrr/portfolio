@@ -1,11 +1,17 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { catLine, complete, filled } from './src/data/projects.ts'
+import { SHIPPED_COUNT, catLine, complete, filled } from './src/data/projects.ts'
 
 const SITE = 'https://deepanshulathar.com'
 // Pages carried over unchanged from the previous site (public/); /about, /work, /contact and the old /proofmart, /gapl, /lputv pages now redirect into the new site
 const KEPT = ['/expertise', '/sidequests', '/labs', '/labs/whatsapp-receptionist', '/labs/privacy', '/privacy', '/support']
+// index.html is static, so the numbers it quotes come from the data modules here
+const facts: Plugin = {
+  name: 'facts',
+  transformIndexHtml: (html) => html.replaceAll('%SHIPPED%', String(SHIPPED_COUNT)),
+}
+
 // sitemap.xml at build: / plus one route per complete case study, so a project that turns complete is listed on the next build
 const sitemap: Plugin = {
   name: 'sitemap',
@@ -45,4 +51,4 @@ const prerender: Plugin = {
 
 // three (680 kB) and the scene chunk (712 kB) are lazy and load behind the boot bar; splitting them further adds requests, not speed
 // assetsDir 'build': public/assets holds the old pages' images, which must not get the year-long immutable cache
-export default defineConfig({ plugins: [react(), sitemap, prerender], build: { chunkSizeWarningLimit: 800, assetsDir: 'build' } })
+export default defineConfig({ plugins: [react(), facts, sitemap, prerender], build: { chunkSizeWarningLimit: 800, assetsDir: 'build' } })

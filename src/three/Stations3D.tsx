@@ -7,7 +7,8 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import sora from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
 import plex from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff?url'
-import { LINE_LENGTH_M, SHIPPED, expCardM, expFocus, experience, stack, stations } from '../data/content'
+import { LINE_LENGTH_M, expCardM, expFocus, experience, stack, stations } from '../data/content'
+import { SHIPPED_COUNT } from '../data/projects'
 import { useStore } from '../store/useStore'
 import { isMobile } from '../lib/device'
 import { lineAt, poseAt, probes, rig } from './CameraRig'
@@ -20,13 +21,13 @@ const camM = () => rig.t * L
 const ss = THREE.MathUtils.smoothstep
 const fwd = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
 
-// ---------- 6.1 ABOUT: a stack of 29 shipped tokens in the room's palette, settling into place as the camera arrives ----------
-// The count is the stat (data/content.ts SHIPPED): one token per product, cobalt like the room, a Paper ✓ stamped on each,
+// ---------- 6.1 ABOUT: a stack of shipped tokens in the room's palette, settling into place as the camera arrives ----------
+// The count is the stat (data/projects.ts SHIPPED_COUNT): one token per product, cobalt like the room, a Paper ✓ stamped on each,
 // the last one in the room's Sun accent. Each token drops and twists into its place as the camera comes into ABOUT.
 const TOK_W = 0.62 // m
 const TOK_H = 0.13
 const TOK_GAP = 0.008 // a hair of air between tokens: the stack reads as separate pieces, not one column
-const TOWER_H = SHIPPED * (TOK_H + TOK_GAP) - TOK_GAP
+const TOWER_H = SHIPPED_COUNT * (TOK_H + TOK_GAP) - TOK_GAP
 const TOK_PAD = 0.03 // hand-stacked lean: each token a couple of cm off its neighbour
 // tower + its lean, with room for the ±turn: the fitting search keeps this whole box in the left third of the landing frame
 const TOK_BOX = new THREE.Box3(new THREE.Vector3(-TOK_W / 2 - TOK_PAD, 0, -TOK_W / 2 - TOK_PAD), new THREE.Vector3(TOK_W / 2 + TOK_PAD, TOWER_H, TOK_W / 2 + TOK_PAD))
@@ -35,7 +36,7 @@ const hash = (i: number, k: number) => {
   const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453
   return x - Math.floor(x)
 }
-const TOKENS = Array.from({ length: SHIPPED }, (_, i) => ({
+const TOKENS = Array.from({ length: SHIPPED_COUNT }, (_, i) => ({
   y: i * (TOK_H + TOK_GAP) + TOK_H / 2,
   x: (hash(i, 1) - 0.5) * 2 * TOK_PAD,
   z: (hash(i, 2) - 0.5) * 2 * TOK_PAD,
@@ -108,7 +109,7 @@ export function ShippedTokens() {
   const run = useRef({ on: false, t: 0 })
   const o = useMemo(() => new THREE.Object3D(), [])
   useLayoutEffect(() => {
-    TOKENS.forEach((_, i) => bodies.current.setColorAt(i, i === SHIPPED - 1 ? SUN_C : COBALT_C))
+    TOKENS.forEach((_, i) => bodies.current.setColorAt(i, i === SHIPPED_COUNT - 1 ? SUN_C : COBALT_C))
     bodies.current.instanceColor!.needsUpdate = true
   }, [])
   useFrame((_, dt) => {
@@ -135,10 +136,10 @@ export function ShippedTokens() {
   })
   return (
     <group ref={g} position={[at.at.x, 0, at.at.z]} rotation-y={at.yaw}>
-      <instancedMesh ref={bodies} args={[tokenGeo, undefined, SHIPPED]} castShadow receiveShadow>
+      <instancedMesh ref={bodies} args={[tokenGeo, undefined, SHIPPED_COUNT]} castShadow receiveShadow>
         <meshStandardMaterial roughness={0.6} emissive={hex(COBALT)} emissiveIntensity={0.08} />
       </instancedMesh>
-      <instancedMesh ref={stamps} args={[stampGeo, stampMat, SHIPPED]} renderOrder={3} />
+      <instancedMesh ref={stamps} args={[stampGeo, stampMat, SHIPPED_COUNT]} renderOrder={3} />
     </group>
   )
 }

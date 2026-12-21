@@ -1,7 +1,12 @@
+import { SHIPPED_COUNT, complete } from './projects'
+
 // All copy, stations and stats live here. Components read, never hardcode.
 export const LINE_LENGTH_M = 290
 // Nav / key 5 / #work land here, not at the WORK line: the camera stands 3 m short of the project block (three/Wall.tsx).
 export const WORK_LAND = 0.63
+// WORK hall: one hero easel per complete project, their hero metres spread evenly from the landing to 222 m, so the hall
+// is always filled. Past ~224 m the line drops toward CONTACT and an easel there can't keep its floor name in frame.
+export const WORK_PITCH = complete.length > 1 ? (222 - WORK_LAND * LINE_LENGTH_M) / (complete.length - 1) : 12
 
 export const stations = [
   // each station is a room of coloured light: see ROOMS in styles/palette.ts
@@ -15,7 +20,7 @@ export const stations = [
 
 // The contact CTA mails and copies this. While it holds TODO the CTA falls back to LinkedIn, and `npm run build` refuses to run.
 export const EMAIL = 'deepanshu@143.lat'
-export const SHIPPED = 29 // products shipped: the ABOUT stat and the WORK header count
+export const ROLE = "Founder's Office & Product Builder"
 export const WORK_TITLE = 'Selected work'
 
 export const contact = {
@@ -31,7 +36,7 @@ export const contact = {
   credit: 'Designed & built by Deepanshu Lathar · 2026',
   top: 'Back to top ↑',
   start: 'Back to start ↑',
-  end: `${LINE_LENGTH_M} m · ${SHIPPED} products shipped`, // aerial ending, above Back to start
+  end: `${LINE_LENGTH_M} m · ${SHIPPED_COUNT} products shipped`, // aerial ending, above Back to start
 }
 
 export const hero = {
@@ -43,7 +48,7 @@ export const boot = {
   prompt: 'deepanshu@delhi:~$ ./ship --portfolio',
   name: 'DEEPANSHU LATHAR',
   place: 'DELHI, IN',
-  log: ['product questions loaded', '29 products indexed', 'growth systems online', 'ready to ship'],
+  log: ['product questions loaded', `${SHIPPED_COUNT} products indexed`, 'growth systems online', 'ready to ship'],
   enter: 'ENTER →',
   hint: 'sound is off · toggle it in the header',
 }
@@ -67,7 +72,7 @@ export const about = {
   title: ['Not just a developer —', 'an operator who builds.'],
   body: "Founder's-office generalist. I find the product question, build the tool, and keep shipping until people use it.",
   stats: [
-    { value: SHIPPED, plus: false, label: 'products shipped' },
+    { value: SHIPPED_COUNT, plus: false, label: 'products shipped' },
     { value: 15, plus: true, label: 'internal tools in 8 weeks' },
     { value: 3000, plus: true, label: 'users acquired in 2 months' },
     { value: 1000, plus: true, label: 'submissions in 72 hours' },

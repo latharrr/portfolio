@@ -1,12 +1,12 @@
-import { CATEGORIES, complete } from '../data/projects'
-import { SHIPPED, WORK_TITLE } from '../data/content'
+import { CATEGORIES, SHIPPED_COUNT, complete } from '../data/projects'
+import { WORK_TITLE } from '../data/content'
 import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { hud } from './hud'
 import { isMobile } from '../lib/device'
 
 const FILTERS = ['ALL', ...CATEGORIES] as const
-export const workCount = `${WORK_TITLE} — ${String(complete.length).padStart(2, '0')} of ${SHIPPED} shipped`
+export const workCount = `${WORK_TITLE} — ${String(complete.length).padStart(2, '0')} of ${SHIPPED_COUNT} shipped`
 // the LIST view lives in the case-study overlay: open it on the first project, in list mode
 export const openList = () => openCase(complete[0].slug, false, 'list')
 

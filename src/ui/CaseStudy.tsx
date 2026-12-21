@@ -193,8 +193,8 @@ function List() {
                 <td>{a ? q.name : <button onClick={() => open(q.slug)}>{q.name}</button>}</td>
                 <td>{q.cats.join(' · ')}</td>
                 <td>{q.year}</td>
-                <td>{q.stack.join(', ') || '—'}</td>
-                <td>{q.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</td>
+                <td>{q.stack.join(', ')}</td>
+                <td>{q.links.length ? q.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>) : <span className="private">Private / internal</span>}</td>
               </tr>
             ))}
           </tbody>

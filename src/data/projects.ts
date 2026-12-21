@@ -1,4 +1,3 @@
-import { LINE_LENGTH_M, WORK_LAND } from './content'
 
 // WORK wall + case studies. Copy is the user's own (step 7.3 brief): never invent numbers; RESULT stays 'TODO' until they supply it.
 export const CATEGORIES = ['PRODUCT', 'INTERNAL TOOLS', 'AI', 'CLIENT WEB', '3D'] as const
@@ -26,6 +25,8 @@ export const meetsRule = (p: Project) => real(p.problem) && real(p.built) && rea
 export const status = (p: Project): Status => p.status ?? (meetsRule(p) ? 'complete' : 'archive')
 export const filled = (s: string) => (real(s) ? s : '') // case-study fields: TODO renders as nothing
 
+// TODO(deepanshu): the site used to claim 29 products but only these 16 are listed. Add 017–029 here (name, category, year,
+// one-liner, stack, link) and every count on the site follows. Also missing: stack and link for SangSafar and Sunstar Sales.
 export const projects: Project[] = [
   {
     slug: 'proofmart', name: 'ProofMart', cats: ['PRODUCT'], year: '2026',
@@ -158,13 +159,12 @@ export const projects: Project[] = [
     stack: [], links: [{ label: 'Live', href: 'https://143.lat' }], device: 'laptop',
   },
 ]
+export const SHIPPED_COUNT = projects.length // every "N products" on the site and in index.html reads this
 
 // shortcut: the six the owner named as his strongest live work (2026-12-14) carry status: 'complete' by hand; the rule
 // takes over as each of the others gets real copy. Real posters replaced the generated placeholders for those six.
 export const complete = projects.filter((p) => status(p) === 'complete') // the WORK wall, case-study pager, sitemap
-// WORK hall: one hero easel per complete project, their hero metres spread evenly from the landing to 222 m, so the hall
-// is always filled. Past ~224 m the line drops toward CONTACT and an easel there can't keep its floor name in frame.
-export const WORK_PITCH = complete.length > 1 ? (222 - WORK_LAND * LINE_LENGTH_M) / (complete.length - 1) : 12
+
 export const archive = projects.filter((p) => status(p) === 'archive') // LIST view only: no case-study page
 
 // Media is served immutable for a year (vercel.json), so a changed poster keeps the old URL alive in every browser
@@ -177,4 +177,4 @@ export const media = (slug: string, file: 'poster.avif' | 'loop.mp4' | '01.avif'
 export const posterSmall = (slug: string) => `/media/sm/${slug}.avif?v=${MEDIA_V}`
 export const catLine = (p: Project) => `${p.cats.join(' · ')} / ${p.year}`
 
-export const ticker = "● OPEN TO FOUNDER'S OFFICE & PRODUCT ROLES · 29 PRODUCTS SHIPPED · NOW BUILDING: PROOFMART ·"
+export const ticker = `● OPEN TO FOUNDER'S OFFICE & PRODUCT ROLES · ${SHIPPED_COUNT} PRODUCTS SHIPPED · NOW BUILDING: PROOFMART ·`

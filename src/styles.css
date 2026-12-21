@@ -444,6 +444,7 @@ html.no-webgl .tags { margin-bottom: 16px; }
 .case-list td:nth-child(2) button { font: 700 24px/1.1 var(--display); letter-spacing: -0.03em; text-align: left; }
 .case-list td a { color: var(--fg); margin-right: 12px; text-decoration: none; opacity: 0.75; }
 .case-list td a:hover { opacity: 1; }
+.case-list .private { font-size: 10px; letter-spacing: 0.08em; color: var(--secondary); }
 .case-list .archive-h th { padding: 48px 0 12px; opacity: 0.7; }
 .case-list tbody + tbody td:nth-child(2) { font: 700 18px/1.1 var(--display); letter-spacing: -0.02em; }
 .case-list tr:hover td { background: rgba(17, 19, 23, 0.03); }
