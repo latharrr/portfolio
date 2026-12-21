@@ -113,3 +113,17 @@ test('?quality=low keeps the standard tier; Work has one pill and its filters li
   await page.locator('.list-filter .chip', { hasText: '3D' }).click()
   expect(await rows.count()).toBeLessThan(all)
 })
+
+// The sharper tier: 2× pixels and at most 3 sharp boards near the camera.
+test('?quality=high renders at 2× and swaps in at most 3 sharp boards', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 })).newPage()
+  await page.goto('/?quality=high&debug')
+  await inside(page)
+  await page.keyboard.press('5')
+  await expect(page.locator('.work-pill')).toHaveCSS('opacity', '1', { timeout: 10_000 })
+  await page.waitForTimeout(2500)
+  expect(await page.evaluate(() => { const c = document.querySelector('canvas')!; return c.width / c.clientWidth })).toBeCloseTo(2, 1)
+  const sharp = await page.evaluate(() => (window as unknown as { __wall: { sharp(): number } }).__wall.sharp())
+  expect(sharp).toBeGreaterThan(0)
+  expect(sharp).toBeLessThanOrEqual(3)
+})
