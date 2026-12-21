@@ -186,7 +186,8 @@ function crane(r: number, cam: THREE.Camera, aimer: THREE.Object3D, fog: THREE.F
   cam.position.lerp(boom.position, k)
   aimer.quaternion.slerp(boom.quaternion, k)
   const far = THREE.MathUtils.lerp(140, AIR.far, e)
-  if (c.far !== far) ((c.far = far), c.updateProjectionMatrix())
+  // near opens too: at 0.1 m the depth buffer resolves ~1 cm 130 m out and the boards' print (1 mm off its mount) z-fights
+  if (c.far !== far) ((c.far = far), (c.near = THREE.MathUtils.lerp(0.1, 3, e * e)), c.updateProjectionMatrix())
   // the fog closes exactly at the far plane, so the floor never shows a clipped edge
   if (fog) (fog.near = THREE.MathUtils.lerp(T.fogNear, AIR.far * 0.6, e)), (fog.far = THREE.MathUtils.lerp(T.fogFar, AIR.far, e))
 }
