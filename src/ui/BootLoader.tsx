@@ -7,7 +7,6 @@ import { handoff } from '../lib/handoff'
 import { primeAudio } from '../lib/audio'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
 import { useScramble } from './Scramble'
-import { useClock } from './useClock'
 import { track } from '@vercel/analytics'
 import { ROOMS, hex } from '../styles/palette'
 
@@ -42,11 +41,6 @@ function markSeen() {
 // Enter in a fresh tab reaches the loader whatever has focus; the mounted loader points it at its current handler.
 let onBootKey: ((e: KeyboardEvent) => void) | null = null
 document.addEventListener('keydown', (e) => onBootKey?.(e), { capture: true })
-
-// Live local time, top-right: its own component so the 1 s tick doesn't re-render the loader.
-function Clock() {
-  return <p className="boot-clock">{boot.place} · <time>{useClock()}</time></p>
-}
 
 export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>; onDone: () => void }) {
   const [short] = useState(seenThisSession)
@@ -123,7 +117,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
       tl.call(enter, [], 0)
     } else {
       // One shot: the name lifts off letter by letter, the background wipes up after it, and the "?" dissolves in.
-      tl.to(root.current!.querySelectorAll('.boot-enter, .boot-term, .boot-clock, .boot-swatch'), { opacity: 0, duration: 0.25 }, 0)
+      tl.to(root.current!.querySelectorAll('.boot-enter, .boot-term, .boot-swatch'), { opacity: 0, duration: 0.25 }, 0)
       tl.to(root.current!.querySelectorAll('.boot-name .cell'), { yPercent: -70, opacity: 0, duration: 0.45, ease: 'power2.in', stagger: 0.018 }, 0)
       tl.to(bg.current, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.7, ease: 'expo.inOut' }, 0.3)
       tl.to(stage.current, { opacity: 1, scale: 1, duration: 0.8, ease: 'expo.out' }, 0.4)
@@ -181,7 +175,6 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
       onTouchMove={() => go(false)}
     >
       <div ref={bg} className="boot-bg" />
-      <Clock />
       <div className="boot-center">
         <div className="boot-name" aria-hidden>
           {/* each cell keeps the real letter's width so fallback glyphs can't make the name jump */}

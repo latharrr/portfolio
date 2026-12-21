@@ -53,7 +53,6 @@ export const hero = {
 export const boot = {
   prompt: 'deepanshu@delhi:~$ ./ship --portfolio',
   name: 'DEEPANSHU LATHAR',
-  place: 'DELHI, IN',
   log: ['product questions loaded', `${SHIPPED_COUNT} products indexed`, 'growth systems online', 'ready to ship'],
   enter: 'ENTER →',
 }
@@ -66,7 +65,6 @@ export const chrome = {
   soundOff: 'Sound off',
   menu: 'MENU',
   close: 'CLOSE',
-  place: 'DELHI, IN',
   hint: 'SCROLL TO WALK',
   year: '© 2026',
   skip: 'Skip to work →',

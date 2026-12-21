@@ -178,5 +178,3 @@ export const media = (slug: string, file: 'poster.avif' | 'loop.mp4' | '01.avif'
 // tools/make-small-posters.mjs) instead of the 1280 px one the 3D wall and the case study use.
 export const posterSmall = (slug: string) => `/media/sm/${slug}.avif?v=${MEDIA_V}`
 export const catLine = (p: Project) => `${p.cats.join(' · ')} / ${p.year}`
-
-export const ticker = `● OPEN TO FOUNDER'S OFFICE & PRODUCT ROLES · ${SHIPPED_COUNT} PRODUCTS SHIPPED · NOW BUILDING: PROOFMART ·`

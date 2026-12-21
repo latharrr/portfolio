@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { shallow } from 'zustand/shallow'
-import { ContactShadows, RoundedBox, Text } from '@react-three/drei'
+import { Text } from '@react-three/drei'
 import { easing } from 'maath'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -561,32 +561,6 @@ export function ExperienceCards() {
           </mesh>
         </group>
       ))}
-    </group>
-  )
-}
-
-// ---------- 8.6 WORK: the empty stretch of the hall gets a subject: matte cobalt rounded cubes stacked like shipped
-// products, right of the line before the wall starts (171 m), so the camera arcs past it. ----------
-// matte cobalt with a little self-light, so a yellow- or orange-lit underside stays blue
-const cobaltMat = new THREE.MeshStandardMaterial({ color: hex(COBALT), emissive: hex(COBALT), emissiveIntensity: 0.12, roughness: 0.85 })
-const SCULPT_M = 170
-const BLOCKS: [number, number, number, number][] = [ // size, x, z, yaw — stacked bottom up
-  [2.2, 0, 0, 0.2], [1.7, 0.25, -0.15, -0.35], [1.3, -0.15, 0.1, 0.5], [0.95, 0.1, 0, -0.15],
-]
-export function WorkSculpture() {
-  const g = useRef<THREE.Group>(null!)
-  const { p, side, yaw } = frame(SCULPT_M / L)
-  const at = p.addScaledVector(side, isMobile ? 3.6 : 6.5)
-  useFrame(() => void (g.current.visible = Math.abs(camM() - SCULPT_M) < 50))
-  let y = 0
-  return (
-    <group ref={g} position={[at.x, 0, at.z]} rotation-y={yaw}>
-      {BLOCKS.map(([s, x, z, r], i) => {
-        const cy = y + s / 2
-        y += s
-        return <RoundedBox key={i} args={[s, s, s]} radius={s * 0.16} smoothness={4} position={[x, cy, z]} rotation-y={r} material={cobaltMat} castShadow receiveShadow />
-      })}
-      <ContactShadows position-y={0.01} scale={5} resolution={256} far={1.5} blur={2.4} opacity={0.55} frames={1} />
     </group>
   )
 }
