@@ -26,14 +26,18 @@
         "@type": "Person",
         "name": "Deepanshu Lathar",
         "url": "https://deepanshulathar.com/",
+        "email": "mailto:%EMAIL%",
         "jobTitle": "%ROLE%",
         "address": { "@type": "PostalAddress", "addressLocality": "Delhi NCR", "addressCountry": "IN" },
         "sameAs": ["https://linkedin.com/in/deepanshulathar", "https://github.com/latharrr", "https://143.lat"]
       }
     </script>
+    <style>.prerender { position: fixed; inset: 0; overflow: hidden; opacity: 0; }</style>
+    <noscript><style>.prerender { position: static; opacity: 1; max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem; font: 16px/1.6 system-ui, sans-serif; }</style></noscript>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- the static text in here is for crawlers and visitors without JavaScript; createRoot replaces it when the app mounts -->
+    <div id="root">%STATIC%</div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
 /* GA4 + Clarity, home page only, production domain only, on the first scroll, tap, key press or pointer move.

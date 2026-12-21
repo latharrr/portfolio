@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { complete, projects } from '../src/data/projects'
 
 const HOME = "Deepanshu Lathar — Founder's Office & Product Builder | Delhi NCR"
 
@@ -27,4 +28,18 @@ test('a fresh visit with no hash starts at HOME, wherever the last visit stopped
   await next.waitForTimeout(1500)
   await expect(next).toHaveTitle(HOME)
   expect(await next.evaluate(() => location.hash)).toBe('')
+})
+
+test('the served HTML carries the content without JavaScript', async ({ request, browser }) => {
+  const home = await (await request.get('/')).text()
+  expect(home.match(/<h1/g)).toHaveLength(1)
+  for (const p of projects) expect(home).toContain(p.name)
+  for (const p of complete) {
+    const page = await (await request.get(`/work/${p.slug}/index.html`)).text()
+    expect(page).toContain(`<title>${p.name} — Deepanshu Lathar</title>`)
+    expect(page).toContain(`<h1>${p.name}</h1>`)
+  }
+  const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage()
+  await page.goto('/')
+  await expect(page.locator('.prerender')).toHaveCSS('opacity', '1')
 })
