@@ -104,6 +104,16 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
   )
 }
 
+// "Open to roles" walks to CONTACT; for someone already there it points at the email button instead.
+function hire(e: React.MouseEvent) {
+  go(e, stations.length - 1)
+  const { activeStation, aerial, lite } = useStore.getState()
+  if (!lite && activeStation !== stations.length - 1) return
+  const el = document.querySelector<HTMLElement>(aerial ? '.end .cta' : '#contact .cta')
+  el?.focus({ preventScroll: true })
+  if (!reduced && !lite) el?.animate([{ scale: 1 }, { scale: 1.06 }, { scale: 1 }], { duration: 600, easing: 'ease-in-out' })
+}
+
 export function TopBar() {
   const active = useStore((s) => s.navTarget ?? s.activeStation)
   const sound = useStore((s) => s.sound)
@@ -149,7 +159,7 @@ export function TopBar() {
             <Eq on={sound} />
             <span className="roll"><span>{sound ? chrome.soundOn : chrome.soundOff}</span></span>
           </button>
-          <a className="pill status" href="#contact" onClick={(e) => go(e, stations.length - 1)} title={chrome.status}>
+          <a className="pill status" href="#contact" onClick={hire} title={chrome.status}>
             <i className="dot" aria-hidden />
             <span className="roll"><span>{chrome.status}</span></span>
           </a>

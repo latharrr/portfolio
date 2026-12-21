@@ -229,6 +229,19 @@ function WorkGrid({ on }: { on: boolean }) {
 // While EMAIL is a placeholder the CTA reads "Email me →" and opens LinkedIn instead of mailing TODO.
 const MAIL = !EMAIL.includes('TODO')
 const CTA = MAIL ? { text: EMAIL, href: `mailto:${EMAIL}`, label: `Email ${EMAIL}` } : { text: 'Email me', href: contact.links[0].href, label: 'Email me via LinkedIn' }
+function CopyEmail({ tab }: { tab?: number }) {
+  const [done, setDone] = useState(false)
+  useEffect(() => {
+    if (!done) return
+    const id = setTimeout(() => setDone(false), 1500)
+    return () => clearTimeout(id)
+  }, [done])
+  return (
+    <button className="link copy" tabIndex={tab} aria-live="polite" onClick={() => void navigator.clipboard?.writeText(EMAIL).then(() => setDone(true), () => {})}>
+      {done ? contact.copyDone : contact.copy}
+    </button>
+  )
+}
 function Contact({ on }: { on: boolean }) {
   const root = useRef<HTMLElement>(null)
   const cta = useRef<HTMLAnchorElement>(null)
@@ -265,6 +278,7 @@ function Contact({ on }: { on: boolean }) {
             onFocus={() => setOver(true)} onBlur={() => setOver(false)}>
             <span aria-hidden>{text}</span><span className="arr" aria-hidden>→</span>
           </a>
+          {MAIL && <CopyEmail />}
           <ul className="links">
             {contact.links.map((l) => (
               <li key={l.label}><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label} <span aria-hidden>↗</span></a></li>
@@ -318,8 +332,16 @@ export function Stations() {
       <Experience on={a === 3} />
       {(lite || isMobile) && <WorkGrid on={lite || (a === 4 && !caseOpen)} />}
       <Contact on={lite || shipped} />
-      <p className="end-line" data-on={aerial || undefined} aria-hidden={!aerial}>{contact.end}</p>
-      <button className="pill start" data-on={aerial || undefined} tabIndex={aerial ? 0 : -1} aria-hidden={!aerial} onClick={backToTop}>{contact.start}</button>
+      {!lite && (
+        <div className="end" data-on={aerial || undefined} aria-hidden={!aerial}>
+          <p className="end-line">{contact.end}</p>
+          <div className="end-cta">
+            <a className="cta" href={CTA.href} tabIndex={aerial ? 0 : -1}>{MAIL ? contact.mail : CTA.text}</a>
+            {MAIL && <CopyEmail tab={aerial ? 0 : -1} />}
+            <button className="pill start" tabIndex={aerial ? 0 : -1} onClick={backToTop}>{contact.start}</button>
+          </div>
+        </div>
+      )}
       <Tip />
     </div>
   )
