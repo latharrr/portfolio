@@ -5,8 +5,9 @@ export const LINE_LENGTH_M = 250
 // Nav / key 5 / #work land here, not at the WORK line: the camera stands 3 m short of the project block (three/Wall.tsx).
 export const WORK_LAND = 0.667
 // WORK hall: one hero easel per complete project, their hero metres spread evenly from the landing to HALL_END, so the hall
-// is always filled. Just past it the line drops toward CONTACT and an easel there can't keep its floor name in frame.
-export const HALL_END = 206
+// is always filled. 197, not later: an easel stands 7–14 m past its hero metre, and from 205 m the walk bends and narrows
+// to 4 m, so a later board pokes into the wall fins or the camera's path (Wall.tsx clearance).
+export const HALL_END = 197
 export const WORK_PITCH = complete.length > 1 ? (HALL_END - WORK_LAND * LINE_LENGTH_M) / (complete.length - 1) : 12
 
 export const stations = [

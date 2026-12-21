@@ -14,6 +14,7 @@ import { useStore } from '../store/useStore'
 import { isMobile } from '../lib/device'
 import { hud } from '../ui/hud'
 import { PRINT_DIM } from './Effects'
+import { dims, frame } from './Corridor'
 import { dive, lineAt, poseAt, rig } from './CameraRig'
 import { COBALT, INK, PAPER, SUN, hex } from '../styles/palette'
 
@@ -40,9 +41,44 @@ const nameSize = (name: string) => Math.min(0.8, NAME_W / (name.length * 0.6)) /
 // in frame, inside the hall. The easel turns to face that camera. Solved at 16:10 (the narrowest common desktop frame).
 // A whole 3.84 m poster 3.5 m off the walk tops out near a third of the frame, so the search lets it come in to 2.6 m
 // (its ledge still 0.5 m clear of the runner) and takes the widest framing.
+// Clearance of an easel at (pos, yaw), in metres (< 0 = inside): its frame (a 5 × 5 grid over it), ledge ends, leg feet
+// and strut foot against the inner face of the wall fins (dims(u).w + 0.6 m off the line, Corridor.tsx Walls), and in 3D
+// against the camera's path. The search below keeps WALL_GAP and CAM_GAP; dev builds warn if a board ever breaks them.
+const WALL_GAP = 0.4
+const CAM_GAP = 1.5
+const UP = new THREE.Vector3(0, Math.cos(LEAN), -Math.sin(LEAN))
+const STRUT_Z = -(FOOT + TH * 0.8) * Math.tan(LEAN) - 1.3
+const PROBES = [
+  ...[-1, -0.5, 0, 0.5, 1].flatMap((x) => [-1, -0.5, 0, 0.5, 1].map((y) => PC.clone().add(new THREE.Vector3((x * TW) / 2 + x * (MAT + FR), 0, 0)).addScaledVector(UP, y * (TH / 2 + MAT + FR)))),
+  ...[-1, 1].flatMap((x) => [new THREE.Vector3((x * (TW + 0.4)) / 2, FOOT, 0.12), new THREE.Vector3(x * (TW / 2 - 0.3), 0, -0.06)]),
+  new THREE.Vector3(0, 0, STRUT_Z),
+]
+const camAt = new THREE.Object3D()
+const RAIL = Array.from({ length: 300 }, (_, i) => {
+  const u = (LAND_M - 15 + i * 0.25) / L
+  return { u, ...frame(u), cam: poseAt(u, camAt).position.clone() }
+})
+const probe = new THREE.Object3D(), q = new THREE.Vector3()
+export function clearance(pos: THREE.Vector3, yaw: number) {
+  let wall = Infinity, cam = Infinity
+  probe.position.copy(pos), probe.rotation.set(0, yaw, 0), probe.updateMatrixWorld()
+  for (const p0 of PROBES) {
+    q.copy(p0).applyMatrix4(probe.matrixWorld)
+    let d2 = Infinity, near = RAIL[0]
+    for (const r of RAIL) {
+      const d = (q.x - r.p.x) ** 2 + (q.z - r.p.z) ** 2
+      if (d < d2) (d2 = d), (near = r)
+      cam = Math.min(cam, q.distanceTo(r.cam))
+    }
+    wall = Math.min(wall, dims(near.u).w + 0.6 - Math.abs((q.x - near.p.x) * near.side.x + (q.z - near.p.z) * near.side.z))
+  }
+  return { wall, cam }
+}
+const lineNear = (p: THREE.Vector3) => RAIL.reduce((b, r) => (p.distanceToSquared(r.p) < p.distanceToSquared(b.p) ? r : b)).u * L
+
 type Slot = { j: number; pos: THREE.Vector3; yaw: number; m: number; w?: number; s?: number }
-const SLOTS: Slot[] = complete.map((_, k) => {
-  const m = LAND_M + k * WORK_PITCH, side = k % 2 ? -1 : 1
+function solve(k: number, m: number) {
+  const side = k % 2 ? -1 : 1
   const cam = poseAt(m / L, new THREE.PerspectiveCamera(50, 16 / 10, 0.1, 200))
   cam.updateMatrixWorld()
   const fwd = cam.getWorldDirection(new THREE.Vector3()).setY(0).normalize()
@@ -52,7 +88,6 @@ const SLOTS: Slot[] = complete.map((_, k) => {
   for (let d = 3; d <= 14; d += 0.1)
     for (let s = 2.6; s <= 4.5; s += 0.1) {
       e.position.copy(cam.position).setY(0).addScaledVector(fwd, d).addScaledVector(right, side * s)
-      if (Math.abs(e.position.x) > 8.5) continue // the hall walls stand at ±11 m
       e.rotation.set(0, Math.atan2(cam.position.x - e.position.x, cam.position.z - e.position.z), 0)
       e.updateMatrixWorld()
       const c = v.copy(PC).applyMatrix4(e.matrixWorld).project(cam)
@@ -68,11 +103,32 @@ const SLOTS: Slot[] = complete.map((_, k) => {
         fits &&= Math.abs(q.x) < 0.92 && q.y > -0.78
       }
       const er = 4 * Math.abs((x1 - x0) / 2 - 0.45) + 0.1 * Math.abs(s - 3.5) + 0.5 * Math.abs(cy + 0.05) + (side * cx < 0.1 ? 10 : 0) + (fits ? 0 : 10)
-      if (er < err) (err = er), (best = { j: k, pos: e.position.clone(), yaw: e.rotation.y, m, w: (x1 - x0) / 2, s })
+      if (er < err && fitsHall(e)) (err = er), (best = { j: k, pos: e.position.clone(), yaw: e.rotation.y, m, w: (x1 - x0) / 2, s })
     }
-  console.assert(err < 10, `WORK easel ${k} cannot be framed at its hero metre`)
-  if (import.meta.env.DEV) console.info(`[work] easel ${k}: ${Math.round(100 * best.w!)}% of the frame wide, ${best.s!.toFixed(1)} m off the walk`)
-  return best
+  return { best, err }
+}
+const fitsHall = (e: THREE.Object3D) => { const c = clearance(e.position, e.rotation.y); return c.wall >= WALL_GAP && c.cam >= CAM_GAP }
+// Where the hall narrows (past 205 m) a board that cannot keep its clearance at its hero metre slides along the walk,
+// nearest first: forward by under half a pitch, back to no nearer than 2.5 m past the board before, so the order holds.
+let prevM = -Infinity
+const SLOTS: Slot[] = complete.map((_, k) => {
+  const m0 = LAND_M + k * WORK_PITCH
+  for (let i = 0; i <= 160; i++) {
+    const m = m0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.25
+    if (m > m0 + WORK_PITCH * 0.45 || m < prevM + 2.5) continue
+    const { best, err } = solve(k, m)
+    if (err >= 10) continue
+    prevM = m
+    if (import.meta.env.DEV) console.info(`[work] easel ${k}: hero ${best.m.toFixed(2)} m (${(best.m - m0).toFixed(2)}), ${Math.round(100 * best.w!)}% of the frame wide, ${best.s!.toFixed(1)} m off the walk`)
+    return best
+  }
+  console.assert(false, `WORK easel ${k} cannot be framed with its wall and camera clearance`)
+  return solve(k, m0).best
+})
+if (import.meta.env.DEV) SLOTS.forEach((t, k) => {
+  const c = clearance(t.pos, t.yaw), m = lineNear(t.pos)
+  console.info(`[work] easel ${k} ${complete[k].slug} at ${m.toFixed(1)} m (x ${t.pos.x.toFixed(2)}, z ${t.pos.z.toFixed(2)}): wall ${c.wall.toFixed(2)} m, camera ${c.cam.toFixed(2)} m`)
+  if (c.wall < WALL_GAP || c.cam < CAM_GAP) console.warn(`[work] easel ${k} (${complete[k].slug}) breaks clearance: wall ${c.wall.toFixed(2)} m (min ${WALL_GAP}), camera ${c.cam.toFixed(2)} m (min ${CAM_GAP})`)
 })
 
 // the yellow gallery floor and its faint grid, from the hall's start to under the CONTACT approach
