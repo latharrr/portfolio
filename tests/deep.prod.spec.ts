@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const HOME = 'Deepanshu Lathar — From product question to shipped software'
+const HOME = "Deepanshu Lathar — Founder's Office & Product Builder | Delhi NCR"
 
 // Production broke this: the case opened, then the visitor's Enter landed on its auto-focused ✕ and closed it to /#work.
 test('deep link: /work/saathi → Enter opens the Saathi case and keeps the URL', async ({ page }) => {

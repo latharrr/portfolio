@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { ROLE } from './src/data/content.ts'
 import { SHIPPED_COUNT, catLine, complete, filled } from './src/data/projects.ts'
 
 const SITE = 'https://deepanshulathar.com'
@@ -9,7 +10,7 @@ const KEPT = ['/expertise', '/sidequests', '/labs', '/labs/whatsapp-receptionist
 // index.html is static, so the numbers it quotes come from the data modules here
 const facts: Plugin = {
   name: 'facts',
-  transformIndexHtml: (html) => html.replaceAll('%SHIPPED%', String(SHIPPED_COUNT)),
+  transformIndexHtml: (html) => html.replaceAll('%SHIPPED%', String(SHIPPED_COUNT)).replaceAll('%ROLE%', ROLE),
 }
 
 // sitemap.xml at build: / plus one route per complete case study, so a project that turns complete is listed on the next build

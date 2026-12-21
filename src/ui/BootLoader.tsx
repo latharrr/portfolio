@@ -200,17 +200,16 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
       <div ref={bg} className="boot-bg" />
       <Clock />
       <div className="boot-center">
-        <p className="boot-name">
-          <span className="sr-only">{boot.name}</span>
+        <div className="boot-name" aria-hidden>
           {/* each cell keeps the real letter's width so fallback glyphs can't make the name jump */}
-          <span aria-hidden>
+          <span>
             {[...boot.name].map((c, i) => (
               <span key={i} className="cell" data-c={c}>
                 <i>{[...name][i]}</i>
               </span>
             ))}
           </span>
-        </p>
+        </div>
         <span className="boot-swatch" aria-hidden>
           {SWATCH.map((c, i) => (
             <i key={c} style={{ background: c, transform: `scaleX(${Math.min(1, Math.max(0, ((pct - (i * 100) / 6) * 6) / 100))})` }} />

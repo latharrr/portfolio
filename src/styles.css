@@ -80,7 +80,13 @@ html::-webkit-scrollbar { display: none; }
 
 /* Hero copy: bottom-left, narrow, max 2 lines each */
 .hero-copy { position: fixed; left: 40px; bottom: 56px; z-index: 2; pointer-events: none; }
-.hero-copy h1 { margin: 0 0 18px; max-width: 14em; font: 700 clamp(24px, 3vw, 40px)/1.06 var(--display); letter-spacing: -0.03em; }
+.hero-copy h1 { margin: 0 0 14px; font: 500 12px/1.6 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.hero-copy .tagline { margin: 0 0 18px; max-width: 14em; font: 700 clamp(24px, 3vw, 40px)/1.06 var(--display); letter-spacing: -0.03em; opacity: 1; }
+.tagline > span { display: block; }
+.hero-cta { display: flex; gap: 8px; margin-top: 20px; }
+.hero-cta .pill { height: 44px; padding: 0 20px; pointer-events: auto; text-decoration: none; }
+.hero-cta .go { background: #2F4BFF; border-color: rgb(255 255 255 / 0.55); color: #fff; }
+.hero-copy[data-gone] .hero-cta { visibility: hidden; }
 .hero-copy { color: var(--room-fg); transition: color 0.4s; }
 .hero-copy p { margin: 0; max-width: 44ch; font: 400 12px/1.6 var(--mono); letter-spacing: 0.08em; opacity: 0.85; }
 /* a soft paper wash keeps ink ≥ 4.5:1 over the bright scene */

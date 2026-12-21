@@ -45,6 +45,8 @@ export const contact = {
 export const hero = {
   title: 'From product question to shipped software.',
   sub: "FOUNDER'S OFFICE · PRODUCT · GROWTH · AI AUTOMATION — DELHI NCR",
+  work: 'See work →',
+  mail: 'Email me',
 }
 
 export const boot = {
