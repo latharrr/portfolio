@@ -9,6 +9,7 @@ import { rig } from './CameraRig'
 
 // AgX with Blender's "Punchy" look, plus a per-room exposure (WORK's yellow sits 0.3 stops down so it never clips).
 // Same maths as three's AgXToneMapping (its matrices and sigmoid come from the included chunk), look after the sigmoid.
+export const PRINT_DIM = 0.84 // WORK's prints are drawn this dark so white screens stay under the bloom threshold; Grade undoes it
 class Grade extends Effect {
   constructor() {
     super(
@@ -30,9 +31,11 @@ class Grade extends Effect {
         float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c *= 1.0 + 0.7 * smoothstep(0.3, 0.5, lum) * (1.0 - smoothstep(0.04, 0.1, chroma / max(lum, 1e-3)));
-        outputColor = vec4(clamp(c, 0.0, 1.0), inputColor.a);
+        // WORK's prints write alpha 0 (Wall.tsx): show the screenshot itself, before AO tint, bloom, vignette and grade
+        vec4 raw = texture2D(inputBuffer, uv);
+        outputColor = vec4(mix(raw.rgb / PRINT_DIM, clamp(c, 0.0, 1.0), clamp(raw.a, 0.0, 1.0)), 1.0);
       }`,
-      { uniforms: new Map([['uExposure', new Uniform(1)]]) },
+      { defines: new Map([['PRINT_DIM', String(PRINT_DIM)]]), uniforms: new Map([['uExposure', new Uniform(1)]]) },
     )
   }
 }

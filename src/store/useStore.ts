@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 import { stack, stations } from '../data/content'
-import type { Category } from '../data/projects'
 import { lite } from '../lib/device'
 
 export const stationAt = (p: number) => Math.max(0, stations.findLastIndex((s) => p >= s.start)) // a spring can dip a hair below 0
@@ -17,10 +16,10 @@ type State = {
   viewMode: 'slider' | 'list'
   chip: number // STACK filter, shared by the HTML chips and the 3D tags
   tip: { text: string; x: number; y: number } | null // 3D tag hover tooltip
-  workFilter: 'ALL' | Category // WORK wall filter row
   cursor: string // forced cursor-ring label (3D tile hover: VIEW)
   caseSlug: string | null // open case study (lib/route.ts)
   flip: boolean // the case opened from a wall tile: the overlay waits for the WebGL FLIP
+  high: boolean // sharper render tier (lib/quality.ts): starts false, may go true once at startup, drops back for good
   covered: boolean // case overlay fully opaque: the 3D frame is skipped
   lite: boolean // the static 2D page (lib/device.ts); the footer toggle can switch it on live
   shipped: boolean // finale: the crate lid is open (p ≥ 0.97); the contact card follows it
@@ -50,10 +49,10 @@ export const useStore = create<State>((set) => ({
   viewMode: 'slider',
   chip: stack.defaultChip,
   tip: null,
-  workFilter: 'ALL',
   cursor: '',
   caseSlug: null,
   flip: false,
+  high: false,
   covered: false,
   lite,
   shipped: false,

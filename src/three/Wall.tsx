@@ -8,11 +8,12 @@ import * as THREE from 'three'
 import sora from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
 import { HALL_END, LINE_LENGTH_M, WORK_LAND, WORK_PITCH, stations } from '../data/content'
 import { catLine, complete, media } from '../data/projects'
-import { lenis, toS, walk } from '../lib/lenis'
+import { walk } from '../lib/lenis'
 import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { isMobile } from '../lib/device'
 import { hud } from '../ui/hud'
+import { PRINT_DIM } from './Effects'
 import { dive, lineAt, poseAt, rig } from './CameraRig'
 import { COBALT, INK, PAPER, SUN, hex } from '../styles/palette'
 
@@ -39,7 +40,7 @@ const nameSize = (name: string) => Math.min(0.8, NAME_W / (name.length * 0.6)) /
 // in frame, inside the hall. The easel turns to face that camera. Solved at 16:10 (the narrowest common desktop frame).
 // A whole 3.84 m poster 3.5 m off the walk tops out near a third of the frame, so the search lets it come in to 2.6 m
 // (its ledge still 0.5 m clear of the runner) and takes the widest framing.
-type Slot = { pos: THREE.Vector3; yaw: number; m: number; w?: number; s?: number }
+type Slot = { j: number; pos: THREE.Vector3; yaw: number; m: number; w?: number; s?: number }
 const SLOTS: Slot[] = complete.map((_, k) => {
   const m = LAND_M + k * WORK_PITCH, side = k % 2 ? -1 : 1
   const cam = poseAt(m / L, new THREE.PerspectiveCamera(50, 16 / 10, 0.1, 200))
@@ -47,7 +48,7 @@ const SLOTS: Slot[] = complete.map((_, k) => {
   const fwd = cam.getWorldDirection(new THREE.Vector3()).setY(0).normalize()
   const right = new THREE.Vector3(-fwd.z, 0, fwd.x)
   const e = new THREE.Object3D(), v = new THREE.Vector3()
-  let best: Slot = { pos: new THREE.Vector3(), yaw: 0, m }, err = Infinity
+  let best: Slot = { j: k, pos: new THREE.Vector3(), yaw: 0, m }, err = Infinity
   for (let d = 3; d <= 14; d += 0.1)
     for (let s = 2.6; s <= 4.5; s += 0.1) {
       e.position.copy(cam.position).setY(0).addScaledVector(fwd, d).addScaledVector(right, side * s)
@@ -67,20 +68,12 @@ const SLOTS: Slot[] = complete.map((_, k) => {
         fits &&= Math.abs(q.x) < 0.92 && q.y > -0.78
       }
       const er = 4 * Math.abs((x1 - x0) / 2 - 0.45) + 0.1 * Math.abs(s - 3.5) + 0.5 * Math.abs(cy + 0.05) + (side * cx < 0.1 ? 10 : 0) + (fits ? 0 : 10)
-      if (er < err) (err = er), (best = { pos: e.position.clone(), yaw: e.rotation.y, m, w: (x1 - x0) / 2, s })
+      if (er < err) (err = er), (best = { j: k, pos: e.position.clone(), yaw: e.rotation.y, m, w: (x1 - x0) / 2, s })
     }
   console.assert(err < 10, `WORK easel ${k} cannot be framed at its hero metre`)
   if (import.meta.env.DEV) console.info(`[work] easel ${k}: ${Math.round(100 * best.w!)}% of the frame wide, ${best.s!.toFixed(1)} m off the walk`)
   return best
 })
-
-type Tile = { j: number; k: number; pos: THREE.Vector3; yaw: number }
-const tiles: Tile[] = complete.map((_, j) => ({ j, k: j, pos: SLOTS[j].pos.clone(), yaw: SLOTS[j].yaw }))
-// filter re-pack: matches take the first slots along the path (in project order), the rest queue behind them
-function repack(f: string) {
-  ;[...tiles.filter((t) => matches(t.j, f)), ...tiles.filter((t) => !matches(t.j, f))].forEach((t, k) => (t.k = k))
-}
-function matches(j: number, f: string) { return f === 'ALL' || (complete[j].cats as string[]).includes(f) }
 
 // the yellow gallery floor and its faint grid, from the hall's start to under the CONTACT approach
 const [M0, M1] = [LAND_M - 17, HALL_END + 15]
@@ -148,23 +141,25 @@ const backing = () => {
   return mount
 }
 
-// Hover/FLIP tile: the print (or its playing video) in its mount, lifted off the easel; its cobalt shadow grows with the lift.
-const overlayMat = new THREE.MeshBasicMaterial({ map: null })
+// Hover/FLIP tile: the print in its mount, lifted off the easel; its cobalt shadow grows with the lift.
+// The prints show the screenshot's own colours: no fog, no light, and alpha 0 in the frame tells Grade (Effects.tsx) to leave them alone.
+const printMat = (map: THREE.Texture | null) =>
+  new THREE.MeshBasicMaterial({
+    map, color: new THREE.Color().setScalar(PRINT_DIM), fog: false, toneMapped: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.ZeroFactor,
+  })
+const overlayMat = printMat(null)
 const shadeMat = new THREE.MeshBasicMaterial({ color: hex(COBALT), transparent: true, opacity: 0, depthWrite: false })
 
-type Vid = { el: HTMLVideoElement; tex: THREE.VideoTexture }
-const vids = new Map<string, Vid>()
-let aniso = 1 // the GPU's max, set by Wall before any video is made
-function vid(slug: string) {
-  let x = vids.get(slug)
-  if (!x) {
-    const el = Object.assign(document.createElement('video'), { src: media(slug, 'loop.mp4'), muted: true, loop: true, playsInline: true, preload: 'auto' })
-    const tex = new THREE.VideoTexture(el)
-    tex.colorSpace = THREE.SRGBColorSpace
-    tex.anisotropy = aniso
-    vids.set(slug, (x = { el, tex }))
-  }
-  return x
+// the 2× capture of a poster, decoded off the main thread (an <img> texture would decode on upload and drop a frame)
+async function sharpMap(slug: string, aniso: number) {
+  const blob = await (await fetch(media(slug, 'poster-2048.avif'))).blob()
+  const t = new THREE.Texture(await createImageBitmap(blob, { imageOrientation: 'flipY' }))
+  t.flipY = false
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = aniso
+  t.needsUpdate = true
+  return t
 }
 
 const ptr = { x: 0, y: 0, free: false }
@@ -176,18 +171,16 @@ export function Wall() {
   const posters = useTexture(complete.map((p) => media(p.slug, 'poster.avif')))
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const size = useThree((s) => s.size)
-  aniso = useThree((s) => s.gl).capabilities.getMaxAnisotropy()
+  const aniso = Math.min(8, useThree((s) => s.gl).capabilities.getMaxAnisotropy())
   const groups = useRef<THREE.Group[]>([])
-  const names = useRef<THREE.MeshBasicMaterial[]>([])
   const pools = useRef<THREE.MeshBasicMaterial[]>([])
   const poolMeshes = useRef<THREE.Mesh[]>([])
-  const easelMats = useMemo(() => complete.map(() => Object.assign(easelMat.clone(), { transparent: true })), [])
   // one poster plane per project, inside its easel group: centred on PC, leaning back LEAN
   const meshes = useMemo(
     () => complete.map((_, j) => {
       posters[j].colorSpace = THREE.SRGBColorSpace
       posters[j].anisotropy = aniso
-      const m = new THREE.Mesh(posterGeo, new THREE.MeshBasicMaterial({ map: posters[j], color: new THREE.Color().setScalar(0.84), transparent: true }))
+      const m = new THREE.Mesh(posterGeo, printMat(posters[j]))
       m.position.copy(PC).add(new THREE.Vector3(0, 0, 0.012))
       m.rotation.x = -LEAN
       m.add(backing())
@@ -197,6 +190,7 @@ export function Wall() {
     [posters],
   )
   const overlay = useMemo(() => {
+    overlayMat.map = posters[0] // the frame loop keeps it on the hovered print
     const m = new THREE.Mesh(posterGeo, overlayMat)
     const mount = backing()
     const shade = new THREE.Mesh(new THREE.PlaneGeometry(TW + 2 * (MAT + FR), TH + 2 * (MAT + FR)), shadeMat)
@@ -207,17 +201,19 @@ export function Wall() {
     m.renderOrder = 10
     return m
   }, [])
-  const s = useMemo(() => ({ k: complete.map(() => 1), hov: null as Tile | null, h: 0, acc: 1, from: null as Tile | null, hit: null as Tile | null }), [])
+  const s = useMemo(() => ({ hov: null as Slot | null, h: 0, acc: 1, from: null as Slot | null, hit: null as Slot | null }), [])
 
   const pick = (x: number, y: number) => {
     ray.setFromCamera(ndc.set(x, y), camera)
-    const f = useStore.getState().workFilter
-    const hit = ray.intersectObjects(meshes, false).find((h) => matches(h.object.userData.j, f))
-    return hit ? tiles[hit.object.userData.j] : null
+    const [hit] = ray.intersectObjects(meshes, false)
+    return hit ? SLOTS[hit.object.userData.j] : null
   }
-  const mapFor = (t: Tile) => {
-    const x = vids.get(complete[t.j].slug)
-    return x && !x.el.paused && x.el.readyState >= 2 ? x.tex : posters[t.j]
+  const print = (j: number) => meshes[j].material as THREE.MeshBasicMaterial
+  const sharp = useMemo(() => new Map<number, { tex?: THREE.Texture }>(), []) // 2048 px prints held or on their way
+  const drop = (j: number) => {
+    print(j).map = posters[j]
+    sharp.get(j)!.tex?.dispose()
+    sharp.delete(j)
   }
 
   useEffect(() => {
@@ -236,8 +232,6 @@ export function Wall() {
       s.hit = null
       s.h = 1
       useStore.setState({ cursor: '' })
-      overlayMat.map = mapFor(t)
-      overlayMat.needsUpdate = true
       // dive: the camera flies square onto the lifted print, close enough that it covers the viewport
       const pm = meshes[t.j]
       MT.copy(pm.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.156))
@@ -247,26 +241,20 @@ export function Wall() {
       gsap.to(dive, { v: 1, duration: 1, ease: 'power2.inOut', overwrite: true })
       openCase(complete[t.j].slug, true)
     }
-    if (location.search.includes('debug')) Object.assign(window, { __wall: { playing: () => [...vids.values()].filter((x) => !x.el.paused && x.el.readyState >= 3).length } })
+    if (location.search.includes('debug')) Object.assign(window, { __wall: { sharp: () => sharp.size } })
     addEventListener('pointermove', move)
     addEventListener('pointerdown', move)
     addEventListener('click', click)
     const unsub = useStore.subscribe((st, prev) => {
       // closing: fly the FLIP tile back onto its easel
       if (prev.caseSlug && !st.caseSlug && s.from) gsap.to(dive, { v: 0, duration: 1, ease: 'power2.inOut', overwrite: true, onComplete: () => void (s.from = null) })
-      // filter: re-pack, then a short reframe back to the landing so the first match is the hero
-      if (st.workFilter !== prev.workFilter) {
-        repack(st.workFilter)
-        if (rig.t > IN[0] && rig.t < IN[1] && Math.abs(rig.t - WORK_LAND) > 0.005 && lenis.limit) lenis.scrollTo(toS(WORK_LAND) * lenis.limit, { duration: 0.9 })
-      }
     })
     return () => {
       removeEventListener('pointermove', move)
       removeEventListener('pointerdown', move)
       removeEventListener('click', click)
       unsub()
-      vids.forEach((x) => (x.el.pause(), x.el.removeAttribute('src'), x.el.load(), x.tex.dispose()))
-      vids.clear()
+      sharp.forEach((_, j) => drop(j))
     }
   }, [meshes])
 
@@ -277,63 +265,50 @@ export function Wall() {
     const on = rig.t > IN[0] - 0.03 && rig.t < IN[1]
     gridMat.uniforms.uCam.value.copy(camera.position)
 
-    // filter: easels glide to their re-packed slots; non-matching ones fade out and sink 0.3 m (a 15% ghost overlapped the
-    // matches gliding past it and z-fought their prints)
-    tiles.forEach((t) => {
+    SLOTS.forEach((t) => {
       const g = groups.current[t.j]
       if (!g) return
-      easing.damp3(t.pos, SLOTS[t.k].pos, 0.35, dt)
-      easing.damp(t, 'yaw', SLOTS[t.k].yaw, 0.35, dt)
-      easing.damp(s.k as unknown as Record<string, number>, String(t.j), matches(t.j, st.workFilter) ? 1 : 0, 0.18, dt)
-      const k = s.k[t.j]
-      g.position.copy(t.pos).setY(Y - 0.3 * (1 - k))
       // arrival: a far easel stands smaller and turned away, and swings up to face you; tied to distance, so it plays backwards too
       const far = THREE.MathUtils.smoothstep(t.pos.distanceTo(camera.position), 13, 26) * (1 - THREE.MathUtils.smoothstep(walk.r, 0, 0.1))
       g.scale.setScalar(1 - 0.18 * far)
       g.rotation.y = t.yaw * (1 + 1.2 * far) + Math.PI * THREE.MathUtils.smoothstep(walk.r, 0.2, 0.8) // aerial ending: the easels turn their prints up to the crane
       g.updateMatrixWorld()
-      // walking past, an easel stays solid and slides out of frame beside you; only the filter fades one
-      g.visible = k > 0.01
-      easelMats[t.j].opacity = k
-      ;(meshes[t.j].material as THREE.MeshBasicMaterial).opacity = k
-      meshes[t.j].children[0].visible = k > 0.3 // mount
-      if (names.current[t.j]) names.current[t.j].opacity = k
       // hover: the poster's spotlight comes up under it (a touch wider and brighter) while the print lifts
       const up = s.hov === t && !s.from ? s.h : 0
-      if (pools.current[t.j]) pools.current[t.j].opacity = (0.75 + 0.5 * up) * k
+      if (pools.current[t.j]) pools.current[t.j].opacity = 0.75 + 0.5 * up
       if (poolMeshes.current[t.j]) poolMeshes.current[t.j].scale.setScalar(1 + 0.1 * up)
     })
 
     // a board walked past leaves through the right edge, where the rail stands: the rail steps aside until it is gone
     if (on && !isMobile) {
-      const shown = meshes.filter((_, j) => s.k[j] > 0.3)
       const under = [-150, -75, 0, 75, 150].some((y) => [90, 34].some((x) => {
         ray.setFromCamera(railPt.set(1 - (2 * x) / size.width, (-2 * y) / size.height), camera)
-        return ray.intersectObjects(shown, false).length > 0
+        return ray.intersectObjects(meshes, false).length > 0
       }))
       document.querySelector('.meter')?.toggleAttribute('data-covered', under)
     }
 
-    // videos: the 2 nearest matching posters within 25 m play their loop on the poster; every other video pauses
+    // HIGH only: the prints within 15 m swap to their 2048 px capture, and drop it again past 30 m; never more than 3 held
     if ((s.acc += dt) > 0.25) {
       s.acc = 0
-      const near = on && !st.covered
-        ? tiles.filter((t) => matches(t.j, st.workFilter) && t.pos.distanceTo(camera.position) < 25)
-          .sort((a, b) => a.pos.distanceTo(camera.position) - b.pos.distanceTo(camera.position)).slice(0, 2)
-        : []
-      const want = new Set(near.map((t) => complete[t.j].slug))
-      near.forEach((t) => complete[t.j].stillOnly || vid(complete[t.j].slug))
-      vids.forEach((x, slug) => (want.has(slug) ? x.el.paused && x.el.play().catch(() => {}) : x.el.paused || x.el.pause()))
-      meshes.forEach((m, j) => {
-        const mat = m.material as THREE.MeshBasicMaterial, map = mapFor(tiles[j])
-        if (mat.map !== map) (mat.map = map), (mat.needsUpdate = true)
+      const dist = (j: number) => SLOTS[j].pos.distanceTo(camera.position)
+      const near = st.high && on ? SLOTS.map((t) => t.j).filter((j) => dist(j) < 30).sort((a, b) => dist(a) - dist(b)).slice(0, 3) : []
+      sharp.forEach((_, j) => near.includes(j) || drop(j))
+      near.forEach((j) => {
+        if (sharp.has(j) || dist(j) > 15) return
+        const slot: { tex?: THREE.Texture } = {}
+        sharp.set(j, slot)
+        sharpMap(complete[j].slug, aniso).then((t) => {
+          if (sharp.get(j) !== slot) return t.dispose() // walked away while it loaded
+          print(j).map = slot.tex = t
+        }, () => {}) // no 2048 file: the 1280 stays up
       })
     }
 
     // hover: raycast the stored pointer every frame, so scrolling under a still pointer updates it too
     const hit = !s.from && on && ptr.free && !st.caseSlug ? pick(ptr.x, ptr.y) : null
     if (!s.from && hit !== s.hit) {
-      if (hit && hit !== s.hov) (s.h = 0), (overlayMat.map = mapFor(hit)), (overlayMat.needsUpdate = true)
+      if (hit && hit !== s.hov) s.h = 0
       s.hov = (s.hit = hit) ?? s.hov // keep the last tile while its lift fades out
       useStore.setState({ cursor: hit ? 'VIEW' : '' })
     }
@@ -342,6 +317,7 @@ export function Wall() {
     overlay.visible = !!t && s.h > 0.005
     if (t) {
       const pm = meshes[t.j]
+      overlayMat.map = print(t.j).map
       pm.updateWorldMatrix(true, false)
       MT.copy(pm.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.03 * s.h + 0.006)) // ~3 cm off the easel
       MT.decompose(overlay.position, overlay.quaternion, P)
@@ -380,16 +356,16 @@ export function Wall() {
       </mesh>
       <mesh geometry={floorGeo} material={gridMat} position-y={0.002} />
       {complete.map((p, j) => (
-        <group key={p.slug} ref={(g) => void (g && (groups.current[j] = g))}>
+        <group key={p.slug} position={[SLOTS[j].pos.x, Y, SLOTS[j].pos.z]} ref={(g) => void (g && (groups.current[j] = g))}>
           <mesh ref={(m) => void (m && (poolMeshes.current[j] = m))} geometry={poolGeo} position={[0, 0.03, 1.2]} renderOrder={5}> {/* clear of the floor: mm offsets z-fight at 20 m */}
             <meshBasicMaterial ref={(m) => void (m && (pools.current[j] = m))} color={PAPER} alphaMap={poolTex} transparent opacity={0.75} depthWrite={false} />
           </mesh>
-          <mesh geometry={easelGeo} material={easelMats[j]} castShadow receiveShadow raycast={() => {}} />
+          <mesh geometry={easelGeo} material={easelMat} castShadow receiveShadow raycast={() => {}} />
           <primitive object={meshes[j]} />
           <Text font={sora} fontSize={nameSize(p.name)} letterSpacing={-0.01} anchorX="center" anchorY="middle"
             position={[0, 0.05, NAME_Z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={6}>
             {p.name}
-            <meshBasicMaterial ref={(m) => void (m && (names.current[j] = m))} color={INK} transparent depthWrite={false} />
+            <meshBasicMaterial color={INK} transparent depthWrite={false} />
           </Text>
         </group>
       ))}

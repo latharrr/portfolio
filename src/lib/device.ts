@@ -7,7 +7,7 @@ if (finePointer) narrow.addEventListener('change', () => location.reload())
 // shortcut: low tier = software/old-mobile renderer string, no GPU benchmark; upgrade to detect-gpu if real devices misclassify.
 // No core count: Brave randomises navigator.hardwareConcurrency (down to 2), which sent fast machines to the static page.
 const LOW_GPU = /swiftshader|llvmpipe|software|mali-[34]|adreno \(tm\) [2-4]\d\d|powervr sgx/i
-let renderer = ''
+export let renderer = ''
 const gpu = (() => {
   try {
     const g = document.createElement('canvas').getContext('webgl2')

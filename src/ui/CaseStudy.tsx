@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
-import { SHIPPED_COUNT, archive, catLine, complete, filled, media } from '../data/projects'
+import { CATEGORIES, SHIPPED_COUNT, archive, catLine, complete, filled, media, type Category } from '../data/projects'
 import { isMobile } from '../lib/device'
 import { closeCase, showCase } from '../lib/route'
 import { useStore } from '../store/useStore'
@@ -41,17 +41,21 @@ function List() {
     addEventListener('pointermove', move)
     return () => removeEventListener('pointermove', move)
   }, [])
+  const [cat, setCat] = useState<'ALL' | Category>('ALL')
   const open = (s: string) => (showCase(s), useStore.getState().setViewMode('slider'))
   return (
     <div className="case-list">
+      <div className="list-filter" role="group" aria-label="Filter projects">
+        {(['ALL', ...CATEGORIES] as const).map((c) => <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
+      </div>
       <table>
         <thead>
           <tr><th>#</th><th>Name</th><th>Category</th><th>Year</th><th>Stack</th><th>Links</th></tr>
         </thead>
         {[complete, archive].map((rows, a) => (
           <tbody key={a}>
-            {a > 0 && rows.length > 0 && <tr className="archive-h"><th colSpan={6}>ARCHIVE</th></tr>}
-            {rows.map((q, i) => (
+            {a > 0 && rows.some((q) => cat === 'ALL' || q.cats.includes(cat)) && <tr className="archive-h"><th colSpan={6}>ARCHIVE</th></tr>}
+            {rows.map((q, i) => (cat === 'ALL' || q.cats.includes(cat)) && (
               <tr key={q.slug} style={{ '--i': i + a * N } as React.CSSProperties} onPointerEnter={() => setHot(q.slug)} onPointerLeave={() => setHot(null)}>
                 <td>{pad(i + 1 + a * N)}</td>
                 <td>{a ? q.name : <button onClick={() => open(q.slug)}>{q.name}</button>}</td>

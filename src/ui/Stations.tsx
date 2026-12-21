@@ -5,9 +5,9 @@ import { EMAIL, LINE_LENGTH_M, WORK_TITLE, about, contact, expFocus, experience,
 import { useStore } from '../store/useStore'
 import { backToTop, scrollToStation } from '../lib/lenis'
 import { finePointer, isMobile } from '../lib/device'
-import { CATEGORIES, catLine, complete, media, posterSmall } from '../data/projects'
+import { catLine, complete, media, posterSmall } from '../data/projects'
 import { openCase } from '../lib/route'
-import { openList, workCount } from './WorkUI'
+import { WorkPill } from './WorkUI'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
 import { useScramble } from './Scramble'
 
@@ -178,13 +178,11 @@ function Experience({ on }: { on: boolean }) {
   )
 }
 
-// 05 WORK without the wall (lite page, and phones): a 2-column poster grid with the same filters; a poster opens the case.
+// 05 WORK without the wall (lite page, and phones): a 2-column poster grid; a poster opens the case.
 // On a phone over the 3D line it is a full-screen sheet whose list the WORK stretch of scroll moves through.
-const FILTERS = ['ALL', ...CATEGORIES] as const
 function WorkGrid({ on }: { on: boolean }) {
   const list = useRef<HTMLUListElement>(null)
   const bar = useRef<HTMLElement>(null)
-  const filter = useStore((s) => s.workFilter)
   const lite = useStore((s) => s.lite)
   useEffect(() => {
     if (lite) return void (list.current!.style.transform = '')
@@ -196,22 +194,16 @@ function WorkGrid({ on }: { on: boolean }) {
       bar.current!.style.transform = `scaleX(${k})`
     })
   }, [lite])
-  const shown = complete.filter((p) => filter === 'ALL' || (p.cats as string[]).includes(filter))
   return (
     <section id="work" className="station work-grid" data-on={on || undefined} aria-labelledby="work-h">
       <div className="wg-head">
         <Kicker i={4} />
         <h2 id="work-h">{WORK_TITLE}</h2>
-        <p className="wg-count">{workCount} · <button className="link" tabIndex={on ? 0 : -1} onClick={openList}>Full list →</button></p>
-        <div className="wg-filter" role="group" aria-label="Filter projects">
-          {FILTERS.map((f) => (
-            <button key={f} className="chip" aria-pressed={filter === f} tabIndex={on ? 0 : -1} onClick={() => useStore.setState({ workFilter: f })}>{f}</button>
-          ))}
-        </div>
+        <WorkPill on={on} />
       </div>
       <div className="wg-view">
         <ul ref={list} className="wg-list">
-          {shown.map((p) => (
+          {complete.map((p) => (
             <li key={p.slug}>
               <button className="poster" tabIndex={on ? 0 : -1} onClick={() => openCase(p.slug)}>
                 <img

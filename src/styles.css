@@ -110,7 +110,7 @@ a, button { color: inherit; text-decoration: none; -webkit-tap-highlight-color: 
 }
 .bar > .pill.name { justify-self: start; }
 .bar > button.pill { justify-self: end; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; }
-.bar-right { justify-self: end; display: flex; gap: 8px; }
+.bar-right { justify-self: end; display: flex; align-items: center; gap: 8px; }
 .bar-right .pill { font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
 
 .nav { position: relative; padding: 0 4px; gap: 0; cursor: default; }
@@ -131,6 +131,7 @@ a, button { color: inherit; text-decoration: none; -webkit-tap-highlight-color: 
   .bar-right .pill { width: 36px; padding: 0; justify-content: center; }
   .bar-right .roll { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+.bar-right .sound { width: 40px; height: 40px; padding: 0; justify-content: center; }
 .scr { display: inline-block; white-space: pre; overflow: hidden; }
 /* one outline round the three overlapping parts (a per-part inset ring drew the right cap's circle inside the body) */
 .nav-pills { position: absolute; inset: 0; filter: drop-shadow(0 0 0.5px rgb(20 20 26 / 0.4)); } /* reads on WORK yellow */
@@ -330,27 +331,15 @@ html.no-webgl .tags { margin-bottom: 16px; }
 .detail { width: min(380px, 28vw); }
 
 /* ---------- 7.1 WORK wall chrome ---------- */
-.work-filter {
-  position: fixed; z-index: 6; top: calc(var(--gutter) + 44px); left: var(--gutter); display: flex; flex-wrap: wrap; gap: 8px;
-  opacity: 0; pointer-events: none; transition: opacity 0.5s;
+/* the one WORK pill: bottom centre, level with the footer row (44 px tall for thumbs) */
+.work-pill { height: 44px; padding: 0 20px; font: 500 12px/1 var(--mono); letter-spacing: 0.08em; }
+.work-pill:is(:hover, :focus-visible) { border-color: var(--ink); }
+.work-pill:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@media (min-width: 768px) {
+  html:not(.no-webgl) .work-pill { position: fixed; z-index: 6; left: 50%; bottom: calc(var(--gutter) - 4px); translate: -50% 0; opacity: 0; pointer-events: none; transition: opacity 0.5s; }
+  html:not(.no-webgl) .work-pill[data-on] { opacity: 1; pointer-events: auto; }
 }
-.work-filter[data-on] { opacity: 1; pointer-events: auto; }
-.work-filter .chip { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: var(--glass); }
-.work-filter .chip:not([aria-selected='true']) { color: var(--fg); }
-.work-filter .chip[aria-selected='true'] { background: var(--fg); }
-.work-filter .chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-.work-head {
-  position: fixed; z-index: 6; top: calc(var(--gutter) + 44px); right: 64px; display: flex; align-items: center; gap: 14px;
-  opacity: 0; pointer-events: none; transition: opacity 0.5s;
-}
-.work-head[data-on] { opacity: 1; pointer-events: auto; }
-.work-head p {
-  margin: 0; padding: 9px 12px; border-radius: 999px; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
-  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: var(--glass); color: var(--fg); /* readable over the posters */
-}
-.work-head .chip { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: var(--glass); color: var(--fg); }
-/* chips (~530 px) + count row (~370 px) only share a line from ~1100 px */
-@media (min-width: 768px) and (max-width: 1099px) { .work-head { top: calc(var(--gutter) + 88px); } }
+@media (min-width: 768px) and (max-width: 899px) { html:not(.no-webgl) .work-pill { bottom: calc(var(--gutter) + 48px); } } /* would touch the footer pill */
 .tile-label {
   position: fixed; z-index: 6; top: 0; left: 0; margin: 0; opacity: 0; pointer-events: none; white-space: pre; overflow: hidden; text-overflow: ellipsis;
   padding: 6px 8px; border-radius: 4px; background: rgb(247 245 240 / 0.85); color: var(--ink); font: 500 11px/1.5 var(--mono); letter-spacing: 0.08em;
@@ -365,10 +354,6 @@ html.no-webgl .tags { margin-bottom: 16px; }
 @media (min-width: 768px) {
   .foot > .hint { position: absolute; left: 50%; bottom: calc(100% + 14px); translate: -50% 0; }
   .hero-copy { bottom: calc(var(--gutter) + 60px) !important; }
-}
-@media (max-width: 767px) {
-  .work-filter { top: calc(var(--gutter) + 40px); right: var(--gutter); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }
-  .work-filter .chip { flex: none; height: 30px; padding: 0 11px; font-size: 10px; }
 }
 
 /* ---------- 7.2 case study viewer ---------- */
@@ -439,6 +424,9 @@ html.no-webgl .device { transition: none; }
 .pager span { padding: 0 10px; font-variant-numeric: tabular-nums; opacity: 0.6; }
 
 .case-list { position: absolute; inset: 80px 0 0; overflow: auto; padding: 0 var(--gutter) 60px; }
+.list-filter { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 24px; }
+.case .list-filter .chip, .list-filter .chip { height: 32px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; }
+.case .list-filter .chip[aria-pressed='true'], .list-filter .chip[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .case-list table { width: 100%; border-collapse: collapse; font: 500 12px/1.3 var(--mono); letter-spacing: 0.08em; }
 .case-list th { text-align: left; font-size: 10px; letter-spacing: 0.08em; opacity: 0.45; font-weight: 500; padding: 0 12px 12px 0; text-transform: uppercase; }
 .case-list td { padding: 16px 12px 16px 0; border-top: 1px solid var(--line); vertical-align: top; animation: row 0.6s calc(var(--i) * 40ms) var(--expo) both; }
@@ -530,23 +518,9 @@ html.no-webgl .device { transition: none; }
   .cta { display: flex; width: 100%; justify-content: center; height: 56px; margin: 8px 0 16px; }
 }
 
-/* 8.2 sound pill: 3-bar equalizer on, flat line off */
-.eq { display: inline-flex; align-items: center; gap: 2px; width: 14px; height: 12px; }
-.eq i { width: 2px; height: 12px; border-radius: 1px; background: currentColor; transform: scaleY(0.12); transition: transform 0.3s var(--expo); }
-.eq[data-on] i { animation: eq 0.9s ease-in-out infinite alternate; }
-.eq[data-on] i:nth-child(2) { animation-duration: 0.62s; animation-delay: -0.3s; }
-.eq[data-on] i:nth-child(3) { animation-duration: 0.77s; animation-delay: -0.5s; }
-.eq:not([data-on]) { gap: 0; }
-.eq:not([data-on]) i { width: 4.67px; border-radius: 0; }
-@keyframes eq { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
-@media (prefers-reduced-motion: reduce) { .eq[data-on] i { animation: none; transform: scaleY(0.7); } }
 
 /* ---------- 8.3 WORK poster grid (lite page + phones) ---------- */
 .wg-head h2 { margin: 0 0 14px; }
-.wg-count { margin: 0 0 14px; font: 500 11px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
-.wg-count .link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
-.wg-filter { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
-.wg-filter .chip[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .wg-list { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .poster { display: block; width: 100%; padding: 0; border: 0; background: var(--paper); border-radius: 10px; overflow: hidden; text-align: left; color: var(--ink); cursor: pointer; position: relative; }
 .poster img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; transition: transform 0.6s var(--expo); }

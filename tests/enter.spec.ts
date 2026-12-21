@@ -10,7 +10,7 @@ test('nobody touches anything: the gate opens by itself, sound stays off, the pa
   await page.goto('/')
   await expect(page.locator('.boot-enter')).toBeFocused()
   await inside(page)
-  await expect(page.locator('.pill[aria-pressed]')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.sound')).toHaveAttribute('aria-label', 'Sound off')
   expect(await page.evaluate(() => document.querySelectorAll('[inert]').length)).toBe(0) // shell usable again
 })
 
@@ -94,4 +94,22 @@ test('case viewer: one flick, momentum included, turns one project', async ({ pa
   expect(new URL(page.url()).pathname).toBe('/work/spraykart')
   await page.mouse.wheel(0, 120) // a second gesture still works
   await expect(page).toHaveURL(/\/work\/lputv$/)
+})
+
+// The sharper tier must never reach a visitor on the standard one: 1.5× pixels at most and no 2048 px boards.
+test('?quality=low keeps the standard tier; Work has one pill and its filters live in the list', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 })).newPage()
+  const big: string[] = []
+  page.on('request', (r) => void (r.url().includes('poster-2048') && big.push(r.url())))
+  await page.goto('/?quality=low')
+  await inside(page)
+  await page.keyboard.press('5')
+  await expect(page.locator('.work-pill')).toHaveCSS('opacity', '1', { timeout: 10_000 })
+  await page.waitForTimeout(1500)
+  expect(await page.evaluate(() => { const c = document.querySelector('canvas')!; return c.width / c.clientWidth })).toBeCloseTo(1.5, 1)
+  expect(big).toEqual([])
+  await page.locator('.work-pill').click()
+  const rows = page.locator('.case-list tbody tr:has(td + td)'), all = await rows.count()
+  await page.locator('.list-filter .chip', { hasText: '3D' }).click()
+  expect(await rows.count()).toBeLessThan(all)
 })

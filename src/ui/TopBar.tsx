@@ -63,14 +63,13 @@ function useActivePill(active: number) {
   return { links, parts }
 }
 
-// 3-bar equalizer when on, a flat line when off
-function Eq({ on }: { on: boolean }) {
-  return (
-    <span className="eq" data-on={on || undefined} aria-hidden>
-      <i /><i /><i />
-    </span>
-  )
-}
+// speaker: waves when on, a cross when off
+const Speaker = ({ on }: { on: boolean }) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M2 6v4h2.5L8 13V3L4.5 6z" fill="currentColor" />
+    <path d={on ? 'M10.5 6a3 3 0 0 1 0 4M12.5 4a6 6 0 0 1 0 8' : 'M11 6.2l3.6 3.6M14.6 6.2L11 9.8'} />
+  </svg>
+)
 
 function Mark() {
   return (
@@ -155,9 +154,8 @@ export function TopBar() {
       )}
       {!isMobile && (
         <div className="bar-right">
-          <button className="pill" aria-pressed={sound} onClick={toggleSound} title={sound ? chrome.soundOn : chrome.soundOff}>
-            <Eq on={sound} />
-            <span className="roll"><span>{sound ? chrome.soundOn : chrome.soundOff}</span></span>
+          <button className="pill sound" aria-label={sound ? chrome.soundOn : chrome.soundOff} onClick={toggleSound} title={sound ? chrome.soundOn : chrome.soundOff}>
+            <Speaker on={sound} />
           </button>
           <a className="pill status" href="#contact" onClick={hire} title={chrome.status}>
             <i className="dot" aria-hidden />
