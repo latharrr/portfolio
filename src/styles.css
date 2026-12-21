@@ -316,6 +316,7 @@ html:not(.no-webgl) .vh { position: absolute; width: 1px; height: 1px; overflow:
 }
 /* no WebGL: a plain page */
 html.no-webgl main, html.no-webgl .meter, html.no-webgl .meter-h, html.no-webgl .foot .hint { display: none; }
+html.no-webgl .hero-copy::before { display: none; } /* no 3D floor to cover, and it widened the page on phones */
 html.no-webgl .hero-copy { position: relative !important; inset: auto !important; padding: 140px var(--gutter) 40px; color: var(--fg); } /* --room-fg is paper: the 3D sits behind it */
 .play-3d { margin-top: 24px; padding: 12px 18px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font: 500 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; pointer-events: auto; transition: background 0.2s, color 0.2s; }
 .play-3d:hover, .play-3d:focus-visible { background: var(--fg); color: var(--bg); }
