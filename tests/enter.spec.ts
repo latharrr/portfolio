@@ -79,3 +79,19 @@ test('scrolling back up from CONTACT, one slow notch at a time, returns to WORK'
   }
   await expect(page).toHaveTitle(/^Work/)
 })
+
+// The wheel lock used to reset on every slide, so one trackpad flick ran through several projects.
+test('case viewer: one flick, momentum included, turns one project', async ({ page }) => {
+  await page.goto('/work/gapl')
+  await expect(page.getByRole('dialog', { name: 'Gapl' })).toBeVisible({ timeout: 45_000 })
+  await page.waitForTimeout(1000)
+  await page.mouse.move(800, 400)
+  for (let k = 0; k < 90; k++) {
+    await page.mouse.wheel(0, 120 * Math.exp(-k / 25) + 1)
+    await page.waitForTimeout(16)
+  }
+  await page.waitForTimeout(500)
+  expect(new URL(page.url()).pathname).toBe('/work/spraykart')
+  await page.mouse.wheel(0, 120) // a second gesture still works
+  await expect(page).toHaveURL(/\/work\/lputv$/)
+})
