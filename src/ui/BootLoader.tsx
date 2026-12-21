@@ -13,11 +13,13 @@ import { ROOMS, hex } from '../styles/palette'
 
 const SWATCH = ROOMS.map((r) => hex(r.room)) // the six rooms, in walking order: doubles as the palette preview
 
-const TYPE_MS = 28
-const LINE_MS = 180
+const TYPE_MS = 14
+const LINE_MS = 120
 const MIN_MS = 600
-const SHORT_MS = 300 // return visit in the same tab: no typing, ENTER straight away
-const STALL_MS = 8000 // past this, a 3D asset that never settles (blocked, hung, slow link) no longer holds the visitor at the door
+const AUTO_MS = 1200 // the gate opens by itself from here, once the 3D is ready; any scroll, tap or key opens it sooner
+const SHORT_MS = 300 // return visit in the same tab: no typing
+const CAP_MS = 4000 // past this, unfinished 3D assets no longer hold the gate
+const STALL_MS = 8000 // no canvas at all by now: the plain page
 const HARD_MS = 12000 // past this the loader gives up on the 3D entirely: the plain page takes over (no frames needed) 
 const TYPED_MS = boot.prompt.length * TYPE_MS
 
@@ -52,9 +54,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   const [el, setEl] = useState(0)
   const [pct, setPct] = useState(0)
   // a /work/:slug link keeps the Enter gate too: its Enter must enter, not land on the case's close button (route.ts opens the case after)
-  const [skip, setSkip] = useState(short)
-  const [wantsIn, setWantsIn] = useState(false) // Enter pressed early: go in when ready. An early click or scroll only skips the typing, so ENTER always shows
-  const skipRef = useRef(short)
+  const wantsIn = useRef(false) // a gesture before the canvas exists: go in the moment it does
   const shownRef = useRef(0) // the same number the bar draws, for the hard deadline below
   const leavingRef = useRef(false)
   const root = useRef<HTMLDivElement>(null)
@@ -62,35 +62,32 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   const enterBtn = useRef<HTMLButtonElement>(null)
 
   const name = useScramble(boot.name, short || reduced ? 'static' : 'in')
-  const typed = skip ? boot.prompt.length : Math.min(boot.prompt.length, Math.floor(el / TYPE_MS))
-  const lines = skip ? boot.log.length : el < TYPED_MS ? 0 : Math.min(boot.log.length, Math.floor((el - TYPED_MS) / LINE_MS) + 1)
-  const ready = pct >= 100 && lines === boot.log.length
+  const typed = short ? boot.prompt.length : Math.min(boot.prompt.length, Math.floor(el / TYPE_MS))
+  const lines = short ? boot.log.length : el < TYPED_MS ? 0 : Math.min(boot.log.length, Math.floor((el - TYPED_MS) / LINE_MS) + 1)
 
   // Bar follows real loading (drei useProgress via the store + canvas mounted), capped so it never beats the minimum time, lerped.
   useEffect(() => {
     const t0 = performance.now()
     let shown = 0
-    let stalled = false
     const tick = () => {
       const now = performance.now() - t0
       const { sceneReady, loading, loadProgress } = useStore.getState()
-      if (!stalled && now > STALL_MS && (!sceneReady || loading)) {
-        stalled = true
-        console.warn(`[boot] 3D still loading after ${STALL_MS / 1000} s: ${sceneReady ? 'entering without the missing assets' : 'no canvas, switching to the static page'}`)
-        if (!sceneReady) useStore.setState({ lite: true }) // the scene never came up: App drops the loader for the plain page
+      if (!sceneReady && now > STALL_MS) {
+        console.warn(`[boot] no canvas after ${STALL_MS / 1000} s: switching to the static page`)
+        useStore.setState({ lite: true }) // App drops the loader for the plain page
       }
-      const target = sceneReady && (!loading || stalled) ? 100 : Math.min(loadProgress, 99)
-      const min = skipRef.current && !short ? 0 : short ? SHORT_MS : MIN_MS
-      const cap = min ? Math.min(target, (now / min) * 100) : target
+      const target = sceneReady && (!loading || now > CAP_MS) ? 100 : Math.min(loadProgress, 99)
+      const cap = Math.min(target, (now / (short ? SHORT_MS : MIN_MS)) * 100)
       shown += (cap - shown) * 0.18
       if (cap - shown < 0.5) shown = cap
       shownRef.current = shown
       setPct(shown)
       setEl(now)
+      if (sceneReady && (wantsIn.current || (shown >= 100 && now >= (short ? SHORT_MS : AUTO_MS)))) dismiss(false)
     }
     gsap.ticker.add(tick)
     return () => gsap.ticker.remove(tick)
-  }, [short])
+  }, [short]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Hard deadline, in the loader and not in the 3D: no frames, no WebGL, nothing to wait for. A throttled tab, a
   // driver that never finishes, a stalled asset that the 8 s guard cannot see: after HARD_MS of visible time the
@@ -114,9 +111,8 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   const dismiss = (gesture: boolean) => {
     if (leavingRef.current) return
     leavingRef.current = true
-    if (gesture) primeAudio()
+    if (gesture) (primeAudio(), track('enter_clicked'))
     markSeen()
-    track('enter_clicked')
     const enter = () => useStore.setState({ entered: true })
     const tl = gsap.timeline({ onComplete: () => (enterSite(), onDone()) })
     if (reduced) {
@@ -127,7 +123,7 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
       tl.call(enter, [], 0)
     } else {
       // One shot: the name lifts off letter by letter, the background wipes up after it, and the "?" dissolves in.
-      tl.to(root.current!.querySelectorAll('.boot-enter, .boot-hint, .boot-term, .boot-clock, .boot-swatch'), { opacity: 0, duration: 0.25 }, 0)
+      tl.to(root.current!.querySelectorAll('.boot-enter, .boot-term, .boot-clock, .boot-swatch'), { opacity: 0, duration: 0.25 }, 0)
       tl.to(root.current!.querySelectorAll('.boot-name .cell'), { yPercent: -70, opacity: 0, duration: 0.45, ease: 'power2.in', stagger: 0.018 }, 0)
       tl.to(bg.current, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.7, ease: 'expo.inOut' }, 0.3)
       tl.to(stage.current, { opacity: 1, scale: 1, duration: 0.8, ease: 'expo.out' }, 0.4)
@@ -136,17 +132,8 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
     }
   }
 
-  const fastForward = () => {
-    if (skipRef.current) return
-    primeAudio()
-    skipRef.current = true
-    setSkip(true)
-  }
-
-  useEffect(() => {
-    if (ready && wantsIn) dismiss(false)
-    else if (ready) (enterBtn.current?.focus({ preventScroll: true }), window.focus())
-  }, [ready, wantsIn]) // eslint-disable-line react-hooks/exhaustive-deps
+  // a scroll is not a gesture that can unlock audio; a click, tap or key is
+  const go = (gesture: boolean) => (useStore.getState().sceneReady ? dismiss(gesture) : void (wantsIn.current = true))
 
   // The app behind the loader is inert until the loader unmounts, so the dialog is the only focusable region
   // (otherwise the hidden name link took focus and swallowed Enter). Focus ENTER on mount and pull it back if it strays.
@@ -172,16 +159,13 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   }, [])
 
   onBootKey = (e: KeyboardEvent) => {
-    if (leavingRef.current) return
-    if (e.key === 'Escape' && !ready) fastForward()
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault() // handled here; no second activation from the focused button
-      ready ? dismiss(true) : (fastForward(), setWantsIn(true))
-    }
+    if (leavingRef.current || !['Enter', ' ', 'ArrowDown', 'PageDown', 'Escape'].includes(e.key)) return
+    e.preventDefault() // handled here; no second activation from the focused button
+    go(true)
   }
   useEffect(() => () => void (onBootKey = null), [])
 
-  const shown = ready ? 100 : Math.min(99, Math.floor(pct)) // 100% only once ENTER is up
+  const shown = Math.floor(pct)
   const filled = Math.floor(shown / 10)
   const bar = `[${'█'.repeat(filled)}${'░'.repeat(10 - filled)}] ${String(shown).padStart(3, '0')}%`
 
@@ -192,10 +176,9 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
       role="dialog"
       aria-modal="true"
       aria-label="Loading portfolio"
-      onClick={() => (ready ? dismiss(true) : fastForward())}
-      // scrolling on the loader means "let me in", same as a click (not a gesture that can unlock audio)
-      onWheel={() => (ready ? dismiss(false) : fastForward())}
-      onTouchMove={() => (ready ? dismiss(false) : fastForward())}
+      onClick={() => go(true)} // ENTER included: its click bubbles here
+      onWheel={() => go(false)}
+      onTouchMove={() => go(false)}
     >
       <div ref={bg} className="boot-bg" />
       <Clock />
@@ -215,18 +198,9 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
             <i key={c} style={{ background: c, transform: `scaleX(${Math.min(1, Math.max(0, ((pct - (i * 100) / 6) * 6) / 100))})` }} />
           ))}
         </span>
-        <button
-          ref={enterBtn}
-          className="boot-enter"
-          data-cursor="ENTER"
-          style={ready ? undefined : { opacity: 0, pointerEvents: 'none' }}
-          onClick={(e) => (e.stopPropagation(), ready ? dismiss(true) : fastForward())}
-        >
+        <button ref={enterBtn} className="boot-enter" data-cursor="ENTER">
           <span className="roll"><span>{boot.enter}</span></span>
         </button>
-        <span className="boot-hint" style={{ visibility: ready ? 'visible' : 'hidden' }}>
-          {boot.hint}
-        </span>
       </div>
       <div className="boot-term">
         <p>
