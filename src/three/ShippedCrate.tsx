@@ -36,10 +36,10 @@ const stampFrame = (() => {
 })()
 // ✓ outline: a fatter white tube drawn back-faces only, so a thin rim shows round the cobalt mark
 const tickRim = new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(0.84), side: THREE.BackSide, transparent: true, opacity: 0 })
-// Glow kept to ≤ 1.5× white (half the old 3×), so with the finale bloom threshold (Effects.tsx) it never clips.
-const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(), toneMapped: false }) // room colour ×1.5, per frame
+// Glow kept to ≤ 1.35× white (half the old 3×), so with the finale bloom threshold (Effects.tsx) it never clips.
+const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(), toneMapped: false }) // room colour ×1.35, per frame
 // cobalt self-light keeps the mark cobalt under the golden-hour key and the warm spill (lit alone it reads brown)
-const tick = new THREE.MeshStandardMaterial({ color: '#05070d', emissive: hex(COBALT), emissiveIntensity: 1.4, roughness: 0.5, transparent: true, opacity: 0 })
+const tick = new THREE.MeshStandardMaterial({ color: '#05070d', emissive: hex(COBALT), emissiveIntensity: 1.26, roughness: 0.5, transparent: true, opacity: 0 })
 
 // Light shaft rising out of the gap: bright at the lid, gone at the top, soft where seen edge-on.
 const spill = new THREE.ShaderMaterial({
@@ -153,7 +153,7 @@ export function ShippedCrate() {
     if (tl.progress() > 0) sparks.uniforms.uTime.value += dt
     const room = lin(roomAt(rig.t).room) // golden hour: coral → gold toward the end
     spill.uniforms.uColor.value.setRGB(...room)
-    warm.color.setRGB(...room).multiplyScalar(1.5)
+    warm.color.setRGB(...room).multiplyScalar(1.35)
     l0.current.color.setRGB(...room)
     // soft pulse once settled
     check.current!.scale.setScalar(tl.progress() >= 1 && !reduced ? 1 + Math.sin(performance.now() / 420) * 0.06 : 1)

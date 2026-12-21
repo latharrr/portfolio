@@ -19,7 +19,7 @@ const paper = new THREE.Color(PAPER)
 const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 export const panel = (l: LCH, out = new THREE.Color()) => {
   const c = lin(l)
-  return out.setRGB(...c).multiplyScalar(Math.max(2.4, 1.1 / lum(c)))
+  return out.setRGB(...c).multiplyScalar(Math.max(2.16, 1 / lum(c)))
 }
 
 // One portal per 8 m, plus one exactly on every station start. The middle corridor (p 0.15–0.45) breaks the grid with a
@@ -153,7 +153,7 @@ function Flood() {
       const d = a.m - m
       L.position.copy(a.at)
       L.color.copy(a.c)
-      L.intensity = 60 * ss(d, -6, -1) * (1 - ss(d, 10, 18)) * (inHall(a.u) ? 3 : 1)
+      L.intensity = 54 * ss(d, -6, -1) * (1 - ss(d, 10, 18)) * (inHall(a.u) ? 3 : 1)
     })
   })
   return Array.from({ length: FLOOD }, (_, k) => (
@@ -164,7 +164,7 @@ const ss = THREE.MathUtils.smoothstep
 
 // a little self-light in the DEEP colour (instance/vertex colour): L≈0.35 albedos under the room light otherwise crush to black
 export const finGlow = (sh: THREE.WebGLProgramParametersWithUniforms) => {
-  sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * 3.5;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * 3.15;')
 }
 // Krupowies-style rhythm: matte white wall panels (MID under the room light) with thin DEEP fins every metre between portals.
 const FIN_STEP = 1

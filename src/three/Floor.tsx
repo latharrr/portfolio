@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { MeshReflectorMaterial, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
-import { PAPER, deepOwn, lin } from '../styles/palette'
+import { PAPER, deepOwn, lin, soft } from '../styles/palette'
 import { useFrame } from '@react-three/fiber'
 import { LINE_LENGTH_M } from '../data/content'
 import { CRATE, lineAt, rig } from './CameraRig'
@@ -76,7 +76,7 @@ const runnerMat = new THREE.ShaderMaterial({
 })
 // unlit: under the orange light a lit DEEP pad goes red, and the low sun's long crate shadow turns it black; the crate brings its own contact shadow
 const padMat = new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2 })
-padMat.color.setRGB(...lin([0.56, 0.12, 48])) // shortcut: unlit EMBER (L 0.36) grades to black under AgX, so the pad is lifted to read as warm brown
+padMat.color.setRGB(...lin(soft([0.56, 0.12, 48]))) // shortcut: unlit EMBER (L 0.36) grades to black under AgX, so the pad is lifted to read as warm brown
 
 // Matte paper-white concrete: it takes the room's light, with a low blurred sheen so colour pools softly, tile seams, the concrete normal/roughness maps. Takes the sun's shadows.
 export function Floor({ low }: { low: boolean }) {

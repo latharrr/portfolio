@@ -1,12 +1,12 @@
 import { useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { PAPER, lightOf, lin, lch, mix, roomAt } from '../styles/palette'
+import { PAPER, lightOf, lin, lch, mix, roomAt, soft } from '../styles/palette'
 import { END_DIR, rig } from './CameraRig'
 import { walk } from '../lib/lenis'
 
 // 8.7 golden hour for SHIPPED: coral horizon → gold → pale peach overhead, a low sun behind the crate.
-const CORAL = lch('#FF7A59'), GOLD = lch('#FFB547'), PEACH = lch('#FFE3CC')
+const CORAL = soft(lch('#FF7A59')), GOLD = soft(lch('#FFB547')), PEACH = soft(lch('#FFE3CC'))
 const SUN_DIR = END_DIR.clone().setY(0.07).normalize()
 
 // Painted dome at the far plane (xyww) around the camera. LIGHT at the horizon (a near-white glow tinted toward the

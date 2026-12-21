@@ -68,19 +68,27 @@ const PAPER_L = lch(PAPER), INK_L = lch(INK)
 // Ink or Paper on a background: whichever has the higher WCAG ratio
 export const textOn = (bg: LCH) => (contrast(lin(INK_L), lin(bg)) >= contrast(lin(PAPER_L), lin(bg)) ? INK : PAPER)
 
+// Every colour of the 3D world goes through this: HSL saturation × SAT, hue and lightness untouched (in HSL that is a pull
+// toward the mid-grey of the same lightness). The cream UI panels are neutrals above and never pass here.
+const SAT = 0.82
+export const soft = (c: LCH): LCH => {
+  const v = lin(c).map(enc), g = (Math.max(...v) + Math.min(...v)) / 2
+  return lch('#' + v.map((x) => Math.round((g + (x - g) * SAT) * 255).toString(16).padStart(2, '0')).join(''))
+}
+
 // ---------- rooms: same lightness/chroma family, the hue walks the wheel along the path ----------
-export const COBALT: LCH = [0.55, 0.25, 264]
-export const SUN: LCH = [0.88, 0.17, 95]
-const SUN_LIGHT: LCH = [0.82, 0.19, 90] // 8.7: WORK's lights, deeper than the Sun swatch
-const OCHRE: LCH = [0.45, 0.12, 75] // WORK's DEEP: warm ochre-brown walls
-const EMBER: LCH = [0.36, 0.1, 45] // SHIPPED's DEEP: warm brown-orange
-export const TANGERINE: LCH = [0.7, 0.2, 45]
-export const MAGENTA: LCH = [0.63, 0.26, 355]
-export const VIOLET: LCH = [0.55, 0.25, 295]
-export const CORAL: LCH = [0.72, 0.18, 35]
-export const GOLD: LCH = [0.82, 0.16, 75]
-export const LIME = lch('#C6FF3D')
-export const PEACH = lch('#FFB38A')
+export const COBALT = soft([0.55, 0.25, 264])
+export const SUN = soft([0.88, 0.17, 95])
+const SUN_LIGHT = soft([0.82, 0.19, 90]) // 8.7: WORK's lights, deeper than the Sun swatch
+const OCHRE = soft([0.45, 0.12, 75]) // WORK's DEEP: warm ochre-brown walls
+const EMBER = soft([0.36, 0.1, 45]) // SHIPPED's DEEP: warm brown-orange
+export const TANGERINE = soft([0.7, 0.2, 45])
+export const MAGENTA = soft([0.63, 0.26, 355])
+export const VIOLET = soft([0.55, 0.25, 295])
+export const CORAL = soft([0.72, 0.18, 35])
+export const GOLD = soft([0.82, 0.16, 75])
+export const LIME = soft(lch('#C6FF3D'))
+export const PEACH = soft(lch('#FFB38A'))
 
 // Indexed like data/content.ts stations. key = the colour of the 3D key light (the accent, except WORK's Ink accent,
 // which as a light would be darkness: there the key is Paper). ev = exposure in stops (WORK's yellow would clip).
@@ -128,7 +136,7 @@ export const roomOwn = (u: number) => own(Math.max(0, S.findLastIndex((s) => u >
 // 8.7 values: DEEP = the room hue at L 0.34 (fins, columns, floor runner), LIGHT = near-white tinted toward a hue (the opening ahead).
 export const deepOwn = (u: number): LCH => {
   const i = Math.max(0, S.findLastIndex((s) => u >= s)), r = ROOMS[i]
-  return r.deep ?? [0.34, Math.min(r.room[1], 0.16), r.room[2]]
+  return r.deep ?? [0.34, Math.min(r.room[1], 0.16 * SAT), r.room[2]]
 }
 export const lightOf = (c: LCH): LCH => [0.95, Math.min(c[1], 0.05), c[2]]
 

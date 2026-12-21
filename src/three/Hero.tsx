@@ -28,7 +28,7 @@ const NOISE = /* glsl */ `
 
 // Solid matte Paper "?" with a noise-threshold dissolve and a thin sun-yellow fresnel rim patched in.
 const uDissolve = { value: 1 }
-const uRim = { value: new THREE.Color(hex(SUN)).multiplyScalar(1.6) }
+const uRim = { value: new THREE.Color(hex(SUN)).multiplyScalar(1.44) }
 function dissolvable(m: THREE.Material | null) {
   if (!m || m.userData.dz) return
   const base = m.onBeforeCompile.bind(m)
