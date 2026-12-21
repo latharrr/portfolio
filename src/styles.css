@@ -222,7 +222,7 @@ html.has-cursor :is(input, textarea, select, [contenteditable]) { cursor: auto !
 @media (max-width: 767px) {
   :root { --gutter: 16px; }
   .bar { grid-template-columns: 1fr auto; }
-  .foot { bottom: calc(var(--gutter) + 4px); }
+  .foot { bottom: 12px; }
   .hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -249,8 +249,8 @@ html.has-cursor :is(input, textarea, select, [contenteditable]) { cursor: auto !
 .station .body { font: 400 16px/1.6 var(--body); opacity: 0.8; max-width: 46ch; }
 .stats { list-style: none; padding: 24px 0 0; margin: 24px 0 24px !important; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .stats b { display: block; font: 600 32px/1 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.stats li > span { display: block; margin-top: 8px; font: 500 11px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; }
-.worked, .hint-line { font: 500 11px/1.6 var(--mono); letter-spacing: 0.08em; opacity: 0.6; }
+.stats li > span { display: block; margin-top: 8px; font: 500 11px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.72; }
+.worked, .hint-line { font: 500 11px/1.6 var(--mono); letter-spacing: 0.08em; opacity: 0.72; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 .chip {
   height: 32px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass);
@@ -269,7 +269,7 @@ html.has-cursor :is(input, textarea, select, [contenteditable]) { cursor: auto !
 .tags button { padding: 6px 10px; border: 0; background: none; color: inherit; cursor: pointer; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; }
 .exp ol { list-style: none; padding: 0; }
 .exp h3 { margin: 0 0 8px; font: 700 24px/1.1 var(--display); letter-spacing: -0.03em; }
-.exp .meta { font: 500 11px/1.5 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; margin-bottom: 10px !important; }
+.exp .meta { font: 500 11px/1.5 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.72; margin-bottom: 10px !important; }
 .exp a { display: inline-block; margin-top: 10px; font: 500 12px/1 var(--mono); color: var(--ink); }
 .tip {
   position: fixed; z-index: 8; left: 0; top: 0; pointer-events: none; padding: 8px 12px; border-radius: 10px;
@@ -318,7 +318,6 @@ html.no-webgl .hero-copy { position: relative !important; inset: auto !important
 .play-3d:hover, .play-3d:focus-visible { background: var(--fg); color: var(--bg); }
 html.no-webgl .stations { position: relative; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 0 var(--gutter) 120px; }
 html.no-webgl .sheet { display: block; position: static; max-height: none; }
-@media (max-width: 767px) { html.no-webgl .foot { left: 0; right: 0; bottom: 0; padding: 12px var(--gutter); color: var(--fg); background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line); } }
 html.no-webgl :is(.panel, .sheet) { position: static; translate: none; width: auto; max-width: 720px; opacity: 1 !important; filter: none !important; clip-path: none !important; pointer-events: auto !important; }
 html.no-webgl .panel + .panel { margin-top: 16px; }
 html.no-webgl .exp li + li { margin-top: 22px; }
@@ -354,11 +353,12 @@ html.no-webgl .tags { margin-bottom: 16px; }
 }
 .tile-label::first-line { font: 700 14px/1.4 var(--display); letter-spacing: -0.03em; }
 /* one row of pills like the top bar, the same in every section (no blur: boards slide behind it, it would cost a frame on weak GPUs) */
+.foot > .foot-right {
+  display: flex; align-items: center; height: 36px; padding: 0 14px; box-sizing: border-box; opacity: 1;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--glass); color: var(--fg);
+}
+@media (max-width: 767px) { .foot > .foot-right { height: 28px; } } /* 6 px clear of the panel above */
 @media (min-width: 768px) {
-  .foot > .foot-right {
-    display: flex; align-items: center; height: 36px; padding: 0 14px; box-sizing: border-box; opacity: 1;
-    border: 1px solid var(--line); border-radius: 999px; background: var(--glass); color: var(--fg);
-  }
   .foot > .hint { position: absolute; left: 50%; bottom: calc(100% + 14px); translate: -50% 0; }
   .hero-copy { bottom: calc(var(--gutter) + 60px) !important; }
 }
@@ -498,7 +498,7 @@ html.no-webgl .tags { margin-bottom: 16px; }
 .roll > span { display: block; text-shadow: 0 1.2em currentColor; transition: translate 0.5s var(--expo); }
 :is(a, button):is(:hover, :focus-visible) > .roll > span { translate: 0 -1.2em; }
 @media (prefers-reduced-motion: reduce) { .roll > span { transition: none; } }
-.contact .note { margin-top: 16px !important; font: 500 11px/1.6 var(--mono); letter-spacing: 0.08em; opacity: 0.6; }
+.contact .note { margin-top: 16px !important; font: 500 11px/1.6 var(--mono); letter-spacing: 0.08em; opacity: 0.72; }
 .toast {
   position: fixed; z-index: 9; left: 50%; bottom: calc(var(--gutter) + 64px); translate: -50% 12px; margin: 0; padding: 10px 16px;
   border-radius: 999px; background: var(--ink); color: #fff; font: 600 12px/1 var(--mono); letter-spacing: 0.08em;
@@ -510,7 +510,7 @@ html.no-webgl .tags { margin-bottom: 16px; }
   opacity: 0; visibility: hidden; translate: 0 12px; transition: opacity 0.5s 0.1s, translate 0.7s 0.1s var(--expo), visibility 0s 0.6s;
 }
 .end[data-on] { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0.1s, 0.1s, 0s; }
-.end-line { margin: 0; white-space: nowrap; font: 800 clamp(26px, 4.2vw, 56px)/1 var(--display); letter-spacing: -0.03em; color: var(--ink); }
+.end-line { margin: 0; white-space: nowrap; font: 800 max(min(6.4vw, 26px), min(4.2vw, 56px))/1 var(--display); letter-spacing: -0.03em; color: var(--ink); }
 .end-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 16px; }
 .end[data-on] .end-cta > * { pointer-events: auto; }
 .end .cta { width: auto; height: 48px; margin: 0; padding: 0 24px; font-size: 16px; }
