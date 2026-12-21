@@ -350,7 +350,7 @@ export function StackTags() {
     n = 0
   })
 
-  const over = (e: ThreeEvent<PointerEvent>, i: number) => {
+  const over = (e: ThreeEvent<MouseEvent>, i: number) => {
     if (state[i].o < 0.5 || !root.current.visible) return // a dim tag lets the pointer through to a lit one behind
     e.stopPropagation()
     useStore.setState({ tip: { text: `used in: ${TAGS[i].usedIn.join(' · ')}`, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }, cursor: 'USED IN' })
@@ -361,7 +361,7 @@ export function StackTags() {
     <group ref={root}>
       {TAGS.map((t, i) => (
         <group key={t.name} ref={(el) => void (el && (items.current[i] = el))} position={[-t.x, t.y, t.z]}
-          onPointerOver={(e) => over(e, i)} onPointerMove={(e) => over(e, i)} onPointerOut={out}>
+          onPointerOver={(e) => over(e, i)} onPointerMove={(e) => over(e, i)} onPointerOut={out} onClick={(e) => over(e, i)}>
           <mesh geometry={geos[i][0]} material={mats[i].fill} castShadow />
           <mesh geometry={geos[i][1]} material={mats[i].edge} position-z={0.005} />
           <Text font={plex} fontSize={FS} anchorX="center" anchorY="middle" position-z={0.01}>

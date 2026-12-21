@@ -89,6 +89,7 @@ function Stack({ on }: { on: boolean }) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const tagRow = useRef<HTMLUListElement>(null)
   const chip = useStore((s) => s.chip)
+  const lite = useStore((s) => s.lite)
   useEffect(() => void (tagRow.current && (tagRow.current.scrollLeft = 0)), [chip]) // phone: a new chip's tools start at the left
   const c = stack.chips[chip]
   const title = useScramble(c.label, reduced ? 'static' : 'in', 420, 18, chip)
@@ -134,7 +135,13 @@ function Stack({ on }: { on: boolean }) {
           <ul ref={tagRow} className="tags" aria-label="Tools">
             {stack.tags.map((t) => (
               <li key={t.name} data-hot={t.chips.includes(c.id) || undefined}>
-                {t.name}<span className="vh"> — used in {t.usedIn.join(', ')}</span>
+                {/* the landscape 3D view hides this list (its tags float in the scene), so it stays out of the tab order there */}
+                <button tabIndex={isMobile || lite ? 0 : -1} onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect()
+                  useStore.setState({ tip: { text: `used in: ${t.usedIn.join(' · ')}`, x: r.left + r.width / 2, y: r.top + r.height / 2 } })
+                }}>
+                  {t.name}<span className="vh"> — used in {t.usedIn.join(', ')}</span>
+                </button>
               </li>
             ))}
           </ul>
@@ -295,8 +302,9 @@ function Contact({ on }: { on: boolean }) {
 // Follows the pointer over a 3D tag (set from the 3D chunk). Screen readers get the same text in the tag list.
 // 3D tag tooltip: gone on scroll, chip change, leaving STACK or the window; placed beside the cursor clear of the open panels.
 useStore.subscribe((s, prev) => {
-  if (s.tip && (s.chip !== prev.chip || s.activeStation !== 2 || s.progress !== prev.progress)) useStore.setState({ tip: null, cursor: '' })
+  if (s.tip && (s.chip !== prev.chip || s.progress !== prev.progress)) useStore.setState({ tip: null, cursor: '' })
 })
+document.addEventListener('pointerdown', () => useStore.getState().tip && useStore.setState({ tip: null })) // tap elsewhere; a tap on a tag sets it again on click
 document.documentElement.addEventListener('pointerleave', () => useStore.setState({ tip: null }))
 const hits = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 function Tip() {

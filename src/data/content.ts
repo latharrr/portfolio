@@ -85,7 +85,7 @@ export const about = {
 
 // Chips filter the STACK tag cloud. `chips` on a tag = ids it lights up for.
 export const stack = {
-  title: 'How I ship / results.',
+  title: 'What I build with.',
   chips: [
     { id: 'product', label: 'PRODUCT', body: 'From fuzzy problem to working MVP: specs, flows, analytics, iteration.' },
     { id: 'growth', label: 'GROWTH', body: 'Campus GTM, attribution, referral loops and launch campaigns that move numbers.' },
@@ -94,7 +94,7 @@ export const stack = {
     { id: 'web', label: 'WEB & 3D', body: 'Shopify stores, scroll-driven 3D sites, high-performance frontends.' },
   ],
   defaultChip: 3, // AI AUTOMATION
-  hint: 'Keep walking — pick a chip, then hover a tool to see where it shipped.',
+  hint: 'Pick a category — tap a tool to see where it shipped.',
   // usedIn is a first draft from the project list: check and correct before launch
   tags: [
     { name: 'Next.js', chips: ['product', 'tools', 'web'], usedIn: ['Saathi', '143.lat', 'Picapool internal suite'] },
