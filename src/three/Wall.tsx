@@ -11,6 +11,7 @@ import { catLine, complete, media } from '../data/projects'
 import { lenis, toS, walk } from '../lib/lenis'
 import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
+import { isMobile } from '../lib/device'
 import { hud } from '../ui/hud'
 import { dive, lineAt, poseAt, rig } from './CameraRig'
 import { COBALT, INK, PAPER, SUN, hex } from '../styles/palette'
@@ -58,7 +59,7 @@ const SLOTS: Slot[] = complete.map((_, k) => {
       let fits = true, x0 = 1, x1 = -1
       for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         const q = v.set((x * TW) / 2, 0, 0).add(PC).add(new THREE.Vector3(0, (y * TH) / 2 * Math.cos(LEAN), -(y * TH) / 2 * Math.sin(LEAN))).applyMatrix4(e.matrixWorld).project(cam)
-        fits &&= Math.abs(q.x) < 0.92 && Math.abs(q.y) < 0.8
+        fits &&= Math.abs(q.x) < 0.905 && Math.abs(q.y) < 0.8 // 0.905: clear of the rail on the right edge
         ;(x0 = Math.min(x0, q.x)), (x1 = Math.max(x1, q.x))
       }
       for (const x of [-NAME_W / 2, NAME_W / 2]) { // the floor name's ends, too
@@ -169,6 +170,7 @@ function vid(slug: string) {
 const ptr = { x: 0, y: 0, free: false }
 const ndc = new THREE.Vector2()
 const ray = new THREE.Raycaster()
+const railPt = new THREE.Vector2()
 
 export function Wall() {
   const posters = useTexture(complete.map((p) => media(p.slug, 'poster.avif')))
@@ -301,6 +303,16 @@ export function Wall() {
       if (pools.current[t.j]) pools.current[t.j].opacity = (0.75 + 0.5 * up) * k
       if (poolMeshes.current[t.j]) poolMeshes.current[t.j].scale.setScalar(1 + 0.1 * up)
     })
+
+    // a board walked past leaves through the right edge, where the rail stands: the rail steps aside until it is gone
+    if (on && !isMobile) {
+      const shown = meshes.filter((_, j) => s.k[j] > 0.3)
+      const under = [-150, -75, 0, 75, 150].some((y) => [90, 34].some((x) => {
+        ray.setFromCamera(railPt.set(1 - (2 * x) / size.width, (-2 * y) / size.height), camera)
+        return ray.intersectObjects(shown, false).length > 0
+      }))
+      document.querySelector('.meter')?.toggleAttribute('data-covered', under)
+    }
 
     // videos: the 2 nearest matching posters within 25 m play their loop on the poster; every other video pauses
     if ((s.acc += dt) > 0.25) {
