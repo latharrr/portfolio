@@ -1,15 +1,12 @@
-import { useMemo, useRef, type Ref } from 'react'
-import { useFrame } from '@react-three/fiber'
-import { Bloom, EffectComposer, N8AO, SMAA, Vignette } from '@react-three/postprocessing'
-import { BloomEffect, Effect } from 'postprocessing'
-import { Color, MathUtils, Uniform } from 'three'
-import { walk } from '../lib/lenis'
-import { roomAt } from '../styles/palette'
-import { rig } from './CameraRig'
+import { useMemo } from 'react'
+import { EffectComposer, SMAA, Vignette } from '@react-three/postprocessing'
+import { Effect } from 'postprocessing'
+import { Uniform } from 'three'
 
-// AgX with Blender's "Punchy" look, plus a per-room exposure (WORK's yellow sits 0.3 stops down so it never clips).
+// AgX with Blender's "Punchy" look.
 // Same maths as three's AgXToneMapping (its matrices and sigmoid come from the included chunk), look after the sigmoid.
-export const PRINT_DIM = 0.84 // WORK's prints are drawn this dark so white screens stay under the bloom threshold; Grade undoes it
+export const PRINT_DIM = 0.84 // WORK's prints are drawn this dark so a white screen never clips; Grade undoes it
+const EXPOSURE = 1.75
 class Grade extends Effect {
   constructor() {
     super(
@@ -27,41 +24,29 @@ class Grade extends Effect {
         c = pow(max(vec3(0.0), c), vec3(1.35)); // both max(): pow of a negative is NaN, a solid black patch on dark saturated colours
         c = max(vec3(0.0), l + 1.4 * (c - l));
         c = LINEAR_REC2020_TO_LINEAR_SRGB * pow(max(vec3(0.0), outset * c), vec3(2.2));
-        // AgX greys paper (0.84 in → ~#C0 out): lift near-neutral highlights so cards, posters and tags read white, colours untouched
+        // AgX greys paper (0.84 in → ~#C0 out): lift near-neutral highlights so plaster and paper read white, saturated colours untouched; both ramps are wide, or the sky bands
         float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        c *= 1.0 + 0.7 * smoothstep(0.3, 0.5, lum) * (1.0 - smoothstep(0.04, 0.1, chroma / max(lum, 1e-3)));
-        // WORK's prints write alpha 0 (Wall.tsx): show the screenshot itself, before AO tint, bloom, vignette and grade
+        c *= 1.0 + 0.5 * smoothstep(0.1, 0.75, lum) * (1.0 - smoothstep(0.04, 0.45, chroma / max(lum, 1e-3)));
+        // WORK's prints write alpha 0 (Wall.tsx): show the screenshot itself, before vignette and grade
         vec4 raw = texture2D(inputBuffer, uv);
         outputColor = vec4(mix(raw.rgb / PRINT_DIM, clamp(c, 0.0, 1.0), clamp(raw.a, 0.0, 1.0)), 1.0);
       }`,
-      { defines: new Map([['PRINT_DIM', String(PRINT_DIM)]]), uniforms: new Map([['uExposure', new Uniform(1)]]) },
+      { defines: new Map([['PRINT_DIM', String(PRINT_DIM)]]), uniforms: new Map([['uExposure', new Uniform(EXPOSURE)]]) },
     )
   }
 }
 
-// Light Rooms post: AO, bloom only on the light panels (threshold 0.85), a soft vignette, AgX Punchy. No grain or fringing.
-// Canvas is `flat`, so Grade is the only tone mapping. `low` (Experience's light tiers) keeps only vignette, grade and SMAA.
-// MSAA ×2 plus SMAA on the tone-mapped image: thin strips and text edges stop crawling while the camera moves.
-export function Effects({ low }: { low: boolean }) {
+// Post: a soft vignette and the grade. Canvas is `flat`, so Grade is the only tone mapping. No ambient occlusion: at retina size it
+// took two thirds of the frame (up to 11 of 17 ms on an M5) for a shade nobody misses. `low` (Experience's light tiers) drops the
+// MSAA; `bare` (the lightest) the edge smoothing too. MSAA ×2 plus SMAA on the graded image: thin edges stop crawling while the camera moves.
+export function Effects({ low, bare }: { low: boolean; bare: boolean }) {
   const grade = useMemo(() => new Grade(), [])
-  const bloom = useRef<BloomEffect | null>(null)
-  useFrame(() => {
-    grade.uniforms.get('uExposure')!.value = EXPOSURE * 2 ** roomAt(rig.t).ev
-    // Aerial ending: only the arch neon is over the threshold up there, so this lifts the rooms' colour bands and nothing else
-    if (bloom.current) bloom.current.intensity = 0.5 + 0.3 * MathUtils.smoothstep(walk.r, 0.05, 0.5)
-  })
   return (
     <EffectComposer multisampling={low ? 0 : 2}>
-      {/* contact shadows in every corner: this is what makes it read rendered, not flat. The dearest pass: half the frame at full res */}
-      {low ? <></> : <N8AO aoRadius={0.5} intensity={1} distanceFalloff={1} color={AO_FLOOR} quality="medium" halfRes />}
-      {low ? <></> : <Bloom ref={bloom as unknown as Ref<typeof BloomEffect>} luminanceThreshold={0.85} intensity={0.5} mipmapBlur />}
-      <Vignette darkness={0.2} offset={0.3} />
+      <Vignette darkness={0.16} offset={0.3} />
       <primitive object={grade} />
-      <SMAA />
+      {bare ? <></> : <SMAA />}
     </EffectComposer>
   )
 }
-const EXPOSURE = 1.6
-// AO multiplies by this colour at full occlusion (it was black): a grazing slat gap darkens to ~35% of its own colour, never to 0
-const AO_FLOOR = new Color('#a0a0a0')

@@ -4,9 +4,11 @@ import { TopBar } from './ui/TopBar'
 import { BottomBar } from './ui/BottomBar'
 import { Cursor, cursorOn } from './ui/Cursor'
 import { HeroCopy } from './ui/HeroCopy'
+import { QuickRead } from './ui/QuickRead'
 import { Stations } from './ui/Stations'
 import { WorkUI } from './ui/WorkUI'
 import { SCROLL_VH } from './lib/lenis'
+import { pal } from './lib/pal'
 import { useStore } from './store/useStore'
 
 const CaseStudy = lazy(() => import('./ui/CaseStudy'))
@@ -20,11 +22,10 @@ export default function Site() {
     <>
       <a className="skip" href="#content" onClick={(e) => (e.preventDefault(), document.getElementById('content')!.focus())}>Skip to content</a>
       <TopBar />
-      <HeroCopy />
-      <Stations />
-      {!lite && <WorkUI />}
+      {lite ? <QuickRead /> : <><HeroCopy /><Stations /><WorkUI /></>}
       <DistanceMeter />
       <BottomBar />
+      {!lite && <p className="says" aria-hidden ref={(el) => void (pal.bubble = el)} />}{/* the companion's bubble: three/Pal.tsx writes and places it */}
       <main style={{ height: `${SCROLL_VH}vh` }} />
       {caseOpen && (
         <Suspense fallback={null}>

@@ -1,4 +1,4 @@
-// Placeholder media for the WORK wall + case studies: an editorial poster (golden-ratio colour block, Sora 800 name, mono metadata), drawn in Chrome, encoded by ffmpeg.
+// Placeholder media for the WORK wall + case studies: an editorial poster (golden-ratio colour block, Archivo 800 name, metadata), drawn in Chrome, encoded by ffmpeg.
 // Writes only missing files, so real media dropped into public/media/<slug>/ is never overwritten.
 // Run: PUPPETEER=<path to puppeteer-core> node tools/make-placeholders.mjs   (needs Google Chrome + ffmpeg with libsvtav1/libx264)
 import fs from 'node:fs'
@@ -15,19 +15,16 @@ const projects = [...src.matchAll(/slug: '([^']+)', name: (['"])(.+?)\2, cats: \
 )
 console.assert(projects.length === 14, `expected 14 projects, parsed ${projects.length}`)
 // category → [room colour, its accent] from src/styles/palette.ts
-const HUE = { PRODUCT: ['#2F4BFF', '#FFD23F'], AI: ['#FF2D87', '#C6FF3D'], 'INTERNAL TOOLS': ['#FF6A2B', '#2F4BFF'], 'CLIENT WEB': ['#7A3CFF', '#FFB38A'], '3D': ['#FFD23F', '#14141A'] }
-const font = (f) => fs.readFileSync(path.join(root, 'node_modules/@fontsource', f)).toString('base64')
-const fonts = { sora: font('sora/files/sora-latin-800-normal.woff2'), mono: font('ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2') }
+const HUE = { Product: ['#2F4BFF', '#FFD23F'], AI: ['#FF2D87', '#C6FF3D'], 'Internal tools': ['#FF6A2B', '#2F4BFF'], 'Client web': ['#7A3CFF', '#FFB38A'], '3D': ['#FFD23F', '#14141A'] }
+const archivo = fs.readFileSync(path.join(root, 'public/fonts/archivo-var.woff2')).toString('base64')
 
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
 const pg = await b.newPage()
-await pg.evaluate(async (fonts) => {
-  for (const [fam, data] of [['Sora', fonts.sora], ['Plex', fonts.mono]]) {
-    const f = new FontFace(fam, Uint8Array.from(atob(data), (c) => c.charCodeAt(0)))
-    document.fonts.add(await f.load())
-  }
+await pg.evaluate(async (archivo) => {
+  const f = new FontFace('Archivo', Uint8Array.from(atob(archivo), (c) => c.charCodeAt(0)), { weight: '100 900' })
+  document.fonts.add(await f.load())
   // one frame at loop phase t (0..1), editorial grid: Paper ground, one solid category block in a golden-ratio crop
-  // (right 0.618 of the width, top 0.618 of the height, its edge breathing once per loop), mono metadata top-left, Ink name bottom-left
+  // (right 0.618 of the width, top 0.618 of the height, its edge breathing once per loop), metadata top-left, Ink name bottom-left
   window.frame = (p, w, h, t, label) => {
     const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d')
     const s = Math.min(w, h) / 800, PHI = 0.618, pad = 56 * s
@@ -37,18 +34,18 @@ await pg.evaluate(async (fonts) => {
     const x0 = w * (1 - PHI) + 0.015 * w * Math.sin(Math.PI * 2 * t)
     g.fillRect(x0, 0, w - x0, h * PHI)
     g.fillStyle = '#14141A'
-    g.font = `500 ${20 * s}px Plex`
+    g.font = `500 ${20 * s}px Archivo`
     g.textBaseline = 'top'
     const meta = [p.num, p.cats.join(' · '), p.year, label]
     meta.forEach((m, i) => g.fillText(m, pad, pad + i * 30 * s))
     g.textBaseline = 'alphabetic'
     let size = 140 * s
-    g.font = `800 ${size}px Sora`
-    while (g.measureText(p.name).width > w - 2 * pad) g.font = `800 ${(size *= 0.92)}px Sora`
+    g.font = `800 ${size}px Archivo`
+    while (g.measureText(p.name).width > w - 2 * pad) g.font = `800 ${(size *= 0.92)}px Archivo`
     g.fillText(p.name, pad, h - pad)
     return c.toDataURL('image/png')
   }
-}, fonts)
+}, archivo)
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR ?? '/tmp', 'ph-'))
 const png = async (p, w, h, t, label, file) => {

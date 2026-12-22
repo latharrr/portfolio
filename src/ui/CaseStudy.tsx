@@ -8,7 +8,6 @@ import { sfx } from '../lib/sound'
 
 const N = complete.length
 const idx = (slug: string) => complete.findIndex((p) => p.slug === slug)
-const pad = (n: number) => String(n).padStart(3, '0')
 
 // The open project and its two neighbours, stacked: stepping swaps data-pos and the CSS cross-fades them. Mounting the
 // neighbours means the next image is already loaded when it is asked for.
@@ -37,7 +36,13 @@ function List() {
   useEffect(() => {
     const x = gsap.quickTo(img.current, 'x', { duration: 0.5, ease: 'expo.out' })
     const y = gsap.quickTo(img.current, 'y', { duration: 0.5, ease: 'expo.out' })
-    const move = (e: PointerEvent) => (x(e.clientX), y(e.clientY))
+    let seen = false // the first move places it, later ones glide
+    const move = ({ clientX: a, clientY }: PointerEvent) => {
+      const b = Math.min(clientY, innerHeight - img.current!.offsetHeight - 40) // never off the bottom
+      if (seen) x(a), y(b)
+      else x(a, a), y(b, b)
+      seen = true
+    }
     addEventListener('pointermove', move)
     return () => removeEventListener('pointermove', move)
   }, [])
@@ -46,7 +51,7 @@ function List() {
   return (
     <div className="case-list">
       <div className="list-filter" role="group" aria-label="Filter projects">
-        {(['ALL', ...CATEGORIES] as const).map((c) => <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
+        {(['ALL', ...CATEGORIES] as const).map((c) => <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c === 'ALL' ? 'All' : c}</button>)}
       </div>
       <table>
         <thead>
@@ -54,15 +59,15 @@ function List() {
         </thead>
         {[complete, archive].map((rows, a) => (
           <tbody key={a}>
-            {a > 0 && rows.some((q) => cat === 'ALL' || q.cats.includes(cat)) && <tr className="archive-h"><th colSpan={6}>ARCHIVE</th></tr>}
+            {a > 0 && rows.some((q) => cat === 'ALL' || q.cats.includes(cat)) && <tr className="archive-h"><th colSpan={6}>Archive</th></tr>}
             {rows.map((q, i) => (cat === 'ALL' || q.cats.includes(cat)) && (
-              <tr key={q.slug} style={{ '--i': i + a * N } as React.CSSProperties} onPointerEnter={() => setHot(q.slug)} onPointerLeave={() => setHot(null)}>
-                <td>{pad(i + 1 + a * N)}</td>
+              <tr key={q.slug} style={{ '--i': i + a * N } as React.CSSProperties} onPointerMove={() => setHot(a ? null : q.slug)} onPointerLeave={() => setHot(null)}>
+                <td>{i + 1 + a * N}</td>
                 <td>{a ? q.name : <button onClick={() => open(q.slug)}>{q.name}</button>}</td>
-                <td>{q.cats.join(' · ')}</td>
+                <td>{q.cats.join(', ')}</td>
                 <td>{q.year}</td>
                 <td>{q.stack.join(', ')}</td>
-                <td>{q.links.length ? q.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>) : <span className="private">Private / internal</span>}</td>
+                <td>{q.links.length ? q.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label}</a>) : <span className="private">Private / internal</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -117,9 +122,9 @@ export default function CaseStudy() {
       else if (slider() && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) step(e.key === 'ArrowRight' ? 1 : -1)
     }
     const wheel = (e: WheelEvent) => {
-      const now = performance.now()
+      const now = e.timeStamp // when it happened, not when a busy page got round to it: a stall must not split one flick in two
       if (isMobile || !slider()) return
-      if (now < lock.current) return void (lock.current = Math.max(lock.current, now + 160)) // still the same gesture
+      if (now < lock.current) return void (lock.current = Math.max(lock.current, now + 220)) // still the same gesture
       if (Math.abs(e.deltaY) + Math.abs(e.deltaX) < 24) return
       lock.current = now + 600
       step(Math.sign(e.deltaY || e.deltaX))
@@ -159,10 +164,10 @@ export default function CaseStudy() {
       onTransitionEnd={(e) => e.target === root.current && on && useStore.setState({ covered: true })}
     >
       <header className="case-top">
-        <span className="case-n">05 / WORK — {mode === 'list' ? `${SHIPPED_COUNT} projects` : `${pad(i + 1)}/${pad(N)}`}</span>
+        <span className="case-n">{mode === 'list' ? `All ${SHIPPED_COUNT} projects` : 'Selected work'}</span>
         <div className="case-toggle" role="tablist" aria-label="View">
           {(['slider', 'list'] as const).map((m) => (
-            <button key={m} role="tab" aria-selected={mode === m} onClick={() => useStore.getState().setViewMode(m)}>{m.toUpperCase()}</button>
+            <button key={m} role="tab" aria-selected={mode === m} onClick={() => useStore.getState().setViewMode(m)}>{m === 'slider' ? 'Case' : 'List'}</button>
           ))}
         </div>
         <button className="case-close" aria-label="Close case study" onClick={leave}>✕</button>
@@ -177,19 +182,19 @@ export default function CaseStudy() {
             <h2>{p.name}</h2>
           </div>
           <aside className="case-col" key={`c-${slug}`}>
-            {row('PROBLEM', p.problem)}
-            {row('WHAT I BUILT', p.built)}
+            {row('Problem', p.problem)}
+            {row('What I built', p.built)}
             {p.metric && <p className="metric"><b>{p.metric.value}</b><span>{p.metric.label}</span></p>}
-            {row('RESULT', p.result)}
+            {row('Result', p.result)}
             {p.stack.length > 0 && <ul className="case-chips">{p.stack.map((s) => <li key={s}>{s}</li>)}</ul>}
             {p.links.length > 0 && (
-              <p className="case-links">{p.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</p>
+              <p className="case-links">{p.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label}</a>)}</p>
             )}
           </aside>
           <nav className="pager" aria-label="Projects">
-            <button onClick={() => step(-1)}>← Prev</button>
-            <span aria-current="page">{pad(i + 1)} / {pad(N)}</span>
-            <button onClick={() => step(1)}>Next →</button>
+            <button onClick={() => step(-1)}>Previous</button>
+            <span aria-current="page">{i + 1} of {N}</span>
+            <button onClick={() => step(1)}>Next</button>
           </nav>
         </>
       )}

@@ -1,11 +1,9 @@
 import { Component, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
-import '@fontsource/ibm-plex-mono/400.css'
-import '@fontsource/ibm-plex-mono/500.css'
-import '@fontsource-variable/sora'
+import '@fontsource-variable/archivo/standard.css' // weight + width axes
 import './styles.css'
-import { INK, contrast, css, hex, lch, lin, roomAt, textOn } from './styles/palette'
+import { css, hex, roomAt, textOn } from './styles/palette'
 import { useStore } from './store/useStore'
 import './lib/meta'
 import './lib/analytics'
@@ -14,22 +12,15 @@ if (import.meta.env.DEV) import('./data/check')
 
 const root = document.documentElement.style
 for (const [k, v] of Object.entries(css)) root.setProperty(k, v)
-// UI chrome takes the room colour: the same OKLCH crossfade as the 3D lights, driven by scroll progress.
+// The nav's active tab takes the room's pigment, crossfading with the walls.
 let prev = ''
 const paint = (p: number) => {
-  const { room, accent } = roomAt(p)
-  const r = hex(room), a = hex(accent)
-  if (r + a === prev) return
-  prev = r + a
-  const fg = textOn(room)
-  const ok = contrast(lin(lch(fg)), lin(room)) >= 4.5
+  const { room } = roomAt(p)
+  const r = hex(room)
+  if (r === prev) return
+  prev = r
   root.setProperty('--room', r)
-  root.setProperty('--room-ink', fg)
-  root.setProperty('--room-fg', fg)
-  root.setProperty('--dim', fg === INK ? '0.7' : '0.8') // hint, meter: Ink 70% on light rooms, Paper 80% on deep ones
-  root.setProperty('--room-back', ok ? 'transparent' : fg === INK ? 'rgb(247 245 240 / 0.12)' : 'rgb(20 20 26 / 0.12)') // 12% backing when < 4.5:1
-  root.setProperty('--accent', a)
-  root.setProperty('--accent-ink', textOn(accent))
+  root.setProperty('--room-ink', textOn(room))
 }
 paint(0)
 useStore.subscribe((s) => paint(s.progress))

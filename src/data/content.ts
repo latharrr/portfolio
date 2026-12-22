@@ -11,13 +11,13 @@ export const HALL_END = 197
 export const WORK_PITCH = complete.length > 1 ? (HALL_END - WORK_LAND * LINE_LENGTH_M) / (complete.length - 1) : 12
 
 export const stations = [
-  // each station is a room of coloured light: see ROOMS in styles/palette.ts
-  { id: 'home', n: '01', label: 'HOME', floor: 'THE QUESTION', start: 0 },
-  { id: 'about', n: '02', label: 'ABOUT', floor: 'ABOUT', start: 0.086 },
-  { id: 'stack', n: '03', label: 'STACK', floor: 'STACK', start: 0.223 },
-  { id: 'experience', n: '04', label: 'EXPERIENCE', floor: 'EXPERIENCE', start: 0.42 },
-  { id: 'work', n: '05', label: 'WORK', floor: 'WORK', start: 0.6 },
-  { id: 'contact', n: '06', label: 'CONTACT', floor: 'SHIPPED', start: 0.869 },
+  // each station is a room with its own wall colour: see ROOMS in styles/palette.ts
+  { id: 'home', n: '01', label: 'Home', floor: 'THE QUESTION', start: 0 },
+  { id: 'about', n: '02', label: 'About', floor: 'ABOUT', start: 0.086 },
+  { id: 'stack', n: '03', label: 'Stack', floor: 'STACK', start: 0.223 },
+  { id: 'experience', n: '04', label: 'Experience', floor: 'EXPERIENCE', start: 0.42 },
+  { id: 'work', n: '05', label: 'Work', floor: 'WORK', start: 0.6 },
+  { id: 'contact', n: '06', label: 'Contact', floor: 'SHIPPED', start: 0.869 },
 ] as const
 
 // The contact CTA mails and copies this. While it holds TODO the CTA falls back to LinkedIn, and `npm run build` refuses to run.
@@ -33,29 +33,39 @@ export const contact = {
     { label: 'Resume', href: '/resume' },
     { label: 'Freelance', href: 'https://143.lat' },
   ],
-  note: "Delhi NCR · open to founder's office & product roles · replies within 24h",
-  mail: `Email me — ${EMAIL}`,
+  note: "Delhi NCR. Open to founder's office and product roles. I reply within 24 hours.",
+  mail: `Email ${EMAIL}`,
   copy: 'Copy email',
   copyDone: 'Copied',
-  copied: 'Copied ✓',
-  credit: 'Designed & built by Deepanshu Lathar · 2026',
-  top: 'Back to top ↑',
-  start: 'Back to start ↑',
-  end: `${LINE_LENGTH_M} m · ${SHIPPED_COUNT} products shipped`, // aerial ending, above Back to start
+  copied: 'Address copied',
+  credit: 'Designed and built by Deepanshu Lathar, 2026.',
+  top: 'Back to top',
+  start: 'Back to the start',
+  end: `${LINE_LENGTH_M} metres, ${SHIPPED_COUNT} products shipped`, // aerial ending, above Back to start
 }
 
 export const hero = {
   title: 'From product question to shipped software.',
-  sub: "FOUNDER'S OFFICE · PRODUCT · GROWTH · AI AUTOMATION — DELHI NCR",
-  work: 'See work →',
+  sub: "Founder's office and product builder in Delhi NCR. I work across product, growth and AI automation.",
+  work: 'See the work',
+  resume: 'Resume',
   mail: 'Email me',
 }
 
+// The plain one-page version (ui/QuickRead.tsx). `lead` = the project shown first and largest.
+export const quick = {
+  open: 'Quick read',
+  walk: 'Take the 3D walk',
+  short: '3D walk',
+  work: 'Selected work',
+  lead: 'picapool-ops',
+}
+
 export const boot = {
-  prompt: 'deepanshu@delhi:~$ ./ship --portfolio',
-  name: 'DEEPANSHU LATHAR',
-  log: ['product questions loaded', `${SHIPPED_COUNT} products indexed`, 'growth systems online', 'ready to ship'],
-  enter: 'ENTER →',
+  name: 'Deepanshu Lathar',
+  from: 'Question',
+  to: 'Shipped',
+  enter: 'Enter',
 }
 
 // UI chrome (top bar, meter, bottom bar)
@@ -64,38 +74,42 @@ export const chrome = {
   status: 'Open to roles',
   soundOn: 'Sound on',
   soundOff: 'Sound off',
-  menu: 'MENU',
-  close: 'CLOSE',
-  hint: 'SCROLL TO WALK',
-  year: '© 2026',
-  skip: 'Skip to work →',
+  menu: 'Menu',
+  close: 'Close',
+  hint: 'Scroll to walk with me. Click to drop a crab.',
+  hintTouch: 'Scroll to walk with me. Tap to drop a crab.',
+  swipe: 'Swipe up to walk',
+  hear: 'Play the walls with sound',
+  aim: 'Throw a crab in the crate',
+  caught: 'in the crate',
+  skip: 'Skip to work',
 }
 
 // ---------- Step 6: station content ----------
 export const about = {
-  title: ['Not just a developer —', 'an operator who builds.'],
-  body: "Founder's-office generalist. I find the product question, build the tool, and keep shipping until people use it.",
+  title: 'An operator who builds.',
+  body: "I work in the founder's office. I find the product question, build the tool, and keep shipping until people use it.",
   stats: [
     { value: SHIPPED_COUNT, plus: false, label: 'products shipped' },
     { value: 15, plus: true, label: 'internal tools in 8 weeks' },
     { value: 3000, plus: true, label: 'users acquired in 2 months' },
     { value: 1000, plus: true, label: 'submissions in 72 hours' },
   ],
-  worked: 'WORKED WITH — PICAPOOL · UNILYF · LPU · FREELANCE CLIENTS',
+  worked: 'Worked with Picapool, Unilyf, LPU and freelance clients.',
 }
 
 // Chips filter the STACK tag cloud. `chips` on a tag = ids it lights up for.
 export const stack = {
   title: 'What I build with.',
   chips: [
-    { id: 'product', label: 'PRODUCT', body: 'From fuzzy problem to working MVP: specs, flows, analytics, iteration.' },
-    { id: 'growth', label: 'GROWTH', body: 'Campus GTM, attribution, referral loops and launch campaigns that move numbers.' },
-    { id: 'tools', label: 'INTERNAL TOOLS', body: 'CRMs, dashboards and ops systems teams actually use.' },
-    { id: 'ai', label: 'AI AUTOMATION', body: 'Agents, RAG bots and n8n workflows that replace manual work.' },
-    { id: 'web', label: 'WEB & 3D', body: 'Shopify stores, scroll-driven 3D sites, high-performance frontends.' },
+    { id: 'product', label: 'Product', body: 'From fuzzy problem to working MVP: specs, flows, analytics, iteration.' },
+    { id: 'growth', label: 'Growth', body: 'Campus GTM, attribution, referral loops and launch campaigns that move numbers.' },
+    { id: 'tools', label: 'Internal tools', body: 'CRMs, dashboards and ops systems teams actually use.' },
+    { id: 'ai', label: 'AI automation', body: 'Agents, RAG bots and n8n workflows that replace manual work.' },
+    { id: 'web', label: 'Web & 3D', body: 'Shopify stores, scroll-driven 3D sites, high-performance frontends.' },
   ],
   defaultChip: 3, // AI AUTOMATION
-  hint: 'Pick a category — tap a tool to see where it shipped.',
+  hint: 'Pick a tool to see where it shipped.',
   // usedIn is a first draft from the project list: check and correct before launch
   tags: [
     { name: 'Next.js', chips: ['product', 'tools', 'web'], usedIn: ['Saathi', '143.lat', 'Picapool internal suite'] },
@@ -121,23 +135,22 @@ export const stack = {
   ],
 }
 
-// EXPERIENCE cards, in walking order. ghost = the big word at the card's foot.
+// EXPERIENCE cards, in walking order.
 // type: 'Part-time' / 'Remote' / 'Volunteer' …, shown beside the dates so overlapping roles read as intended; empty renders nothing.
-type Exp = { id: string; org: string; role: string; when: string; type?: string; place: string; ghost: string; initials: string; body: string
-  link?: { label: string; href: string }
-  logo?: string } // logo: '/logos/<id>.svg' once the file exists in public/logos; until then the card shows the initials
+type Exp = { id: string; org: string; role: string; when: string; type?: string; place: string; body: string
+  link?: { label: string; href: string } }
 export const experience: Exp[] = [
-  { id: 'picapool', org: 'PICAPOOL', role: "Founder's Office", when: 'Jul 2025 – Jul 2026', type: '', place: 'Delhi', ghost: '2026', initials: 'PP',
-    body: 'Shipped 15+ production internal tools in 8 weeks — CRM with role-based access, WhatsApp API dashboard, attribution, AI analytics engine.' },
-  { id: 'unilyf', org: 'UNILYF (UK)', role: "Growth & Marketing, Founder's Office", when: 'Jan – May 2026', type: '', place: '', ghost: '2026', initials: 'UL',
+  { id: 'picapool', org: 'Picapool', role: "Founder's Office", when: 'Jul 2025 – Jul 2026', type: '', place: 'Delhi',
+    body: 'Shipped 15+ production internal tools in 8 weeks: a CRM with role-based access, a WhatsApp API dashboard, attribution and an AI analytics engine.' },
+  { id: 'unilyf', org: 'Unilyf (UK)', role: "Growth & Marketing, Founder's Office", when: 'Jan – May 2026', type: '', place: '',
     body: 'Led a team of 6. Validated demand with 200+ beta users and built a 100+ member pre-launch community.' },
-  { id: 'lpu-admissions', org: 'LPU ADMISSIONS', role: 'Intern, SEO content', when: 'Jan 2026 – now', type: '', place: '', ghost: 'NOW', initials: 'LA',
+  { id: 'lpu-admissions', org: 'LPU Admissions', role: 'Intern, SEO content', when: 'Jan 2026 – now', type: '', place: '',
     body: 'SEO-optimised admissions content.' },
-  { id: 'lpu-orgs', org: 'LPU STUDENT ORGANISATIONS', role: 'HR Coordinator', when: 'Mar 2025 – now', type: '', place: '', ghost: 'NOW', initials: 'SO',
+  { id: 'lpu-orgs', org: 'LPU Student Organisations', role: 'HR Coordinator', when: 'Mar 2025 – now', type: '', place: '',
     body: 'Promoted from Event Coordinator in 4 months.' },
-  { id: 'freelance', org: 'FREELANCE', role: 'Websites, Shopify, automation', when: 'ongoing', type: '', place: '', ghost: 'NOW', initials: 'FL',
+  { id: 'freelance', org: 'Freelance', role: 'Websites, Shopify, automation', when: 'Ongoing', type: '', place: '',
     body: 'Client builds for D2C brands, local businesses and startups.', link: { label: '143.lat', href: 'https://143.lat' } },
-  { id: 'help-trust', org: 'THE HELP CHARITABLE TRUST', role: 'Project Officer (volunteer)', when: 'Jun – Jul 2025', type: '', place: '', ghost: '2025', initials: 'HT',
+  { id: 'help-trust', org: 'The Help Charitable Trust', role: 'Project Officer (volunteer)', when: 'Jun – Jul 2025', type: '', place: '',
     body: 'Community survey fieldwork and cyber-safety sessions for children.' },
 ]
 // Where card i stands on the line, in metres (shared by the 3D cards and the mobile sheet).
@@ -149,4 +162,42 @@ export const expCardM = (i: number) => stations[3].start * LINE_LENGTH_M + 10 + 
 export const expFocus = (camM: number) => {
   const ahead = experience.map((_, i) => i).filter((i) => expCardM(i) - camM > 4.5)
   return ahead.reduce((b, i) => (Math.abs(expCardM(i) - camM - 7) < Math.abs(expCardM(b) - camM - 7) ? i : b), ahead[0] ?? experience.length - 1)
+}
+
+// What the companion (three/Pal.tsx) says. Short: it has to be read while he moves. Facts only from this file and projects.ts.
+export const palSays = {
+  hello: "Hey! I'm mini Deepanshu.",
+  // one list per station: thoughts he has while you stand still
+  think: [
+    ["That's Claude. We build together.", 'Scroll. We\'ll lead the way.', 'Go on, pick me up.'],
+    [`${SHIPPED_COUNT} products shipped. The best are in Work.`],
+    ['Every tool here built something real.'],
+    ['15+ internal tools in 8 weeks. Keep going.'],
+    [],
+    ['That button reaches the real me.'],
+  ],
+  thinkTouch: ['Swipe up. We\'ll lead the way.', "That's Claude. We build together."],
+  piano: 'These walls are a piano. Sweep them!',
+  dance: 'Click for more dancers!',
+  danceTouch: 'Tap for more dancers!',
+  ride: ['Best seat in the house.', 'He says he can see production from up there.'],
+  tag: 'Of course he sits on that one.',
+  work: {
+    proofmart: 'ProofMart checks bank statements for tampering.',
+    gapl: 'Gapl reads your resume like a recruiter.',
+    spraykart: 'Spraykart sells perfume by scroll.',
+    lputv: 'LpuTV: ten-minute calls with strangers.',
+    saathi: 'Saathi answers college stuff on WhatsApp.',
+    'picapool-ops': 'This one replaced a pile of spreadsheets.',
+    sola: 'Sola saves your tax the moment you get paid.',
+    meridian: 'Meridian flies past the planets, to scale.',
+    'second-crack': 'Second Crack: coffee is a fruit.',
+  } as Record<string, string>,
+  poke: ['Hey, that tickles!', 'Again!', 'You can throw me, you know.', 'I work here.'],
+  header: ['Crab on my head!', 'Good throw!', 'Mind the hair!'],
+  bump: ['Oof!', 'Hello, you.', 'Watch the suit!'],
+  held: 'Whoa! Put me down!',
+  landed: ['I meant to do that.', 'Again, but higher.', '10 out of 10.'],
+  fly: 'Wheee!',
+  sleep: 'zzz',
 }

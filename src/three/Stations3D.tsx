@@ -4,14 +4,15 @@ import { shallow } from 'zustand/shallow'
 import { Text } from '@react-three/drei'
 import { easing } from 'maath'
 import * as THREE from 'three'
-import sora from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
-import plex from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff?url'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import archivo from '@fontsource/archivo/files/archivo-latin-600-normal.woff?url'
 import { LINE_LENGTH_M, expCardM, expFocus, experience, stack, stations } from '../data/content'
 import { useStore } from '../store/useStore'
 import { isMobile } from '../lib/device'
 import { lineAt, poseAt, probes, rig } from './CameraRig'
+import { slabs, type Slab } from './Play'
 import { frame } from './Corridor'
-import { INK as INK_HEX, PEACH, T, VIOLET, hex, type LCH } from '../styles/palette'
+import { INK, PAPER, ROOMS, T, lin } from '../styles/palette'
 
 const L = LINE_LENGTH_M
 const M = (i: number) => stations[i].start * L
@@ -19,43 +20,36 @@ const camM = () => rig.t * L
 const ss = THREE.MathUtils.smoothstep
 const fwd = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
 
-// ---------- 6.2 STACK: tag cloud of white pills (selected: lime, ink text, a lime ring on the floor below), filtered by the chip ----------
-const FS = 0.2 // font size, m (Plex Mono: 0.6 em advance)
+// ---------- STACK: a cloud of card shipping tags, filtered by the chip: the picked ones come forward white, the rest sink into the wall colour ----------
+const FS = 0.24 // font size, m (Archivo 600: about 0.52 em a letter)
 const PILL_H = 0.56
-function stadium<T extends THREE.Path>(path: T, w: number, h: number) {
-  const r = h / 2
-  path.absarc(w / 2 - r, 0, r, -Math.PI / 2, Math.PI / 2, false)
-  path.absarc(-w / 2 + r, 0, r, Math.PI / 2, Math.PI * 1.5, false)
-  return path
+const EYE = 0.2 // the eyelet, in from the cut end
+// a shipping tag: two corners cut at the string end, a punched eyelet
+function tagGeo(w: number) {
+  const [x, y, cut] = [w / 2, PILL_H / 2, 0.15]
+  const s = new THREE.Shape().moveTo(-x + cut, -y).lineTo(x, -y).lineTo(x, y).lineTo(-x + cut, y).lineTo(-x, y - cut).lineTo(-x, -y + cut)
+  s.holes.push(new THREE.Path().absarc(-x + EYE, 0, 0.045, 0, Math.PI * 2, true))
+  return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: false, curveSegments: 12 })
 }
-const pillGeo = (w: number) => new THREE.ShapeGeometry(stadium(new THREE.Shape(), w, PILL_H), 12)
-function edgeGeo(w: number) {
-  const s = stadium(new THREE.Shape(), w, PILL_H)
-  s.holes.push(stadium(new THREE.Path(), w - 0.06, PILL_H - 0.06))
-  return new THREE.ShapeGeometry(s, 12)
-}
+const eyeGeo = new THREE.RingGeometry(0.045, 0.085, 24)
 const S0 = M(2)
 const S1 = M(3)
-// whites kept just under the bloom threshold (0.85): only the light panels glow
-const PINK: LCH = [0.68, 0.22, 352] // STACK's magenta room, a step deeper than its walls: lit tags and their ring
-const HOT = new THREE.Color(hex(PINK))
-const INK_C = new THREE.Color(INK_HEX), WHITE_EDGE = new THREE.Color('#ffffff')
-const WHITE = new THREE.Color(hex([0.95, 0.035, 355])).multiplyScalar(0.84) // and a blush for the rest
+const CARD = new THREE.Color(PAPER), WALL = new THREE.Color().setRGB(...lin([0.72, 0.13, 78])) // a shade under STACK's marigold (ROOMS[2])
 // Golden-angle spread on the screen plane plus 0–9 m of depth, then relaxed (below). 12 tags at most.
 console.assert(stack.chips.every((c) => stack.tags.slice(0, 12).filter((t) => t.chips.includes(c.id)).length >= 3), 'every chip lights ≥ 3 of the 3D tags')
 const TAGS = stack.tags.slice(0, 12).map((t, i, all) => {
   const a = i * 2.39996
   const r = Math.sqrt((i + 0.5) / all.length)
-  const w = t.name.length * 0.6 * FS + 0.5
+  const w = t.name.length * 0.54 * FS + 0.62
   return { ...t, w, x: Math.cos(a) * r * 3.6, y: Math.sin(a) * r * 1.7, z: ((i * 7) % 12) * 1.1 }
 })
 const HOT_Z = 2.5 // a lit tag drifts this far toward the camera
 const DIM_S = 0.7, HOT_S = 1 // unselected tags small, the selected ones larger
-// Relaxation: from every camera position on the path through the station (to 9 m before EXPERIENCE, every 2 m, placed exactly as the
+// Relaxation: from every camera position on the path through the station (to 5 m before EXPERIENCE, every 2 m, placed exactly as the
 // frame loop places the root), no two pills, lit or dim, may touch, for every chip. Overlapping pairs are pushed apart on the
 // screen plane along their smaller overlap, each by the same screen amount. Every pill also stays inside the arch profile
 // (4 m half-width, 6 m tall, rounded top corners) and, seen from the STACK landing camera, clear of the open panels' rects.
-const BX = 3.6, TOP = 5.4, BOT = 0.4 // m: inside the arch (4 m half-width, 6 m tall, 0.8 m corner radius) with margin
+const BX = 3.6, TOP = 5.4, BOT = 2 // BOT: over the companion's head. m: inside the arch (4 m half-width, 6 m tall, 0.8 m corner radius) with margin
 const Y0 = BOT - 3.1 + (PILL_H * HOT_S) / 2, Y1 = TOP - 3.1 - (PILL_H * HOT_S) / 2 // local y range (root at 3.1 m)
 const hx = (t: { w: number }) => BX - (t.w * HOT_S) / 2 // local |x| limit
 const inY = (y: number) => y >= Y0 && y <= Y1
@@ -64,8 +58,8 @@ const Y = new THREE.Vector3(0, 1, 0)
 const views: number[][] = []
 {
   const rp = new THREE.Vector3(), rt = new THREE.Vector3(), cp = new THREE.Vector3()
-  for (let m = S0 - 4; m <= S1 - 9; m += 2) {
-    lineAt(THREE.MathUtils.clamp(m + 12, S0 + 12, S1 - 2) / L, rp, rt).setY(3.1)
+  for (let m = S0 - 4; m <= S1 - 5; m += 2) {
+    lineAt(THREE.MathUtils.clamp(m + 12, S0 + 12, S1 + 7) / L, rp, rt).setY(3.1)
     views.push(lineAt(m / L, cp).sub(rp).applyAxisAngle(Y, -Math.atan2(rt.x, rt.z)).toArray()) // camera in the root's frame
   }
 }
@@ -145,14 +139,10 @@ function relax(panels: DOMRect[] = [], W = 1, H = 1) {
   }
   if (import.meta.env.DEV) console.assert(!moved, 'STACK tag relaxation did not converge') // viewport-dependent, see fitBust
 }
-relax()
 const pos = new THREE.Vector3()
 const tan = new THREE.Vector3()
 const local = new THREE.Vector3()
 const unspin = new THREE.Quaternion()
-const c = new THREE.Vector3()
-let n = 0
-const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex(PINK)).multiplyScalar(2.2), transparent: true, depthWrite: false, toneMapped: false })
 
 export function StackTags() {
   const root = useRef<THREE.Group>(null!)
@@ -160,22 +150,28 @@ export function StackTags() {
   probes.tags = items.current
   const state = useMemo(() => TAGS.map(() => ({ o: 0.2, s: DIM_S })), [])
   const live = useRef(false)
-  const geos = useMemo(() => TAGS.map((t) => [pillGeo(t.w), edgeGeo(t.w)]), [])
+  const geos = useMemo(() => TAGS.map((t) => tagGeo(t.w)), [])
   const mats = useMemo(() => TAGS.map(() => ({
-    fill: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, fog: false }), // UI: true pink, not fogged grey
-    edge: new THREE.MeshBasicMaterial({ color: INK_HEX, transparent: true, depthWrite: false }),
+    fill: new THREE.MeshBasicMaterial({ transparent: true, fog: false }),
+    eye: new THREE.MeshBasicMaterial({ color: T.signal, transparent: true, depthWrite: false }),
     text: undefined as THREE.MeshBasicMaterial | undefined,
   })), [])
 
-  const ring = useRef<THREE.Mesh>(null!)
+  // a thrown crab knocks a tag back; its own damping brings it home (Play.tsx)
+  useEffect(() => {
+    const mine: Slab[] = TAGS.map((t, i) => ({ o: items.current[i], w: t.w, h: PILL_H, on: () => root.current.visible, hit: (speed, side) => void (items.current[i].position.z -= side * Math.min(speed, 8) * 0.14) }))
+    mine.forEach((c) => slabs.add(c))
+    return () => mine.forEach((c) => slabs.delete(c))
+  }, [])
+
   const { width, height } = useThree((s) => s.size)
-  // re-relax against the real panel rects for this viewport (fixed-position panels lay out even while hidden)
+  // relaxed once the page is there, against the real panel rects for this viewport (fixed-position panels lay out even while hidden)
   useEffect(() => relax([...document.querySelectorAll('#stack .panel')].map((p) => p.getBoundingClientRect()), width, height), [width, height])
   useFrame(({ camera, clock }, dt) => {
     const m = camM()
     const r = root.current
-    // Gone before EXPERIENCE: fades out over its last 17 to 6 m, then not drawn at all.
-    r.visible = !isMobile && width > height && m > S0 - 45 && m < S1 - 6 // portrait: no room beside the panels (CSS shows the DOM tag row)
+    // Gone before EXPERIENCE: fades out over the last 6 m, so WEB & 3D still has its tags, then not drawn at all.
+    r.visible = width > height && m > S0 - 45 && m < S1 - 1 // portrait: no room beside the panels (CSS shows the DOM tag row)
     const chip = stack.chips[useStore.getState().chip].id
     if (!r.visible) {
       // on exit, snap every tag to its rest pose for the current chip: a return never starts mid-drift
@@ -191,12 +187,12 @@ export function StackTags() {
     live.current = true
     // The cloud waits ahead of the STACK line, travels 12 m ahead of the camera through the station, then is left behind.
     // Nested: the root rides the line (one shared slow float); each tag only damps its own local offset.
-    lineAt(THREE.MathUtils.clamp(m + 12, S0 + 12, S1 - 2) / L, r.position, tan)
+    lineAt(THREE.MathUtils.clamp(m + 12, S0 + 12, S1 + 7) / L, r.position, tan)
     r.position.y = 3.1 + Math.sin(clock.elapsedTime * 0.5) * 0.06
     r.rotation.y = Math.atan2(tan.x, tan.z)
     r.updateMatrixWorld()
     unspin.copy(r.quaternion).invert().multiply(camera.quaternion) // billboard: face the camera from inside the root
-    const show = ss(m, S0 - 30, S0 - 12) * (1 - ss(m, S1 - 17, S1 - 6)) // up out of the fog on the approach, out before EXPERIENCE
+    const show = ss(m, S0 - 30, S0 - 12) * (1 - ss(m, S1 - 6, S1 - 1)) // up out of the fog on the approach, out before EXPERIENCE
     TAGS.forEach((t, i) => {
       const hot = t.chips.includes(chip)
       const st = state[i]
@@ -210,25 +206,18 @@ export function StackTags() {
       g.getWorldPosition(pos) // never within 3 m of the lens (below)
       const k = mats[i]
       const h = (st.o - 0.2) / 0.8
-      const a = show * (0.6 + 0.4 * h) * ss(pos.distanceTo(camera.position), 3, 5) // unselected: Paper at 60%
-      k.fill.color.copy(WHITE).lerp(HOT, h)
+      const a = show * ss(pos.distanceTo(camera.position), 3, 5)
+      k.fill.color.copy(WALL).lerp(CARD, h)
       k.fill.opacity = a
-      k.edge.color.copy(INK_C).lerp(WHITE_EDGE, h) // dim: a faint ink line; lit: a white rim against the pink walls
-      k.edge.opacity = a * (0.1 + 0.85 * h)
-      if (k.text) k.text.opacity = a
-      if (hot) n++, c.add(local.set(-t.x, 0, t.z - HOT_Z))
+      k.eye.opacity = a * h
+      if (k.text) k.text.opacity = a * (0.55 + 0.45 * h)
     })
-    // lime ring light on the floor under the selected cluster
-    ring.current.position.set(c.x / Math.max(n, 1), -r.position.y + 0.02, c.z / Math.max(n, 1))
-    ;(ring.current.material as THREE.MeshBasicMaterial).opacity = show
-    c.set(0, 0, 0)
-    n = 0
   })
 
   const over = (e: ThreeEvent<MouseEvent>, i: number) => {
     if (state[i].o < 0.5 || !root.current.visible) return // a dim tag lets the pointer through to a lit one behind
     e.stopPropagation()
-    useStore.setState({ tip: { text: `used in: ${TAGS[i].usedIn.join(' · ')}`, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }, cursor: 'USED IN' })
+    useStore.setState({ tip: { text: `Used in ${TAGS[i].usedIn.join(', ')}`, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }, cursor: '' })
   }
   const out = () => useStore.setState({ tip: null, cursor: '' })
 
@@ -237,24 +226,21 @@ export function StackTags() {
       {TAGS.map((t, i) => (
         <group key={t.name} ref={(el) => void (el && (items.current[i] = el))} position={[-t.x, t.y, t.z]}
           onPointerOver={(e) => over(e, i)} onPointerMove={(e) => over(e, i)} onPointerOut={out} onClick={(e) => over(e, i)}>
-          <mesh geometry={geos[i][0]} material={mats[i].fill} castShadow />
-          <mesh geometry={geos[i][1]} material={mats[i].edge} position-z={0.005} />
-          <Text font={plex} fontSize={FS} anchorX="center" anchorY="middle" position-z={0.01}>
+          <mesh geometry={geos[i]} material={mats[i].fill} castShadow />
+          <mesh geometry={eyeGeo} material={mats[i].eye} position={[-t.w / 2 + EYE, 0, 0.016]} />
+          <Text font={archivo} fontSize={FS} anchorX="center" anchorY="middle" position={[0.12, 0, 0.018]}>
             {t.name}
-            <meshBasicMaterial ref={(el) => void (el && (mats[i].text = el))} color={INK_HEX} transparent depthWrite={false} />
+            <meshBasicMaterial ref={(el) => void (el && (mats[i].text = el))} color={INK} transparent depthWrite={false} />
           </Text>
         </group>
       ))}
-      <mesh ref={ring} rotation-x={-Math.PI / 2} material={ringMat}>
-        <ringGeometry args={[1.26, 1.38, 64]} />
-      </mesh>
     </group>
   )
 }
 
-// ---------- 6.3 EXPERIENCE: tall paper cards on alternating walls ----------
+// ---------- EXPERIENCE: standing slabs, printed on the face, their edges painted ----------
 export const CW = 2.4
-export const CH = 3.4
+export const CH = 2.9
 const PX = 250 // canvas px per metre
 const TILT = THREE.MathUtils.degToRad(25)
 // 1.25× on desktop: at the 6 m landing the card fills ~35% of the width and its 23 px body text reads ≥ 13 px
@@ -273,98 +259,62 @@ function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, m
   g.fillText(line, x, y)
   return y + lh
 }
-function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  g.beginPath()
-  g.roundRect(x, y, w, h, r)
-}
-
-// Card face drawn to a canvas: paper fill, ink badge (initials until a logo file exists), org, role, dates, body, link.
-// compact (cards out of focus): the badge and the company name only, large enough to read ≥ 18 px from down the hall.
+// The printed face. Name first and big; the slab in focus adds role, dates and the story.
+const FONT = '"Archivo Variable"'
 function cardTexture(i: number, compact = false) {
   const e = experience[i]
   const c = document.createElement('canvas')
-  const W = CW * PX, H = CH * PX
+  const W = CW * PX, H = CH * PX, pad = 40, inner = W - pad * 2
   c.width = W * 2 // drawn at 2×: body text stays sharp at reading distance
   c.height = H * 2
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 8
-  const pad = 44
-  const draw = (logo?: HTMLImageElement) => {
+  const draw = () => {
     const g = c.getContext('2d')!
     g.setTransform(2, 0, 0, 2, 0, 0)
-    g.clearRect(0, 0, W, H)
-    rr(g, 2, 2, W - 4, H - 4, 34)
-    g.fillStyle = '#FBFAF8'
-    g.fill()
-    g.strokeStyle = 'rgba(17,19,23,0.08)'
-    g.lineWidth = 2
-    g.stroke()
-    const bs = compact ? 160 : 88 // badge size
-    rr(g, pad, pad, bs, bs, bs * 0.2)
-    g.fillStyle = INK_HEX
-    g.fill()
-    if (logo) g.drawImage(logo, pad + bs * 0.16, pad + bs * 0.16, bs * 0.68, bs * 0.68)
-    else {
-      g.fillStyle = '#ffffff'
-      g.font = `500 ${bs * 0.34}px "IBM Plex Mono"`
-      g.textAlign = 'center'
-      g.fillText(e.initials, pad + bs / 2, pad + bs * 0.62)
-      g.textAlign = 'left'
-    }
-    if (compact) {
-      g.fillStyle = T.ink
-      // largest size (≤ 84 px) at which the longest word fits the card: LPU ADMISSIONS ran off the edge at 84
-      let fs = 84
-      for (; fs > 36; fs -= 4) {
-        g.font = `700 ${fs}px "Sora Variable"`
-        if (Math.max(...e.org.split(' ').map((w) => g.measureText(w).width)) <= W - pad * 2) break
-      }
-      wrap(g, e.org, pad, pad + bs + 120, W - pad * 2, fs * 1.1)
-      tex.needsUpdate = true
-      return
-    }
-    g.fillStyle = T.mono
-    g.font = '500 18px "IBM Plex Mono"'
-    g.textAlign = 'right'
-    g.fillText(`04.${String(i + 1).padStart(2, '0')}`, W - pad, pad + 22)
-    g.textAlign = 'left'
+    g.fillStyle = PAPER
+    g.fillRect(0, 0, W, H)
     g.fillStyle = T.ink
-    g.font = '700 40px "Sora Variable"'
-    let y = wrap(g, e.org, pad, 214, W - pad * 2, 46)
-    g.font = '500 22px "Sora Variable"'
-    g.fillStyle = T.ink
-    y = wrap(g, e.role, pad, y + 6, W - pad * 2, 30)
-    g.font = '500 17px "IBM Plex Mono"'
-    g.fillStyle = T.mono
-    y = wrap(g, [e.when, e.type, e.place].filter(Boolean).join(' · ').toUpperCase(), pad, y + 4, W - pad * 2, 26)
-    g.fillStyle = 'rgba(17,19,23,0.1)'
-    g.fillRect(pad, y + 8, W - pad * 2, 2)
-    g.font = '400 23px "Sora Variable"'
+    g.textBaseline = 'alphabetic'
+    // the largest size at which the longest word fits, narrow and heavy
+    let fs = compact ? 120 : 92
+    for (; fs > 40; fs -= 2) {
+      g.font = `800 ${fs}px ${FONT}`
+      if (Math.max(...e.org.split(' ').map((w) => g.measureText(w).width)) <= inner) break
+    }
+    let y = wrap(g, e.org, pad, pad + fs * 0.74, inner, fs * 0.92)
+    if (compact) return void (tex.needsUpdate = true)
+    g.fillRect(pad, y - fs * 0.92 + 34, inner, 3)
+    y += 82 - fs * 0.92
+    g.font = `650 27px ${FONT}`
+    y = wrap(g, e.role, pad, y, inner, 33)
+    g.font = `450 23px ${FONT}`
     g.fillStyle = T.secondary
-    y = wrap(g, e.body, pad, y + 52, W - pad * 2, 34)
+    y = wrap(g, [e.when, e.type, e.place].filter(Boolean).join(', '), pad, y + 2, inner, 30)
+    g.font = `450 27px ${FONT}`
+    g.fillStyle = T.ink
+    y = wrap(g, e.body, pad, y + 30, inner, 38)
     if (e.link) {
-      g.font = '500 20px "IBM Plex Mono"'
-      g.fillStyle = INK_HEX
-      g.fillText(`${e.link.label} ↗`, pad, y + 14)
+      g.font = `650 25px ${FONT}`
+      g.fillStyle = T.signal
+      g.fillText(e.link.label, pad, y + 18)
     }
     tex.needsUpdate = true
   }
   draw()
-  void Promise.all(['700 40px "Sora Variable"', '500 22px "Sora Variable"', '500 18px "IBM Plex Mono"'].map((f) => document.fonts.load(f))).then(() => {
-    if (!e.logo) return draw()
-    const img = new Image()
-    img.onload = () => draw(img)
-    img.src = e.logo
-  })
+  void Promise.all(['450 23px', '650 27px', '800 92px'].map((f) => document.fonts.load(`${f} ${FONT}`))).then(draw)
   return tex
 }
+const DEPTH = 0.09
+const slabGeo = new RoundedBoxGeometry(CW + 0.02, CH + 0.02, DEPTH, 3, 0.02).translate(0, 0, -DEPTH / 2 - 0.004)
+const slabMat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...lin(ROOMS[3].room)), roughness: 0.8 })
 
 const CARDS = experience.map((e, i) => {
   const m = expCardM(i)
   const { p, yaw, side } = frame(m / L)
   const s = i % 2 ? -1 : 1 // first card on the right wall
-  const at = p.clone().addScaledVector(side, s * 2.3).setY(2.25) // 1.25×2.4 m card stays inside the 4 m arch posts
+  const at = p.clone().addScaledVector(side, s * 2.3).setY(1.92) // 1.25×2.4 m card stays inside the 4 m arch posts
   // facing the path, opened 25° toward the approaching camera
   const n = side.clone().multiplyScalar(-s * Math.cos(TILT)).addScaledVector(fwd(yaw), -Math.sin(TILT))
   return { e, m, at, base: Math.atan2(n.x, n.z) }
@@ -374,10 +324,14 @@ export function ExperienceCards() {
   const root = useRef<THREE.Group>(null!)
   const cards = useRef<THREE.Group[]>([])
   probes.cards = cards.current
-  const looks = useRef<{ face: THREE.MeshBasicMaterial; line: THREE.MeshBasicMaterial; shade: THREE.MeshBasicMaterial }[]>([])
-  const k = useMemo(() => CARDS.map((c) => ({ b: 0.5, a: c.base, v: 0 })), []) // b: focus blend, a/v: the turn spring
+  const k = useMemo(() => CARDS.map((c) => ({ a: c.base, v: 0 })), []) // the turn spring: angle, velocity
+  useEffect(() => {
+    const mine: Slab[] = CARDS.map((_, i) => ({ o: cards.current[i], w: CW, h: CH, on: () => root.current.visible && cards.current[i].visible, hit: (speed, side) => void (k[i].v += (i % 2 ? 1 : -1) * side * Math.min(speed, 9) * 0.35) }))
+    mine.forEach((c) => slabs.add(c))
+    return () => mine.forEach((c) => slabs.delete(c))
+  }, [k])
   const maps = useMemo(() => CARDS.map((_, i) => [cardTexture(i, true), cardTexture(i)]), [])
-  const faces = useMemo(() => maps.map(([m]) => new THREE.MeshBasicMaterial({ map: m, alphaTest: 0.5 })), [maps])
+  const faces = useMemo(() => maps.map(([m]) => new THREE.MeshBasicMaterial({ map: m, color: new THREE.Color().setScalar(0.84) })), [maps])
 
   useFrame(({ camera }, dt) => {
     const m = camM()
@@ -403,36 +357,17 @@ export function ExperienceCards() {
       st.v += (TURN_W * TURN_W * (to - st.a) - 2 * TURN_Z * TURN_W * st.v) * h
       st.a += st.v * h
       g.rotation.y = st.a
-      easing.damp(k[i], 'b', on ? 1 : 0.5, 0.35, dt)
-      const l = looks.current[i]
-      l.face.map = maps[i][on ? 1 : 0] // only the card in focus carries body text
-      // paper under a little less light off focus (≤ 0.84 keeps the white below the bloom threshold)
-      l.face.color.setScalar(0.8 + 0.04 * (k[i].b - 0.5) * 2)
-      // the card in focus: a peach top edge and a peach offset shadow
-      l.line.opacity = (k[i].b - 0.5) * 2
-      l.shade.opacity = 0.9 * l.line.opacity
+      faces[i].map = maps[i][on ? 1 : 0] // only the slab in focus carries body text
     })
   })
 
   return (
-    <group ref={root} scale={1}>
+    <group ref={root}>
       {CARDS.map((c, i) => (
         <group key={c.e.id} ref={(el) => void (el && (cards.current[i] = el))} position={c.at} rotation-y={c.base} scale={CARD_S}>
-          <mesh material={faces[i]} castShadow ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], face: faces[i] }))}>
+          <mesh geometry={slabGeo} material={slabMat} castShadow receiveShadow />
+          <mesh material={faces[i]}>
             <planeGeometry args={[CW, CH]} />
-          </mesh>
-          <Text font={sora} fontSize={0.92} letterSpacing={-0.02} anchorX="center" anchorY="bottom" position={[0, -CH / 2 + 0.1, 0.01]}
-            onSync={(t: any) => { const [x0, , x1] = t.textRenderInfo.blockBounds; t.scale.setScalar(Math.min(1, (CW - 0.2) / (x1 - x0))) }}>
-            {c.e.ghost}
-            <meshBasicMaterial color={hex(VIOLET)} transparent opacity={0.07} depthWrite={false} />
-          </Text>
-          <mesh position={[0, CH / 2 - 0.05, 0.012]}>
-            <planeGeometry args={[CW - 0.3, 0.06]} />
-            <meshBasicMaterial ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], line: el }))} color={hex(PEACH)} transparent opacity={0} depthWrite={false} />
-          </mesh>
-          <mesh position={[0.14, -0.14, -0.03]}>
-            <planeGeometry args={[CW, CH]} />
-            <meshBasicMaterial ref={(el) => void (el && (looks.current[i] = { ...looks.current[i], shade: el }))} color={hex(PEACH)} transparent opacity={0} depthWrite={false} />
           </mesh>
         </group>
       ))}

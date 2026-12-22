@@ -1,26 +1,20 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import gsap from 'gsap'
-import { boot } from '../data/content'
+import { boot, quick } from '../data/content'
+import { toggleMotion } from './BottomBar'
 import { useStore } from '../store/useStore'
 import { enterSite } from '../lib/lenis'
 import { handoff } from '../lib/handoff'
 import { primeAudio } from '../lib/audio'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
-import { useScramble } from './Scramble'
 import { track } from '@vercel/analytics'
-import { ROOMS, hex } from '../styles/palette'
 
-const SWATCH = ROOMS.map((r) => hex(r.room)) // the six rooms, in walking order: doubles as the palette preview
-
-const TYPE_MS = 14
-const LINE_MS = 120
 const MIN_MS = 600
 const AUTO_MS = 1200 // the gate opens by itself from here, once the 3D is ready; any scroll, tap or key opens it sooner
-const SHORT_MS = 300 // return visit in the same tab: no typing
+const SHORT_MS = 300 // return visit in the same tab
 const CAP_MS = 4000 // past this, unfinished 3D assets no longer hold the gate
 const STALL_MS = 8000 // no canvas at all by now: the plain page
 const HARD_MS = 12000 // past this the loader gives up on the 3D entirely: the plain page takes over (no frames needed) 
-const TYPED_MS = boot.prompt.length * TYPE_MS
 
 function seenThisSession() {
   try {
@@ -45,7 +39,6 @@ document.addEventListener('keydown', (e) => onBootKey?.(e), { capture: true })
 export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>; onDone: () => void }) {
   const [short] = useState(seenThisSession)
   const [reduced] = useState(prefersReducedMotion)
-  const [el, setEl] = useState(0)
   const [pct, setPct] = useState(0)
   // a /work/:slug link keeps the Enter gate too: its Enter must enter, not land on the case's close button (route.ts opens the case after)
   const wantsIn = useRef(false) // a gesture before the canvas exists: go in the moment it does
@@ -54,10 +47,6 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   const root = useRef<HTMLDivElement>(null)
   const bg = useRef<HTMLDivElement>(null)
   const enterBtn = useRef<HTMLButtonElement>(null)
-
-  const name = useScramble(boot.name, short || reduced ? 'static' : 'in')
-  const typed = short ? boot.prompt.length : Math.min(boot.prompt.length, Math.floor(el / TYPE_MS))
-  const lines = short ? boot.log.length : el < TYPED_MS ? 0 : Math.min(boot.log.length, Math.floor((el - TYPED_MS) / LINE_MS) + 1)
 
   // Bar follows real loading (drei useProgress via the store + canvas mounted), capped so it never beats the minimum time, lerped.
   useEffect(() => {
@@ -76,7 +65,6 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
       if (cap - shown < 0.5) shown = cap
       shownRef.current = shown
       setPct(shown)
-      setEl(now)
       if (sceneReady && (wantsIn.current || (shown >= 100 && now >= (short ? SHORT_MS : AUTO_MS)))) dismiss(false)
     }
     gsap.ticker.add(tick)
@@ -116,12 +104,12 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
       tl.to(stage.current, { opacity: 1, duration: 0.5 }, 0)
       tl.call(enter, [], 0)
     } else {
-      // One shot: the name lifts off letter by letter, the background wipes up after it, and the "?" dissolves in.
-      tl.to(root.current!.querySelectorAll('.boot-enter, .boot-term, .boot-swatch'), { opacity: 0, duration: 0.25 }, 0)
-      tl.to(root.current!.querySelectorAll('.boot-name .cell'), { yPercent: -70, opacity: 0, duration: 0.45, ease: 'power2.in', stagger: 0.018 }, 0)
+      // One shot: the name lifts off letter by letter, the background wipes up after it, and the "?" gets up.
+      tl.to(root.current!.querySelectorAll('.boot-enter, .boot-bar'), { opacity: 0, duration: 0.25 }, 0)
+      tl.to(root.current!.querySelectorAll('.boot-name .cell'), { yPercent: -110, duration: 0.5, ease: 'power3.in', stagger: 0.014 }, 0)
       tl.to(bg.current, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.7, ease: 'expo.inOut' }, 0.3)
       tl.to(stage.current, { opacity: 1, scale: 1, duration: 0.8, ease: 'expo.out' }, 0.4)
-      tl.to(handoff, { intro: 1, duration: 0.9, ease: 'expo.out' }, 0.7)
+      gsap.to(handoff, { intro: 1, duration: 1.9, delay: 0.6, ease: 'none' }) // off the timeline: the page is usable before he has settled
       tl.call(enter, [], 0.8)
     }
   }
@@ -160,8 +148,6 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
   useEffect(() => () => void (onBootKey = null), [])
 
   const shown = Math.floor(pct)
-  const filled = Math.floor(shown / 10)
-  const bar = `[${'█'.repeat(filled)}${'░'.repeat(10 - filled)}] ${String(shown).padStart(3, '0')}%`
 
   return (
     <div
@@ -176,39 +162,18 @@ export function BootLoader({ stage, onDone }: { stage: RefObject<HTMLDivElement>
     >
       <div ref={bg} className="boot-bg" />
       <div className="boot-center">
-        <div className="boot-name" aria-hidden>
-          {/* each cell keeps the real letter's width so fallback glyphs can't make the name jump */}
-          <span>
-            {[...boot.name].map((c, i) => (
-              <span key={i} className="cell" data-c={c}>
-                <i>{[...name][i]}</i>
-              </span>
-            ))}
-          </span>
-        </div>
-        <span className="boot-swatch" aria-hidden>
-          {SWATCH.map((c, i) => (
-            <i key={c} style={{ background: c, transform: `scaleX(${Math.min(1, Math.max(0, ((pct - (i * 100) / 6) * 6) / 100))})` }} />
-          ))}
-        </span>
-        <button ref={enterBtn} className="boot-enter" data-cursor="ENTER">
-          <span className="roll"><span>{boot.enter}</span></span>
-        </button>
-      </div>
-      <div className="boot-term">
-        <p>
-          {boot.prompt.slice(0, typed)}
-          <span className="boot-caret" aria-hidden />
+        <p className="boot-name" aria-hidden>
+          {[...boot.name].map((c, i) => <span key={i} className="cell">{c}</span>)}
         </p>
-        <div aria-live="polite">
-          {boot.log.slice(0, lines).map((l) => (
-            <p key={l}>
-              <span className="ok">[ OK ]</span> {l}
-            </p>
-          ))}
+        {/* the walk in miniature: the crab scuttles from the question to the crate as the scene loads */}
+        <div className="boot-bar" role="progressbar" aria-label="Loading" aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100} style={{ '--p': pct / 100 } as React.CSSProperties}>
+          <span aria-hidden>{boot.from}</span>
+          <i aria-hidden><b /></i>
+          <span aria-hidden>{boot.to}</span>
         </div>
-        <p className="boot-bar" role="progressbar" aria-label="Loading" aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100}>
-          {bar}
+        <p className="boot-go">
+          <button ref={enterBtn} className="boot-enter">{boot.enter}</button>
+          <button className="boot-read" onClick={(e) => (e.stopPropagation(), toggleMotion())}>{quick.open}, no 3D</button>
         </p>
       </div>
     </div>

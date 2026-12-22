@@ -15,7 +15,7 @@ lenis.stop()
 
 // The walk: a critically damped spring (Unity SmoothDamp) from scroll progress to the position everything shows.
 // Its velocity is continuous, so a wheel notch bends the camera's speed curve instead of kinking it.
-const SMOOTH = 0.4 // s
+const SMOOTH = 0.25 // s: half of a wheel notch in 0.2 s. At 0.55 the walk trailed the hand by half a second and read as lag
 // r: the aerial ending, 0..1 over the scroll tail past the end of the line (CameraRig cranes up over the whole corridor). p stays 1 there.
 export const walk = { p: 0, v: 0, r: 0 }
 function spring(to: number, dt: number) {
@@ -80,7 +80,11 @@ function snap() {
 }
 
 // The static page has its own section heights: the active station is the last section whose top passed a third of the screen.
-const liteStation = () => stations.findLastIndex((s, i) => !i || (document.getElementById(s.id)?.getBoundingClientRect().top ?? Infinity) < innerHeight / 3)
+// Its order differs from the walk's (work comes first), so compare positions, not indexes.
+const liteStation = () => {
+  const tops = stations.map((s, i) => (i ? document.getElementById(s.id)?.getBoundingClientRect().top ?? Infinity : -1e6))
+  return tops.reduce((b, y, i) => (y < innerHeight / 3 && y > tops[b] ? i : b), 0)
+}
 
 export function step(dt: number) {
   loop.t += Math.min(dt, 1 / 30)
@@ -96,7 +100,15 @@ export function step(dt: number) {
   if (walk.p !== st.progress) st.lite ? useStore.setState({ progress: walk.p, activeStation: liteStation() }) : st.setProgress(walk.p)
   loop.render(loop.t)
 }
-const tick = (_t: number, dtMs: number) => void (loop.paused || (step(dtMs / 1000), snap()))
+// Time comes from the display's own frame clock. GSAP's is Date.now() at callback time: whole milliseconds plus however late
+// the callback ran, so at a constant speed every frame moved a slightly wrong distance (4% on average, seen as judder).
+const frameTime = () => Number(document.timeline.currentTime ?? performance.now())
+let last = frameTime()
+const tick = () => {
+  const now = frameTime(), dt = (now - last) / 1000
+  last = now
+  if (!loop.paused) step(dt), snap()
+}
 gsap.ticker.add(tick)
 gsap.ticker.lagSmoothing(0)
 

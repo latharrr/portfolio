@@ -18,7 +18,7 @@ const row = (p: Project) => {
   return `<li><h3>${own ? a({ label: p.name, href: `/work/${p.slug}` }) : esc(p.name)}</h3><p>${esc(catLine(p))}. ${esc(filled(p.built))}${link ? ` ${a({ label: link.href.replace('https://', ''), href: link.href })}` : ''}</p></li>`
 }
 const homeHtml = `<main class="prerender"><h1>Deepanshu Lathar — ${esc(ROLE)}</h1><p>${esc(hero.title)}</p>
-<h2>About</h2><p>${esc(about.title.join(' '))} ${esc(about.body)}</p><ul>${about.stats.map((s) => `<li>${s.value.toLocaleString('en-US')}${s.plus ? '+' : ''} ${esc(s.label)}</li>`).join('')}</ul>
+<h2>About</h2><p>${esc(about.title)} ${esc(about.body)}</p><ul>${about.stats.map((s) => `<li>${s.value.toLocaleString('en-US')}${s.plus ? '+' : ''} ${esc(s.label)}</li>`).join('')}</ul>
 <h2>Stack</h2><ul>${stack.chips.map((c) => `<li>${esc(c.label)}: ${esc(c.body)} ${esc(stack.tags.filter((t) => t.chips.includes(c.id)).map((t) => t.name).join(', '))}</li>`).join('')}</ul>
 <h2>Experience</h2><ul>${experience.map((e) => `<li><h3>${esc(e.org)}</h3><p>${esc(e.role)}, ${esc(e.when)}. ${esc(e.body)}</p></li>`).join('')}</ul>
 <h2>Work</h2><ul>${projects.map(row).join('\n')}</ul>

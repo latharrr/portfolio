@@ -1,5 +1,4 @@
 import { useFrame } from '@react-three/fiber'
-import { easing } from 'maath'
 import * as THREE from 'three'
 import { HALL_END, LINE_LENGTH_M, WORK_LAND, stations } from '../data/content'
 import { walk } from '../lib/lenis'
@@ -8,6 +7,8 @@ import { T } from '../styles/palette'
 
 // Edit KEYS to reshape the walk: [x, y, f] where f ≈ scroll progress at that point (0..1).
 // x = S-bends, y = camera height (eye 1.7). z is solved so the whole line is exactly LINE_LENGTH_M.
+// The hero copy keeps its height on a short phone, so the lens tips down further to lift him clear of the name.
+const HOME_TILT = 7 + THREE.MathUtils.clamp((844 - innerHeight) / 80, 0, 2.5)
 const HX = isMobile ? 1 : 4 // the hall sweep; the phone wall is only 2 tiles wide
 const KEYS: [number, number, number][] = [
   [0, 1.7, 0],
@@ -145,23 +146,23 @@ const LAND_PITCH = THREE.MathUtils.degToRad(5)
 const hallPitch = (m: number) =>
   ss(m, LAND_M - 17, LAND_M - 7) * (1 - ss(m, HALL_END + 4, HALL_END + 11)) * HALL_PITCH + ss(m, LAND_M - 12, LAND_M - 2) * (1 - ss(m, LAND_M + 3, LAND_M + 15)) * LAND_PITCH
 
-const AHEAD = 6 / LINE_LENGTH_M
+// Phones look as far ahead as the companion walks, or a bend takes him out of the narrow frame.
+const ahead = (t: number) => (6 + (isMobile ? 5 * ss(t, 0, 0.04) : 0)) / LINE_LENGTH_M
 export const look = new THREE.Vector3()
 const aim = new THREE.PerspectiveCamera()
-const baseQ = new THREE.Quaternion()
-let aimed = false
 // Case-study dive (Wall.tsx): v 0..1 blends the walk pose into a pose square in front of the clicked poster.
 export const dive = { v: 0, pos: new THREE.Vector3(), quat: new THREE.Quaternion() }
 
 function orient(cam: THREE.Object3D, t: number) {
   cam.lookAt(look)
   cam.rotateX(-Math.max(pitchAt(t * LINE_LENGTH_M) * PITCH, hallPitch(t * LINE_LENGTH_M)))
+  if (isMobile) cam.rotateX(-THREE.MathUtils.degToRad(HOME_TILT) * (1 - ss(t, 0.02, 0.07))) // phones: the "?" stands above the name, not behind it
   cam.rotateZ(rollAt(t))
 }
 /** The settled camera pose at walk p = t (no damping): for framing checks at init. */
 export function poseAt<C extends THREE.Object3D>(t: number, cam: C) {
   lineAt(settle(t), cam.position)
-  lineAt(Math.min(t + AHEAD, 1), look).lerp(CRATE_LOOK, ss(t, 0.93, 1))
+  lineAt(Math.min(t + ahead(t), 1), look).lerp(CRATE_LOOK, ss(t, 0.93, 1))
   orient(cam, t)
   cam.updateMatrixWorld()
   return cam
@@ -170,7 +171,7 @@ export function poseAt<C extends THREE.Object3D>(t: number, cam: C) {
 // Aerial ending (walk.r 0→1, the scroll tail past the end of the line): a crane shot. The camera pulls back, up and off to the side to a
 // high three-quarter view over the corridor's middle, so all six rooms lie across the frame; far plane and fog open up.
 export const AIR = { at: 0.94, side: 102, h: 87, look: 0.71, far: 420 }
-const AIR_TALL = { ...AIR, at: 1, side: 15, h: 90, look: 0.42 } // portrait: 240 m won't fit across, so look down the line
+const AIR_TALL = { ...AIR, at: 1, side: 15, h: 104, look: 0.7 } // portrait: 240 m won't fit across, so look down the line, tipped to hold it above the ending's card
 const air = new THREE.Vector3(), airLook = new THREE.Vector3()
 const boom = new THREE.PerspectiveCamera() // a camera, so lookAt aims its -z
 // Blended from the walk pose (k: fast in), so a "Back to start" from up here descends onto the moving walk instead of
@@ -186,21 +187,21 @@ function crane(r: number, cam: THREE.Camera, aimer: THREE.Object3D, fog: THREE.F
   cam.position.lerp(boom.position, k)
   aimer.quaternion.slerp(boom.quaternion, k)
   const far = THREE.MathUtils.lerp(140, AIR.far, e)
-  // near opens too: at 0.1 m the depth buffer resolves ~1 cm 130 m out and the boards' print (1 mm off its mount) z-fights
-  if (c.far !== far) ((c.far = far), (c.near = THREE.MathUtils.lerp(0.1, 3, e * e)), c.updateProjectionMatrix())
+  // near opens too, or the thin parts far below z-fight
+  if (c.far !== far) ((c.far = far), (c.near = THREE.MathUtils.lerp(0.5, 3, e * e)), c.updateProjectionMatrix())
   // the fog closes exactly at the far plane, so the floor never shows a clipped edge
   if (fog) (fog.near = THREE.MathUtils.lerp(T.fogNear, AIR.far * 0.6, e)), (fog.far = THREE.MathUtils.lerp(T.fogFar, AIR.far, e))
 }
 
 // Position comes straight from the walk (already smooth); orientation is aimed 6 m ahead (onto the crate at the end),
-// pitched and banked from the precomputed arrays, then damped as one quaternion.
+// pitched and banked from the precomputed arrays. No damping of its own: a second lag made the scene swim against the walk.
 export function CameraRig() {
-  useFrame(({ camera, scene }, dt) => {
+  useFrame(({ camera, scene }) => {
     const t = (rig.t = walk.p)
     lineAt(settle(t), camera.position)
-    lineAt(Math.min(t + AHEAD, 1), look).lerp(CRATE_LOOK, ss(t, 0.93, 1))
+    lineAt(Math.min(t + ahead(t), 1), look).lerp(CRATE_LOOK, ss(t, 0.93, 1))
     if (isMobile) {
-      // phones: widen to 75° over the finale so the whole crate and its ✓ fit above the contact card
+      // phones: widen to 75° over the finale so the whole crate fits above the contact card
       const fov = 50 + 25 * ss(t, 0.93, 1)
       const cam = camera as THREE.PerspectiveCamera
       if (Math.abs(cam.fov - fov) > 0.01) ((cam.fov = fov), cam.updateProjectionMatrix())
@@ -208,9 +209,7 @@ export function CameraRig() {
     aim.position.copy(camera.position)
     orient(aim, t)
     if (walk.r > 0 || (camera as THREE.PerspectiveCamera).far !== 140) crane(walk.r, camera, aim, scene.fog as THREE.Fog | null)
-    if (aimed) easing.dampQ(baseQ, aim.quaternion, 0.12, dt, Infinity, undefined, 1e-6)
-    else (baseQ.copy(aim.quaternion), (aimed = true))
-    camera.quaternion.copy(baseQ)
+    camera.quaternion.copy(aim.quaternion)
     if (dive.v > 0) (camera.position.lerp(dive.pos, dive.v), camera.quaternion.slerp(dive.quat, dive.v))
   })
   return null

@@ -5,10 +5,11 @@ import { easing } from 'maath'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import gsap from 'gsap'
 import * as THREE from 'three'
-import sora from '@fontsource/sora/files/sora-latin-800-normal.woff?url'
+import archivo from '@fontsource/archivo/files/archivo-latin-800-normal.woff?url'
 import { HALL_END, LINE_LENGTH_M, WORK_LAND, WORK_PITCH, stations } from '../data/content'
 import { catLine, complete, media } from '../data/projects'
 import { walk } from '../lib/lenis'
+import { pal } from '../lib/pal'
 import { openCase } from '../lib/route'
 import { useStore } from '../store/useStore'
 import { isMobile } from '../lib/device'
@@ -16,11 +17,13 @@ import { hud } from '../ui/hud'
 import { PRINT_DIM } from './Effects'
 import { dims, frame } from './Corridor'
 import { dive, lineAt, poseAt, rig } from './CameraRig'
-import { COBALT, INK, PAPER, SUN, hex } from '../styles/palette'
+import { INK, PAPER, T } from '../styles/palette'
+import { slabs, type Slab } from './Play'
+import { board, wood } from './wood'
 
-// WORK hall: a curated show. Each complete project stands alone on a large Ink easel, alternating right and left of the
+// WORK hall: a curated show. Each complete project stands alone on a large pine easel, alternating right and left of the
 // walk, one hero per frame: easel k is placed where the settled camera at its hero metre (landing + k × WORK_PITCH) frames
-// it in its side third. A pool of light on the floor and the project name in Ink type in front of each. Nothing between.
+// it in its side third. The project name is painted on the floor in front of each. Nothing between.
 const TW = 3.84 // poster, m (1.6× the first cut, so the hero easel fills ~45% of the frame)
 const TH = 2.4
 const MAT = 0.06 // white mount
@@ -28,13 +31,12 @@ const FR = 0.04 // Ink frame edge
 const LEAN = THREE.MathUtils.degToRad(18) // the poster leans back on its easel, square to the 20°-pitched hall camera
 const FOOT = 0.85 // poster bottom edge above the floor
 const PC = new THREE.Vector3(0, FOOT + (TH / 2) * Math.cos(LEAN), -(TH / 2) * Math.sin(LEAN)) // poster centre, easel space
-const Y = 0.02 // the yellow gallery floor over the hall floor
 const L = LINE_LENGTH_M
 const LAND_M = WORK_LAND * L
 const IN = [stations[4].start + 0.005, stations[5].start + 0.01]
 const NAME_Z = 1.0 // the floor name's centre, in front of the easel
 const NAME_W = 3.6 // m, longest floor name: no wider than the poster
-const nameSize = (name: string) => Math.min(0.8, NAME_W / (name.length * 0.6)) // Sora 800 ≈ 0.6 em a glyph
+const nameSize = (name: string) => Math.min(0.8, NAME_W / (name.length * 0.56)) // Archivo 800 ≈ 0.56 em a glyph
 
 // Slot k: easel base (floor) and yaw. Searched against the settled camera at the hero metre (16:9, fov 50): the poster
 // on the right (even k) or left, as wide as ~45% of the frame, a touch below the horizon, its corners and floor name all
@@ -111,7 +113,7 @@ const fitsHall = (e: THREE.Object3D) => { const c = clearance(e.position, e.rota
 // Where the hall narrows (past 205 m) a board that cannot keep its clearance at its hero metre slides along the walk,
 // nearest first: forward by under half a pitch, back to no nearer than 2.5 m past the board before, so the order holds.
 let prevM = -Infinity
-const SLOTS: Slot[] = complete.map((_, k) => {
+export const SLOTS: Slot[] = (isMobile ? [] : complete).map((_, k) => {
   const m0 = LAND_M + k * WORK_PITCH
   for (let i = 0; i <= 160; i++) {
     const m = m0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.25
@@ -125,79 +127,49 @@ const SLOTS: Slot[] = complete.map((_, k) => {
   console.assert(false, `WORK easel ${k} cannot be framed with its wall and camera clearance`)
   return solve(k, m0).best
 })
+/** A board's top edge near its corner away from `from`, in the world: a seat for the buddy, clear of the menu bar. */
+export const boardTop = (t: Slot, from: THREE.Vector3, out: THREE.Vector3) => out.set(Math.sign((t.pos.x - from.x) * Math.cos(t.yaw) - (t.pos.z - from.z) * Math.sin(t.yaw)) * (TW / 2 - 0.3), (TH / 2) * Math.cos(LEAN) + 0.05, (-TH / 2) * Math.sin(LEAN)).add(PC).applyAxisAngle(THREE.Object3D.DEFAULT_UP, t.yaw).add(t.pos)
 if (import.meta.env.DEV) SLOTS.forEach((t, k) => {
   const c = clearance(t.pos, t.yaw), m = lineNear(t.pos)
   console.info(`[work] easel ${k} ${complete[k].slug} at ${m.toFixed(1)} m (x ${t.pos.x.toFixed(2)}, z ${t.pos.z.toFixed(2)}): wall ${c.wall.toFixed(2)} m, camera ${c.cam.toFixed(2)} m`)
   if (c.wall < WALL_GAP || c.cam < CAM_GAP) console.warn(`[work] easel ${k} (${complete[k].slug}) breaks clearance: wall ${c.wall.toFixed(2)} m (min ${WALL_GAP}), camera ${c.cam.toFixed(2)} m (min ${CAM_GAP})`)
 })
 
-// the yellow gallery floor and its faint grid, from the hall's start to under the CONTACT approach
-const [M0, M1] = [LAND_M - 17, HALL_END + 15]
-const z0 = lineAt(M0 / L, new THREE.Vector3()).z
-const z1 = lineAt(M1 / L, new THREE.Vector3()).z
-const floorGeo = new THREE.PlaneGeometry(20, z0 - z1).rotateX(-Math.PI / 2).translate(0, Y, (z0 + z1) / 2)
-const CELL = 3
-const gridMat = new THREE.ShaderMaterial({
-  transparent: true,
-  depthWrite: false,
-  uniforms: { uCam: { value: new THREE.Vector3() } },
-  vertexShader: /* glsl */ `
-    varying vec3 vWorld;
-    void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: /* glsl */ `
-    uniform vec3 uCam; varying vec3 vWorld;
-    void main() {
-      vec2 q = vWorld.xz / ${CELL.toFixed(1)};
-      vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q);
-      float line = 1.0 - min(min(g.x, g.y), 1.0);
-      float fade = 1.0 - smoothstep(4.0, 34.0, distance(vWorld, uCam));
-      gl_FragColor = vec4(vec3(0.0), line * fade * 0.06);
-    }`,
-})
-
-// Light pool: a soft Paper glow on the floor round each easel's front, as if a spot hung over it. The fall-off is grey on
-// black for alphaMap (it reads green), since a transparent canvas gradient premultiplies to a hard edge.
-const poolTex = (() => {
-  const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 })
-  const g = c.getContext('2d')!
-  const r = g.createRadialGradient(128, 128, 0, 128, 128, 128)
-  r.addColorStop(0, '#fff'), r.addColorStop(0.6, '#e0e0e0'), r.addColorStop(0.85, '#606060'), r.addColorStop(1, '#000')
-  g.fillStyle = r
-  g.fillRect(0, 0, 256, 256)
-  return new THREE.CanvasTexture(c)
-})()
-const poolGeo = new THREE.PlaneGeometry(9.6, 8).rotateX(-Math.PI / 2)
-
-// Easel (Ink), in easel space (+z faces the camera): a ledge under the poster, two legs leaning back with it, a back strut.
-const easelGeo = (() => {
-  const up = new THREE.Vector3(0, Math.cos(LEAN), -Math.sin(LEAN))
-  const leg = (x: number) => {
-    const len = (FOOT + TH + 0.45) / Math.cos(LEAN)
-    const mid = up.clone().multiplyScalar(len / 2).add(new THREE.Vector3(x, 0, -0.06))
-    return new THREE.CylinderGeometry(0.04, 0.045, len, 8).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up)).translate(mid.x, mid.y, mid.z)
-  }
-  const top = up.clone().multiplyScalar((FOOT + TH * 0.8) / Math.cos(LEAN)).add(new THREE.Vector3(0, 0, -0.1))
-  const foot = new THREE.Vector3(0, 0, top.z - 1.2)
-  const strut = new THREE.CylinderGeometry(0.035, 0.035, top.distanceTo(foot), 8)
-    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(foot).normalize()))
-    .translate(...top.clone().add(foot).multiplyScalar(0.5).toArray())
-  const ledge = new THREE.BoxGeometry(TW + 0.4, 0.1, 0.2).translate(0, FOOT - 0.05, 0.02)
-  return mergeGeometries([ledge, leg(-TW / 2 + 0.3), leg(TW / 2 - 0.3), strut])
-})()
-const easelMat = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.55 })
+// Easel, in easel space (+z faces the camera), in the crate's pine: two legs leaning back with the poster, a grooved ledge with
+// a lip, a brace across the back, and the strut it all rests on. Square-sawn timber, pegged with steel.
+const beam = (a: THREE.Vector3, b: THREE.Vector3, w: number, d: number) => {
+  const dir = b.clone().sub(a)
+  return board(w, dir.length(), d).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize())).translate(...a.clone().add(b).multiplyScalar(0.5).toArray())
+}
+const onLeg = (x: number, y: number, z = -0.09) => new THREE.Vector3(x, y, -y * Math.tan(LEAN) + z)
+const [LEG_X, LEG_TOP] = [TW / 2 - 0.42, FOOT + TH + 0.28]
+const easelGeo = mergeGeometries([
+  ...[-1, 1].map((s) => beam(onLeg(s * LEG_X, 0), onLeg(s * LEG_X, LEG_TOP), 0.1, 0.055)),
+  beam(onLeg(0, FOOT * 0.55, -0.11), onLeg(0, FOOT + TH * 0.86, -0.15).setZ(onLeg(0, FOOT + TH * 0.86).z - 0.06), 0.1, 0.045),
+  board(2 * LEG_X + 0.3, 0.09, 0.05).rotateX(-LEAN).translate(...onLeg(0, FOOT + TH * 0.86, -0.135).toArray()),
+  board(2 * LEG_X + 0.3, 0.09, 0.05).rotateX(-LEAN).translate(...onLeg(0, FOOT * 0.55, -0.135).toArray()),
+  beam(onLeg(0, FOOT + TH * 0.82, -0.2), new THREE.Vector3(0, 0, STRUT_Z), 0.085, 0.05),
+  board(TW + 0.34, 0.06, 0.2, 0, FOOT - 0.11, -0.2),
+  board(TW + 0.34, 0.1, 0.035, 0, FOOT - 0.09, -0.085),
+])
+const pegGeo = mergeGeometries([-1, 1].flatMap((s) => [FOOT * 0.55, FOOT - 0.11, FOOT + TH * 0.86].map((y) => {
+  const p = onLeg(s * LEG_X, y, -0.056)
+  return new THREE.CylinderGeometry(0.02, 0.02, 0.02, 16).rotateX(Math.PI / 2 - LEAN).translate(p.x, p.y, p.z)
+})))
+const pegMat = new THREE.MeshStandardMaterial({ color: '#4A4642', roughness: 0.4, metalness: 0.4 })
 const mountMat = new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.85 })
 const frameMat = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.6 })
 const posterGeo = new THREE.PlaneGeometry(TW, TH)
 // mount + Ink frame behind a poster plane (plane space: XY, +z out of the print)
 const backing = () => {
-  const mount = new THREE.Mesh(new THREE.BoxGeometry(TW + 2 * MAT, TH + 2 * MAT, 0.03).translate(0, 0, -0.016), mountMat)
+  const mount = new THREE.Mesh(new THREE.BoxGeometry(TW + 2 * MAT, TH + 2 * MAT, 0.03).translate(0, 0, -0.03), mountMat) // 15 mm behind the print: closer than that, the depth buffer mixes the two far down the hall and the board flickers
   mount.castShadow = true
-  mount.add(new THREE.Mesh(new THREE.BoxGeometry(TW + 2 * (MAT + FR), TH + 2 * (MAT + FR), 0.03).translate(0, 0, -0.024), frameMat))
+  mount.add(new THREE.Mesh(new THREE.BoxGeometry(TW + 2 * (MAT + FR), TH + 2 * (MAT + FR), 0.03).translate(0, 0, -0.045), frameMat))
   mount.traverse((o) => (o.raycast = () => {}))
   return mount
 }
 
-// Hover/FLIP tile: the print in its mount, lifted off the easel; its cobalt shadow grows with the lift.
+// Hover/FLIP tile: the print in its mount, lifted off the easel; its red edge shows with the lift.
 // The prints show the screenshot's own colours: no fog, no light, and alpha 0 in the frame tells Grade (Effects.tsx) to leave them alone.
 const printMat = (map: THREE.Texture | null) =>
   new THREE.MeshBasicMaterial({
@@ -205,7 +177,7 @@ const printMat = (map: THREE.Texture | null) =>
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.ZeroFactor,
   })
 const overlayMat = printMat(null)
-const shadeMat = new THREE.MeshBasicMaterial({ color: hex(COBALT), transparent: true, opacity: 0, depthWrite: false })
+const shadeMat = new THREE.MeshBasicMaterial({ color: T.signal, transparent: true, opacity: 0, depthWrite: false })
 
 // the 2× capture of a poster, decoded off the main thread (an <img> texture would decode on upload and drop a frame)
 async function sharpMap(slug: string, aniso: number) {
@@ -221,23 +193,19 @@ async function sharpMap(slug: string, aniso: number) {
 const ptr = { x: 0, y: 0, free: false }
 const ndc = new THREE.Vector2()
 const ray = new THREE.Raycaster()
-const railPt = new THREE.Vector2()
 
 export function Wall() {
   const posters = useTexture(complete.map((p) => media(p.slug, 'poster.avif')))
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
-  const size = useThree((s) => s.size)
   const aniso = Math.min(8, useThree((s) => s.gl).capabilities.getMaxAnisotropy())
   const groups = useRef<THREE.Group[]>([])
-  const pools = useRef<THREE.MeshBasicMaterial[]>([])
-  const poolMeshes = useRef<THREE.Mesh[]>([])
   // one poster plane per project, inside its easel group: centred on PC, leaning back LEAN
   const meshes = useMemo(
     () => complete.map((_, j) => {
       posters[j].colorSpace = THREE.SRGBColorSpace
       posters[j].anisotropy = aniso
       const m = new THREE.Mesh(posterGeo, printMat(posters[j]))
-      m.position.copy(PC).add(new THREE.Vector3(0, 0, 0.012))
+      m.position.copy(PC).add(new THREE.Vector3(0, 0, 0.035))
       m.rotation.x = -LEAN
       m.add(backing())
       m.userData.j = j
@@ -258,6 +226,14 @@ export function Wall() {
     return m
   }, [])
   const s = useMemo(() => ({ hov: null as Slot | null, h: 0, acc: 1, from: null as Slot | null, hit: null as Slot | null }), [])
+
+  // a thrown crab rocks the easel on its feet (Play.tsx)
+  const rock = useMemo(() => complete.map(() => ({ x: 0, v: 0 })), [])
+  useEffect(() => {
+    const mine: Slab[] = meshes.map((o, j) => ({ o, w: TW + 0.2, h: TH + 0.2, on: () => dive.v === 0, hit: (speed, side) => void (rock[j].v -= side * Math.min(speed, 9) * 0.09) }))
+    mine.forEach((c) => slabs.add(c))
+    return () => mine.forEach((c) => slabs.delete(c))
+  }, [meshes, rock])
 
   const pick = (x: number, y: number) => {
     ray.setFromCamera(ndc.set(x, y), camera)
@@ -281,7 +257,7 @@ export function Wall() {
     }
     const click = (e: MouseEvent) => {
       const st = useStore.getState()
-      if (!ptr.free || st.caseSlug || rig.t < IN[0] || rig.t > IN[1]) return
+      if (pal.busy || !ptr.free || st.caseSlug || rig.t < IN[0] || rig.t > IN[1]) return
       const t = pick((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
       if (!t) return
       s.from = s.hov = t
@@ -319,7 +295,6 @@ export function Wall() {
   useFrame((_, dt) => {
     const st = useStore.getState()
     const on = rig.t > IN[0] - 0.03 && rig.t < IN[1]
-    gridMat.uniforms.uCam.value.copy(camera.position)
 
     SLOTS.forEach((t) => {
       const g = groups.current[t.j]
@@ -328,21 +303,11 @@ export function Wall() {
       const far = THREE.MathUtils.smoothstep(t.pos.distanceTo(camera.position), 13, 26) * (1 - THREE.MathUtils.smoothstep(walk.r, 0, 0.1))
       g.scale.setScalar(1 - 0.18 * far)
       g.rotation.y = t.yaw * (1 + 1.2 * far) + Math.PI * THREE.MathUtils.smoothstep(walk.r, 0.2, 0.8) // aerial ending: the easels turn their prints up to the crane
+      const k = rock[t.j]
+      if (Math.abs(k.x) + Math.abs(k.v) > 1e-4) (k.v += (-110 * k.x - 4 * k.v) * Math.min(dt, 1 / 30)), (k.x += k.v * Math.min(dt, 1 / 30))
+      g.rotation.x = k.x
       g.updateMatrixWorld()
-      // hover: the poster's spotlight comes up under it (a touch wider and brighter) while the print lifts
-      const up = s.hov === t && !s.from ? s.h : 0
-      if (pools.current[t.j]) pools.current[t.j].opacity = 0.75 + 0.5 * up
-      if (poolMeshes.current[t.j]) poolMeshes.current[t.j].scale.setScalar(1 + 0.1 * up)
     })
-
-    // a board walked past leaves through the right edge, where the rail stands: the rail steps aside until it is gone
-    if (on && !isMobile) {
-      const under = [-150, -75, 0, 75, 150].some((y) => [90, 34].some((x) => {
-        ray.setFromCamera(railPt.set(1 - (2 * x) / size.width, (-2 * y) / size.height), camera)
-        return ray.intersectObjects(meshes, false).length > 0
-      }))
-      document.querySelector('.meter')?.toggleAttribute('data-covered', under)
-    }
 
     // HIGH only: the prints within 15 m swap to their 2048 px capture, and drop it again past 30 m; never more than 3 held
     if ((s.acc += dt) > 0.25) {
@@ -361,12 +326,12 @@ export function Wall() {
       })
     }
 
-    // hover: raycast the stored pointer every frame, so scrolling under a still pointer updates it too
-    const hit = !s.from && on && ptr.free && !st.caseSlug ? pick(ptr.x, ptr.y) : null
+    // hover: raycast the stored pointer every frame, but not while walking: boards passing under a still pointer would light up one after another
+    const hit = !s.from && on && Math.abs(walk.v) < 0.004 && ptr.free && !st.caseSlug && st.cursor !== 'Grab' ? pick(ptr.x, ptr.y) : null
     if (!s.from && hit !== s.hit) {
       if (hit && hit !== s.hov) s.h = 0
       s.hov = (s.hit = hit) ?? s.hov // keep the last tile while its lift fades out
-      useStore.setState({ cursor: hit ? 'VIEW' : '' })
+      useStore.setState({ cursor: hit ? 'View' : '' })
     }
     if (!s.from) easing.damp(s, 'h', hit ? 1 : 0, 0.12, dt)
     const t = s.from ?? s.hov
@@ -406,20 +371,13 @@ export function Wall() {
 
   return (
     <>
-      {/* the gallery floor: Sun yellow, takes the easels' shadows; its faint grid on top */}
-      <mesh geometry={floorGeo} receiveShadow>
-        <meshStandardMaterial color={hex(SUN)} emissive={hex(SUN)} emissiveIntensity={0.08} roughness={0.85} />
-      </mesh>
-      <mesh geometry={floorGeo} material={gridMat} position-y={0.002} />
       {complete.map((p, j) => (
-        <group key={p.slug} position={[SLOTS[j].pos.x, Y, SLOTS[j].pos.z]} ref={(g) => void (g && (groups.current[j] = g))}>
-          <mesh ref={(m) => void (m && (poolMeshes.current[j] = m))} geometry={poolGeo} position={[0, 0.03, 1.2]} renderOrder={5}> {/* clear of the floor: mm offsets z-fight at 20 m */}
-            <meshBasicMaterial ref={(m) => void (m && (pools.current[j] = m))} color={PAPER} alphaMap={poolTex} transparent opacity={0.75} depthWrite={false} />
-          </mesh>
-          <mesh geometry={easelGeo} material={easelMat} castShadow receiveShadow raycast={() => {}} />
+        <group key={p.slug} position={[SLOTS[j].pos.x, 0, SLOTS[j].pos.z]} ref={(g) => void (g && (groups.current[j] = g))}>
+          <mesh geometry={easelGeo} material={wood} castShadow receiveShadow raycast={() => {}} />
+          <mesh geometry={pegGeo} material={pegMat} raycast={() => {}} />
           <primitive object={meshes[j]} />
-          <Text font={sora} fontSize={nameSize(p.name)} letterSpacing={-0.01} anchorX="center" anchorY="middle"
-            position={[0, 0.05, NAME_Z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={6}>
+          <Text font={archivo} fontSize={nameSize(p.name)} letterSpacing={-0.01} anchorX="center" anchorY="middle"
+            position={[0, 0.012, NAME_Z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={6}>
             {p.name}
             <meshBasicMaterial color={INK} transparent depthWrite={false} />
           </Text>

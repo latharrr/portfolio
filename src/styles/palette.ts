@@ -1,6 +1,6 @@
 import { LINE_LENGTH_M, stations } from '../data/content'
 
-// 8.6 "Light Rooms": the one source of truth for colour. Geometry is matte Paper; each room's colour comes from light.
+// The one source of truth for colour. Daylight is neutral; each room's colour is pigment on its walls, never coloured light.
 // Rooms are written in OKLCH, converted to sRGB here, and crossfade in OKLCH (an RGB mix greys out between complements).
 export type LCH = [number, number, number] // L 0–1, chroma, hue in degrees
 export type RGB = [number, number, number] // linear sRGB 0–1
@@ -68,50 +68,25 @@ const PAPER_L = lch(PAPER), INK_L = lch(INK)
 // Ink or Paper on a background: whichever has the higher WCAG ratio
 export const textOn = (bg: LCH) => (contrast(lin(INK_L), lin(bg)) >= contrast(lin(PAPER_L), lin(bg)) ? INK : PAPER)
 
-// Every colour of the 3D world goes through this: HSL saturation × SAT, hue and lightness untouched (in HSL that is a pull
-// toward the mid-grey of the same lightness). The cream UI panels are neutrals above and never pass here.
-const SAT = 0.82
-export const soft = (c: LCH): LCH => {
-  const v = lin(c).map(enc), g = (Math.max(...v) + Math.min(...v)) / 2
-  return lch('#' + v.map((x) => Math.round((g + (x - g) * SAT) * 255).toString(16).padStart(2, '0')).join(''))
-}
+// ---------- one accent: the ball, the line it draws, the links ----------
+export const SIGNAL: LCH = [0.6, 0.23, 31]
+export const LACQUER: LCH = [0.55, 0.22, 30] // the same red as paint: a step deeper, since daylight and the grade lift it back
 
-// ---------- rooms: same lightness/chroma family, the hue walks the wheel along the path ----------
-export const COBALT = soft([0.55, 0.25, 264])
-export const SUN = soft([0.88, 0.17, 95])
-const SUN_LIGHT = soft([0.82, 0.19, 90]) // 8.7: WORK's lights, deeper than the Sun swatch
-const OCHRE = soft([0.45, 0.12, 75]) // WORK's DEEP: warm ochre-brown walls
-const EMBER = soft([0.36, 0.1, 45]) // SHIPPED's DEEP: warm brown-orange
-export const TANGERINE = soft([0.7, 0.2, 45])
-export const MAGENTA = soft([0.63, 0.26, 355])
-export const VIOLET = soft([0.55, 0.25, 295])
-export const CORAL = soft([0.72, 0.18, 35])
-export const GOLD = soft([0.82, 0.16, 75])
-export const LIME = soft(lch('#C6FF3D'))
-export const PEACH = soft(lch('#FFB38A'))
-
-// Indexed like data/content.ts stations. key = the colour of the 3D key light (the accent, except WORK's Ink accent,
-// which as a light would be darkness: there the key is Paper). ev = exposure in stops (WORK's yellow would clip).
-type Room = { name: string; room: LCH; to?: LCH; accent: LCH; key?: LCH; ev?: number; deep?: LCH }
+// ---------- rooms: a wall pigment per station, indexed like data/content.ts. WORK is bare plaster so the projects carry the colour ----------
+type Room = { name: string; room: LCH }
 export const ROOMS: Room[] = [
-  { name: 'Cobalt', room: COBALT, accent: SUN },
-  { name: 'Tangerine', room: TANGERINE, accent: COBALT },
-  { name: 'Magenta', room: MAGENTA, accent: LIME },
-  { name: 'Violet', room: VIOLET, accent: PEACH },
-  { name: 'Sun', room: SUN_LIGHT, accent: INK_L, key: SUN_LIGHT, ev: -0.6, deep: OCHRE },
-  { name: 'Coral→Gold', room: CORAL, to: GOLD, accent: COBALT, deep: EMBER },
+  { name: 'Cobalt', room: [0.48, 0.23, 262] },
+  { name: 'Viridian', room: [0.55, 0.125, 162] },
+  { name: 'Marigold', room: [0.82, 0.17, 82] },
+  { name: 'Rose', room: [0.73, 0.15, 2] },
+  { name: 'Plaster', room: [0.9, 0.018, 80] },
+  { name: 'Clay', room: [0.62, 0.15, 45] },
 ]
 
 const S = stations.map((s) => s.start)
 export const FADE = 10 / LINE_LENGTH_M // crossfade: 10 m centred on each station's doorway arch
-const own = (i: number, t: number) => {
-  const r = ROOMS[i]
-  return r.to ? mix(r.room, r.to, sm((t - S[i]) / (1 - S[i]))) : r.room // SHIPPED walks coral → gold to the end
-}
-const nextOf = (i: number, t: number) => (i < ROOMS.length - 1 ? own(i + 1, t) : (ROOMS[i].to ?? ROOMS[i].room))
-export const darker = (c: LCH): LCH => [c[0] * 0.8, c[1], c[2]]
 
-export type RoomState = { room: LCH; accent: LCH; key: LCH; next: LCH; ev: number; i: number; k: number }
+export type RoomState = { room: LCH; i: number; k: number }
 let last = NaN, memo: RoomState
 // Room state at line fraction t: a 10 m OKLCH crossfade around each station start.
 export function roomAt(t: number): RoomState {
@@ -119,34 +94,19 @@ export function roomAt(t: number): RoomState {
   let i = 0
   while (i < S.length - 1 && t >= S[i + 1] - FADE / 2) i++
   const k = i ? sm((t - S[i] + FADE / 2) / FADE) : 1
-  const j = Math.max(0, i - 1), a = ROOMS[j], b = ROOMS[i]
   last = t
-  return (memo = {
-    room: mix(own(j, t), own(i, t), k),
-    accent: mix(a.accent, b.accent, k),
-    key: mix(a.key ?? a.accent, b.key ?? b.accent, k),
-    next: mix(nextOf(j, t), nextOf(i, t), k),
-    ev: (a.ev ?? 0) + ((b.ev ?? 0) - (a.ev ?? 0)) * k,
-    i,
-    k,
-  })
+  return (memo = { room: mix(ROOMS[Math.max(0, i - 1)].room, ROOMS[i].room, k), i, k })
 }
-// The colour a doorway arch (or any fixed point) owns: its station's room, half/half exactly on a station start.
-export const roomOwn = (u: number) => own(Math.max(0, S.findLastIndex((s) => u >= s)), u)
-// 8.7 values: DEEP = the room hue at L 0.34 (fins, columns, floor runner), LIGHT = near-white tinted toward a hue (the opening ahead).
-export const deepOwn = (u: number): LCH => {
-  const i = Math.max(0, S.findLastIndex((s) => u >= s)), r = ROOMS[i]
-  return r.deep ?? [0.34, Math.min(r.room[1], 0.16 * SAT), r.room[2]]
-}
-export const lightOf = (c: LCH): LCH => [0.95, Math.min(c[1], 0.05), c[2]]
+// The pigment a fixed point on the line owns: its station's.
+export const roomOwn = (u: number) => ROOMS[Math.max(0, S.findLastIndex((s) => u >= s))].room
 
 // Neutral type colours for canvas-drawn text (cards, captions) and the CSS fallbacks.
-export const T = { paper: PAPER, ink: INK, mist: MIST, secondary: '#55565E', mono: '#6B6C73', fogNear: 25, fogFar: 140 } as const
+export const T = { paper: PAPER, ink: INK, mist: MIST, secondary: '#55565E', mono: '#6B6C73', signal: hex(SIGNAL), fogNear: 45, fogFar: 140 } as const
 export const css: Record<string, string> = {
   '--bg': PAPER,
   '--fg': INK,
   '--ink': INK,
   '--paper': PAPER,
   '--secondary': T.secondary,
-  '--mono-ink': T.mono,
+  '--accent': T.signal,
 }

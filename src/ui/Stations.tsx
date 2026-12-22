@@ -9,7 +9,6 @@ import { catLine, complete, media, posterSmall } from '../data/projects'
 import { openCase } from '../lib/route'
 import { WorkPill } from './WorkUI'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
-import { useScramble } from './Scramble'
 
 gsap.registerPlugin(SplitText)
 const reduced = prefersReducedMotion()
@@ -32,7 +31,7 @@ function useReveal(root: RefObject<HTMLElement | null>, on: boolean, onFirst?: (
     if (reduced) return
     const split = SplitText.create(root.current!.querySelectorAll('[data-split]'), { type: 'lines', mask: 'lines', aria: 'none' })
     const tl = gsap.timeline({ delay })
-    tl.fromTo(boxes, { clipPath: 'inset(0% 0% 100% 0% round 20px)' }, { clipPath: 'inset(0% 0% 0% 0% round 20px)', duration: 0.9, ease: 'expo.out' })
+    tl.fromTo(boxes, { clipPath: 'inset(0% 0% 100% 0% round 10px)' }, { clipPath: 'inset(0% 0% 0% 0% round 10px)', duration: 0.9, ease: 'expo.out' })
     if (split.lines.length) tl.from(split.lines, { yPercent: 110, stagger: 0.03, duration: 0.9, ease: 'expo.out', clearProps: 'transform' }, 0.1)
     tl.set(boxes, { clipPath: 'none' })
     return () => (tl.kill(), split.revert())
@@ -42,10 +41,6 @@ function useReveal(root: RefObject<HTMLElement | null>, on: boolean, onFirst?: (
 const R = { 'data-reveal': '' }
 const panelR = isMobile ? {} : R
 const sheetR = isMobile ? R : {}
-
-function Kicker({ i }: { i: number }) {
-  return <p className="kicker" aria-hidden>{stations[i].n} — {stations[i].label}</p>
-}
 
 function About({ on }: { on: boolean }) {
   const root = useRef<HTMLElement>(null)
@@ -62,11 +57,7 @@ function About({ on }: { on: boolean }) {
     <section id="about" ref={root} className="station" data-on={on || undefined} aria-labelledby="about-h" onFocus={focusWalk(1)}>
       <div className="sheet" {...sheetR}>
         <div className="panel r" {...panelR}>
-          <Kicker i={1} />
-          <h2 id="about-h">
-            <span className="ln" data-split>{about.title[0]}</span>
-            <span className="ln dim" data-split>{about.title[1]}</span>
-          </h2>
+          <h2 id="about-h" data-split>{about.title}</h2>
           <p className="body" data-split>{about.body}</p>
           <ul className="stats">
             {about.stats.map((s, i) => (
@@ -89,10 +80,8 @@ function Stack({ on }: { on: boolean }) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const tagRow = useRef<HTMLUListElement>(null)
   const chip = useStore((s) => s.chip)
-  const lite = useStore((s) => s.lite)
   useEffect(() => void (tagRow.current && (tagRow.current.scrollLeft = 0)), [chip]) // phone: a new chip's tools start at the left
   const c = stack.chips[chip]
-  const title = useScramble(c.label, reduced ? 'static' : 'in', 420, 18, chip)
   useReveal(root, on)
   // Walking through STACK steps the chips in order (five equal bands); a tap holds until the walk crosses a band.
   useEffect(() => {
@@ -117,7 +106,6 @@ function Stack({ on }: { on: boolean }) {
     <section id="stack" ref={root} className="station" data-on={on || undefined} aria-labelledby="stack-h" onFocus={focusWalk(2)}>
       <div className="sheet" {...sheetR}>
         <div className="panel l" {...panelR}>
-          <Kicker i={2} />
           <h2 id="stack-h"><span className="ln" data-split>{stack.title}</span></h2>
           <div className="chips" role="tablist" aria-label="What I ship" onKeyDown={onKey}>
             {stack.chips.map((k, i) => (
@@ -128,24 +116,24 @@ function Stack({ on }: { on: boolean }) {
               </button>
             ))}
           </div>
-        </div>
-        <div className="panel r detail" id="stack-panel" role="tabpanel" aria-labelledby={`chip-${c.id}`} {...panelR}>
-          <h3><span className="sr-only">{c.label}</span><span aria-hidden>{title}</span></h3>
-          <p className="body swap" key={chip}>{c.body}</p>
-          <ul ref={tagRow} className="tags" aria-label="Tools">
-            {stack.tags.map((t) => (
-              <li key={t.name} data-hot={t.chips.includes(c.id) || undefined}>
-                {/* the landscape 3D view hides this list (its tags float in the scene), so it stays out of the tab order there */}
-                <button tabIndex={isMobile || lite ? 0 : -1} onClick={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect()
-                  useStore.setState({ tip: { text: `used in: ${t.usedIn.join(' · ')}`, x: r.left + r.width / 2, y: r.top + r.height / 2 } })
-                }}>
-                  {t.name}<span className="vh"> — used in {t.usedIn.join(', ')}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className="hint-line">{stack.hint}</p>
+          <div className="detail" id="stack-panel" role="tabpanel" aria-labelledby={`chip-${c.id}`}>
+            <h3 className="swap" key={c.id}>{c.label}</h3>
+            <p className="body swap" key={`b${chip}`}>{c.body}</p>
+            <ul ref={tagRow} className="tags" aria-label="Tools">
+              {stack.tags.map((t) => (
+                <li key={t.name} data-hot={t.chips.includes(c.id) || undefined}>
+                  {/* the landscape 3D view hides this list (its tags float in the scene), so it stays out of the tab order there */}
+                  <button tabIndex={isMobile ? 0 : -1} onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect()
+                    useStore.setState({ tip: { text: `Used in ${t.usedIn.join(', ')}`, x: r.left + r.width / 2, y: r.top + r.height / 2 } })
+                  }}>
+                    {t.name}<span className="vh"> used in {t.usedIn.join(', ')}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="hint-line">{stack.hint}</p>
+          </div>
         </div>
       </div>
     </section>
@@ -161,15 +149,14 @@ function Experience({ on }: { on: boolean }) {
   return (
     <section id="experience" ref={root} className="station exp" data-on={on || undefined} aria-labelledby="exp-h" onFocus={focusWalk(3)}>
       <div className="sheet" {...sheetR}>
-        <Kicker i={3} />
         <h2 id="exp-h" className="vh">Experience</h2>
         <ol>
           {experience.map((e, i) => (
             <li key={e.id} data-current={i === cur || undefined}>
               <h3>{e.org}</h3>
-              <p className="meta">{[e.role, e.when, e.type, e.place].filter(Boolean).join(' · ')}</p>
+              <p className="meta">{[e.role, e.when, e.type, e.place].filter(Boolean).join(', ')}</p>
               <p className="body">{e.body}</p>
-              {e.link && <a href={e.link.href} target="_blank" rel="noreferrer">{e.link.label} ↗</a>}
+              {e.link && <a href={e.link.href} target="_blank" rel="noreferrer">{e.link.label}</a>}
             </li>
           ))}
         </ol>
@@ -178,14 +165,12 @@ function Experience({ on }: { on: boolean }) {
   )
 }
 
-// 05 WORK without the wall (lite page, and phones): a 2-column poster grid; a poster opens the case.
+// 05 WORK without the wall (phones): a 2-column poster grid; a poster opens the case.
 // On a phone over the 3D line it is a full-screen sheet whose list the WORK stretch of scroll moves through.
 function WorkGrid({ on }: { on: boolean }) {
   const list = useRef<HTMLUListElement>(null)
   const bar = useRef<HTMLElement>(null)
-  const lite = useStore((s) => s.lite)
   useEffect(() => {
-    if (lite) return void (list.current!.style.transform = '')
     const [a, b] = [stations[4].start + 0.01, stations[5].start - 0.02]
     return useStore.subscribe((s) => {
       const el = list.current!
@@ -193,11 +178,10 @@ function WorkGrid({ on }: { on: boolean }) {
       el.style.transform = `translateY(${-k * Math.max(0, el.scrollHeight - el.parentElement!.clientHeight)}px)`
       bar.current!.style.transform = `scaleX(${k})`
     })
-  }, [lite])
+  }, [])
   return (
     <section id="work" className="station work-grid" data-on={on || undefined} aria-labelledby="work-h">
       <div className="wg-head">
-        <Kicker i={4} />
         <h2 id="work-h">{WORK_TITLE}</h2>
         <WorkPill on={on} />
       </div>
@@ -218,17 +202,17 @@ function WorkGrid({ on }: { on: boolean }) {
           ))}
         </ul>
       </div>
-      {!lite && <p className="wg-next" aria-hidden>Keep scrolling — contact <span>↓</span><i><b ref={bar} /></i></p>}
+      <p className="wg-next" aria-hidden>Keep scrolling <span>↓</span><i><b ref={bar} /></i></p>
     </section>
   )
 }
 
-// 06 CONTACT: enters 0.7 s after the crate lid opens (ShippedCrate sets `shipped`). The email pill scrambles and
+// 06 CONTACT: enters 0.7 s after he lands in the crate (ShippedCrate sets `shipped`). The email button
 // leans toward the pointer on hover; a click opens mail and also copies the address, with a toast.
 // While EMAIL is a placeholder the CTA reads "Email me →" and opens LinkedIn instead of mailing TODO.
 const MAIL = !EMAIL.includes('TODO')
 const CTA = MAIL ? { text: EMAIL, href: `mailto:${EMAIL}`, label: `Email ${EMAIL}` } : { text: 'Email me', href: contact.links[0].href, label: 'Email me via LinkedIn' }
-function CopyEmail({ tab }: { tab?: number }) {
+export function CopyEmail({ tab }: { tab?: number }) {
   const [done, setDone] = useState(false)
   useEffect(() => {
     if (!done) return
@@ -244,12 +228,10 @@ function CopyEmail({ tab }: { tab?: number }) {
 function Contact({ on }: { on: boolean }) {
   const root = useRef<HTMLElement>(null)
   const cta = useRef<HTMLAnchorElement>(null)
-  const [hover, setHover] = useState(0)
   const [copied, setCopied] = useState(false)
   const [over, setOver] = useState(false)
   useEffect(() => useStore.setState({ sealed: over || copied }), [over, copied])
   useEffect(() => () => useStore.setState({ sealed: false }), [])
-  const text = useScramble(CTA.text, hover ? 'in' : 'static', 450, 16, hover)
   useReveal(root, on, undefined, 0.7)
   useEffect(() => {
     if (!copied) return
@@ -267,23 +249,22 @@ function Contact({ on }: { on: boolean }) {
     <section id="contact" ref={root} className="station contact" data-on={on || undefined} aria-labelledby="contact-h" onFocus={focusWalk(5)}>
       <div className="sheet" {...sheetR}>
         <div className="panel l" {...panelR}>
-          <Kicker i={5} />
           <h2 id="contact-h">
             <span className="ln" data-split>{contact.title[0]}</span>
-            <span className="ln dim" data-split>{contact.title[1]}</span>
+            <span className="ln" data-split>{contact.title[1]}</span>
           </h2>
-          <a ref={cta} className="cta" href={CTA.href} data-cursor="SAY HI" aria-label={CTA.label} {...(!MAIL && { target: '_blank', rel: 'noopener noreferrer' })}
-            onMouseEnter={() => (setHover((n) => n + 1), setOver(true))} onMouseMove={pull} onMouseLeave={() => (release(), setOver(false))} onClick={copy}
+          <a ref={cta} className="cta" href={CTA.href} data-cursor="Say hi" aria-label={CTA.label} {...(!MAIL && { target: '_blank', rel: 'noopener noreferrer' })}
+            onMouseEnter={() => setOver(true)} onMouseMove={pull} onMouseLeave={() => (release(), setOver(false))} onClick={copy}
             onFocus={() => setOver(true)} onBlur={() => setOver(false)}>
-            <span aria-hidden>{text}</span><span className="arr" aria-hidden>→</span>
+            <span aria-hidden>{CTA.text}</span><span className="arr" aria-hidden>→</span>
           </a>
           {MAIL && <CopyEmail />}
           <ul className="links">
             {contact.links.map((l) => (
-              <li key={l.label}><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label} <span aria-hidden>↗</span></a></li>
+              <li key={l.label}><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a></li>
             ))}
           </ul>
-          <p className="note" data-split>{contact.note}<br />{contact.credit}</p>
+          <p className="note" data-split>{contact.note} {contact.credit}</p>
         </div>
       </div>
       <p className="toast" role="status" data-on={copied || undefined}>{copied ? contact.copied : ''}</p>
@@ -324,24 +305,21 @@ export function Stations() {
   const shipped = useStore((s) => s.shipped && !s.rising)
   const aerial = useStore((s) => s.aerial)
   const caseOpen = useStore((s) => !!s.caseSlug)
-  const lite = useStore((s) => s.lite)
   return (
     <div className="stations" id="content" tabIndex={-1}>
       <About on={a === 1} />
       <Stack on={a === 2} />
       <Experience on={a === 3} />
-      {(lite || isMobile) && <WorkGrid on={lite || (a === 4 && !caseOpen)} />}
-      <Contact on={lite || shipped} />
-      {!lite && (
-        <div className="end" data-on={aerial || undefined} aria-hidden={!aerial}>
-          <p className="end-line">{contact.end}</p>
-          <div className="end-cta">
-            <a className="cta" href={CTA.href} tabIndex={aerial ? 0 : -1}>{MAIL ? contact.mail : CTA.text}</a>
-            {MAIL && <CopyEmail tab={aerial ? 0 : -1} />}
-            <button className="pill start" tabIndex={aerial ? 0 : -1} onClick={backToTop}>{contact.start}</button>
-          </div>
+      {isMobile && <WorkGrid on={a === 4 && !caseOpen} />}
+      <Contact on={shipped} />
+      <div className="end" data-on={aerial || undefined} aria-hidden={!aerial}>
+        <p className="end-line">{contact.end}</p>
+        <div className="end-cta">
+          <a className="cta" href={CTA.href} tabIndex={aerial ? 0 : -1}>{MAIL ? contact.mail : CTA.text}</a>
+          {MAIL && <CopyEmail tab={aerial ? 0 : -1} />}
+          <button className="pill start" tabIndex={aerial ? 0 : -1} onClick={backToTop}>{contact.start}</button>
         </div>
-      )}
+      </div>
       <Tip />
     </div>
   )

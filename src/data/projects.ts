@@ -1,6 +1,6 @@
 
 // WORK wall + case studies. Copy is the user's own (step 7.3 brief): never invent numbers; RESULT stays 'TODO' until they supply it.
-export const CATEGORIES = ['PRODUCT', 'INTERNAL TOOLS', 'AI', 'CLIENT WEB', '3D'] as const
+export const CATEGORIES = ['Product', 'Internal tools', 'AI', 'Client web', '3D'] as const
 export type Category = (typeof CATEGORIES)[number]
 
 export type Project = {
@@ -31,7 +31,7 @@ export const filled = (s: string) => (real(s) ? s : '') // case-study fields: TO
 // one-liner, stack, link) and every count on the site follows. Also missing: stack and link for SangSafar and Sunstar Sales.
 export const projects: Project[] = [
   {
-    slug: 'proofmart', name: 'ProofMart', cats: ['PRODUCT'], year: '2026',
+    slug: 'proofmart', name: 'ProofMart', cats: ['Product'], year: '2026',
     problem: 'Fintech risk teams re-check PDF bank statements by hand, and an LLM verdict on a document is not something you can audit.',
     built: 'An explainable document-forensics API: deterministic checks on balances and duplicate rows, every finding pinned to its page, row and box, returning REVIEW or INCONCLUSIVE rather than guessing.',
     result: 'In production use at one company for document verification.',
@@ -42,7 +42,7 @@ export const projects: Project[] = [
   // TODO(deepanshu): new Gapl screenshot of a real result (no SAMPLE badge) as poster.avif, 01.avif, sm/ copy and og.jpg. loop.mp4
   // was recorded with its left edge cut off ("apl reads…"), so it stays off until a new recording replaces it.
   {
-    slug: 'gapl', name: 'Gapl', cats: ['PRODUCT'], year: '2025',
+    slug: 'gapl', name: 'Gapl', cats: ['Product'], year: '2025',
     problem: 'Recruiters give a resume about six seconds, and the candidate never finds out what sank it.',
     built: 'Resume intelligence SaaS: ATS scoring, a recruiter simulation, gap detection, a four-week roadmap and Razorpay checkout.',
     result: 'Live and self-serve at gapl.143.lat, built solo to learn payments end to end.',
@@ -51,7 +51,7 @@ export const projects: Project[] = [
     device: 'laptop', realPoster: true, status: 'complete',
   },
   {
-    slug: 'spraykart', name: 'Spraykart', cats: ['CLIENT WEB'], year: '2026',
+    slug: 'spraykart', name: 'Spraykart', cats: ['Client web'], year: '2026',
     problem: 'A perfume retailer needed a storefront that sells the smell through a screen.',
     built: 'Scroll-driven Shopify storefront: custom theme sections, product storytelling and launch campaigns for the store.',
     result: 'Live and selling at spraykart.com.',
@@ -60,7 +60,7 @@ export const projects: Project[] = [
     device: 'laptop', realPoster: true, status: 'complete',
   },
   {
-    slug: 'lputv', name: 'LpuTV', cats: ['PRODUCT'], year: '2026',
+    slug: 'lputv', name: 'LpuTV', cats: ['Product'], year: '2026',
     problem: 'A campus holds thousands of strangers and offers no low-stakes way to meet one.',
     built: 'Anonymous ten-minute video calls between college students; WhatsApp OTP sign-in; nobody sees who you are until both say yes.',
     result: 'Live at tv.143.lat.',
@@ -78,7 +78,7 @@ export const projects: Project[] = [
     device: 'phone', realPoster: true, status: 'complete',
   },
   {
-    slug: 'picapool-ops', name: 'Picapool Ops Suite', cats: ['INTERNAL TOOLS'], year: '2025–26',
+    slug: 'picapool-ops', name: 'Picapool Ops Suite', cats: ['Internal tools'], year: '2025–26',
     problem: 'Campus launches ran on spreadsheets and WhatsApp chaos.',
     built: 'A role-based CRM, a WhatsApp API dashboard, deduped link attribution synced to Sheets, and merchant onboarding.',
     result: 'Powered a 2-month campus push reaching 3,000+ students; a flat-launch drive collected 1,000+ submissions in 72 hours.',
@@ -110,7 +110,7 @@ export const projects: Project[] = [
     stack: ['Python', 'Claude', 'Tavily', 'gpt-image-1', 'Supabase', 'LinkedIn Posts API'], links: [], device: 'phone',
   },
   {
-    slug: 'sangsafar', name: 'SangSafar', cats: ['PRODUCT'], year: '2026',
+    slug: 'sangsafar', name: 'SangSafar', cats: ['Product'], year: '2026',
     problem: 'TODO',
     built: 'Travel-buddy matching for students across colleges.',
     result: 'TODO',
@@ -135,28 +135,28 @@ export const projects: Project[] = [
     device: 'laptop', realPoster: true, status: 'complete',
   },
   {
-    slug: 'sunstar', name: 'Sunstar Sales', cats: ['CLIENT WEB'], year: '2026',
+    slug: 'sunstar', name: 'Sunstar Sales', cats: ['Client web'], year: '2026',
     problem: 'TODO',
     built: 'Premium site for the manufacturer, with a 3D scroll sub-page.',
     result: 'TODO',
     stack: [], links: [], device: 'laptop',
   },
   {
-    slug: 'tulips-oven', name: "Tulip's Oven", cats: ['CLIENT WEB'], year: '2026',
+    slug: 'tulips-oven', name: "Tulip's Oven", cats: ['Client web'], year: '2026',
     problem: 'TODO',
     built: 'Home bakery site + SEO.',
     result: 'TODO',
     stack: [], links: [{ label: 'Live', href: 'https://tulipsoven.com' }], device: 'laptop',
   },
   {
-    slug: 'shopsuhi', name: 'Shopsuhi', cats: ['CLIENT WEB'], year: '2026',
+    slug: 'shopsuhi', name: 'Shopsuhi', cats: ['Client web'], year: '2026',
     problem: 'TODO',
     built: 'Shopify womenswear store redesign.',
     result: 'TODO',
     stack: ['Shopify'], links: [{ label: 'Live', href: 'https://shopsuhi.com' }], device: 'laptop',
   },
   {
-    slug: '143-lat', name: '143.lat', cats: ['CLIENT WEB'], year: '2026',
+    slug: '143-lat', name: '143.lat', cats: ['Client web'], year: '2026',
     problem: 'TODO',
     built: 'Freelance studio site.',
     result: 'TODO',
@@ -179,4 +179,4 @@ export const media = (slug: string, file: 'poster.avif' | 'poster-2048.avif' | '
 // The phone WORK grid draws each poster about 170 px wide, so it gets a 640 px copy (public/media/sm, generated by
 // tools/make-small-posters.mjs) instead of the 1280 px one the 3D wall and the case study use.
 export const posterSmall = (slug: string) => `/media/sm/${slug}.avif?v=${MEDIA_V}`
-export const catLine = (p: Project) => `${p.cats.join(' · ')} / ${p.year}`
+export const catLine = (p: Project) => `${p.cats.join(', ')}, ${p.year}`

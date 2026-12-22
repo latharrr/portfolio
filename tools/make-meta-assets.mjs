@@ -32,7 +32,7 @@ await pg.locator('.boot-bar[aria-valuenow="100"]').waitFor({ timeout: 45000 })
 await pg.keyboard.press('Enter')
 await pg.locator('.boot').waitFor({ state: 'detached' })
 await pg.waitForTimeout(3500) // hero copy reveal
-await pg.addStyleTag({ content: '.foot, .meter, .meter-h { display: none !important; }' }) // no live clock in a still
+await pg.addStyleTag({ content: '.bar, .foot, .meter, .hero-cta, .cursor { display: none !important; } .hero-copy { left: 56px !important; bottom: 52px !important; }' }) // a poster, not a screenshot of controls
 await pg.screenshot({ path: 'public/og.jpg', type: 'jpeg', quality: 86 })
 await b.close()
 console.log('made favicons and og.jpg')

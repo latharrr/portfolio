@@ -1,20 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
-import { chrome, stations } from '../data/content'
+import { chrome, quick, stations } from '../data/content'
 import { useStore } from '../store/useStore'
 import { lenis, scrollToStation } from '../lib/lenis'
-import { isMobile } from '../lib/device'
+import { canMotion, isMobile } from '../lib/device'
+import { toggleMotion } from './BottomBar'
 import { prefersReducedMotion } from '../lib/useReducedMotion'
-import '../lib/sound' // drone + UI one-shots follow the store
-import { useScramble } from './Scramble'
+import '../lib/sound' // music and taps follow the store
 
 const reduced = prefersReducedMotion()
-
-// Label that scrambles for 250 ms each time `play` changes (hover, menu open). Screen readers get the plain label (sr-only).
-function Scrambled({ text, play, ms = 250 }: { text: string; play: number; ms?: number }) {
-  const out = useScramble(text, play && !reduced ? 'in' : 'static', ms, Math.min(25, ms / text.length / 1.5), play)
-  return <><span className="sr-only">{' ' + text}</span><span className="scr" style={{ width: `calc(${text.length} * (1ch + 0.08em))` }} aria-hidden>{out}</span></>
-}
 
 function go(e: React.MouseEvent, i: number) {
   e.preventDefault()
@@ -23,36 +17,24 @@ function go(e: React.MouseEvent, i: number) {
 
 function NavItem({ i, active, el }: { i: number; active: boolean; el: (a: HTMLAnchorElement | null) => void }) {
   const s = stations[i]
-  const [play, setPlay] = useState(0)
   return (
-    <a ref={el} href={`#${s.id}`} aria-current={active ? 'location' : undefined}
-      onPointerEnter={() => setPlay((n) => n + 1)} onClick={(e) => go(e, i)}>
-      <span className="n">{s.n}</span>
-      <Scrambled text={s.label} play={play} />
+    <a ref={el} href={`#${s.id}`} aria-current={active ? 'location' : undefined} onClick={(e) => go(e, i)}>
+      {s.label}
     </a>
   )
 }
 
-// White pill behind the active item: two round caps + a 100 px body stretched by scaleX, so the slide is transform-only
-// (a 1 px body rounds to 2 device px at DPR 1.5 and overshoots the cap).
-function useActivePill(active: number) {
+// The tab behind the active item slides and stretches to the next one.
+function useActiveTab(active: number) {
   const links = useRef<(HTMLAnchorElement | null)[]>([])
-  const parts = useRef<HTMLSpanElement[]>([])
+  const tab = useRef<HTMLSpanElement>(null)
   const placed = useRef(false)
   useLayoutEffect(() => {
+    if (isMobile) return
     const place = (instant: boolean) => {
       const a = links.current[active]
-      if (!a) return
-      const [l, body, r] = parts.current
-      const x = a.offsetLeft
-      const w = a.offsetWidth
-      const h = a.offsetHeight
-      const v = { duration: instant || reduced ? 0 : 0.5, ease: 'expo.out', overwrite: true }
-      gsap.to(l, { x, ...v })
-      gsap.to(r, { x: x + w - h, ...v })
-      gsap.to(body, { x: x + h / 2, scaleX: Math.max(w - h, 0) / 100, ...v })
+      if (a) gsap.to(tab.current, { x: a.offsetLeft, width: a.offsetWidth, duration: instant || reduced ? 0 : 0.5, ease: 'expo.out', overwrite: true })
     }
-    if (isMobile) return
     place(!placed.current)
     placed.current = true
     // fonts landing or a resize change the item widths: snap without animating
@@ -60,7 +42,7 @@ function useActivePill(active: number) {
     ro.observe(links.current[0]!.parentElement!)
     return () => ro.disconnect()
   }, [active])
-  return { links, parts }
+  return { links, tab }
 }
 
 // speaker: waves when on, a cross when off
@@ -71,16 +53,12 @@ const Speaker = ({ on }: { on: boolean }) => (
   </svg>
 )
 
-function Mark() {
-  return (
-    <svg width="18" height="12" viewBox="0 0 18 12" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden>
-      <path d="M3 1H1v10h2M15 1h2v10h-2M7 3v6M11 3v6" />
-    </svg>
-  )
-}
+// The plain page leads with the work, so its links follow that order.
+const WALK = stations.map((_, i) => i), READ = [0, 4, 1, 2, 3, 5]
 
 function MobileMenu({ onClose }: { onClose: () => void }) {
   const first = useRef<HTMLAnchorElement>(null)
+  const lite = useStore((s) => s.lite)
   useEffect(() => {
     lenis.stop()
     first.current?.focus()
@@ -91,13 +69,16 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
   return (
     <div className="menu" id="menu" role="dialog" aria-modal="true" aria-label="Stations">
       <nav>
-        {stations.map((s, i) => (
-          <a key={s.id} ref={i ? undefined : first} href={`#${s.id}`}
+        {(lite ? READ : WALK).map((i) => (
+          <a key={i} ref={i ? undefined : first} href={`#${stations[i].id}`}
             onClick={(e) => (lenis.start(), go(e, i), onClose())}>
-            <span className="n">{s.n}</span>
-            <Scrambled text={s.label} play={1} ms={500} />
+            {stations[i].label}
           </a>
         ))}
+        <p className="menu-more">
+          {canMotion && <button className="pill go" onClick={() => (lenis.start(), onClose(), toggleMotion())}>{lite ? quick.short : quick.open}</button>}
+          <a className="pill" href="/resume" target="_blank" rel="noopener">Resume</a>
+        </p>
       </nav>
     </div>
   )
@@ -116,12 +97,13 @@ function hire(e: React.MouseEvent) {
 export function TopBar() {
   const active = useStore((s) => s.navTarget ?? s.activeStation)
   const sound = useStore((s) => s.sound)
+  const lite = useStore((s) => s.lite)
   const entered = useStore((s) => s.entered)
   const toggleSound = useStore((s) => s.toggleSound)
   const [menu, setMenu] = useState(false)
   const close = useCallback(() => setMenu(false), [])
   const bar = useRef<HTMLElement>(null)
-  const { links, parts } = useActivePill(active)
+  const { links, tab } = useActiveTab(active)
 
   // slide down after the loader hands off
   useLayoutEffect(() => {
@@ -133,7 +115,6 @@ export function TopBar() {
   return (
     <header ref={bar} className="bar" style={{ visibility: entered ? undefined : 'hidden' }}>
       <a className="pill name" href="#home" onClick={(e) => go(e, 0)}>
-        <Mark />
         {chrome.name}
       </a>
       {isMobile ? (
@@ -142,24 +123,20 @@ export function TopBar() {
         </button>
       ) : (
         <nav className="pill nav" aria-label="Stations">
-          <span className="nav-pills" aria-hidden>
-            {['l', 'b', 'r'].map((k, i) => (
-              <span key={k} className={`nav-pill ${k}`} ref={(el) => void (el && (parts.current[i] = el))} />
-            ))}
-          </span>
-          {stations.map((s, i) => (
-            <NavItem key={s.id} i={i} active={i === active} el={(a) => void (links.current[i] = a)} />
+          <span className="nav-tab" ref={tab} aria-hidden />
+          {(lite ? READ : WALK).map((i) => (
+            <NavItem key={i} i={i} active={i === active} el={(a) => void (links.current[i] = a)} />
           ))}
         </nav>
       )}
       {!isMobile && (
         <div className="bar-right">
-          <button className="pill sound" aria-label={sound ? chrome.soundOn : chrome.soundOff} onClick={toggleSound} title={sound ? chrome.soundOn : chrome.soundOff}>
+          {!lite && <button className="pill sound" aria-label={sound ? chrome.soundOn : chrome.soundOff} onClick={toggleSound} title={sound ? chrome.soundOn : chrome.soundOff}>
             <Speaker on={sound} />
-          </button>
+          </button>}
+          {canMotion && <button className="pill read" onClick={toggleMotion}>{lite ? quick.short : quick.open}</button>}
           <a className="pill status" href="#contact" onClick={hire} title={chrome.status}>
-            <i className="dot" aria-hidden />
-            <span className="roll"><span>{chrome.status}</span></span>
+            {chrome.status}
           </a>
         </div>
       )}

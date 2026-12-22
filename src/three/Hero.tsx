@@ -1,236 +1,128 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Center, Float, Text3D } from '@react-three/drei'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { PAPER, SUN, hex, roomOwn } from '../styles/palette'
-import { panel } from './Corridor'
-import { LINE_LENGTH_M } from '../data/content'
+import { LINE_LENGTH_M as L } from '../data/content'
+import { isMobile } from '../lib/device'
 import { handoff } from '../lib/handoff'
+import { lacquer, strokeM } from './Line'
+import { PAL_H } from '../lib/pal'
 import { lineAt, probes, rig } from './CameraRig'
 
-const AHEAD_M = 10 // the "?" rides this far ahead of the camera…
-const PARK = 0.06 // …until here; then it stays put and the camera flies through the cube
-const CUBE = 2.4
-const N = 400 // dust motes, all behind/around the "?" (never over its silhouette)
-const TILT = THREE.MathUtils.degToRad(6)
-const ss = THREE.MathUtils.smoothstep // (x, min, max)
+// The "?": one lacquered stroke hanging over its dot, who is a person (Pal.tsx). As the walk starts it unbends, lies down along the path
+// and thins into the line. Only its curvature and its lean change, so its length never does: it reads as one real thing moving.
+const STEM = 0.27, BEND = 0.38, BOWL = 0.7 // m: straight foot, then a right-hand bend, then the bowl
+const rad = THREE.MathUtils.degToRad
+const SEG = [[STEM, 0], [BEND * rad(75), -1 / BEND], [BOWL * rad(238), 1 / BOWL]] // [length, curvature], from the foot up
+const LEN = SEG.reduce((a, [l]) => a + l, 0)
+const TUBE = 0.25, LINE = 0.03 // radius, standing and laid down
+const FOOT = PAL_H + 0.14 + TUBE // the stroke starts this far above the floor, clear of his hair
+const HEAD = 1.15 // length of the round ends, in radii
+const N = isMobile ? 90 : 150, CAP = isMobile ? 10 : 16, SIDES = isMobile ? 18 : 28
+const ss = THREE.MathUtils.smoothstep
 
-const NOISE = /* glsl */ `
-  float dzHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-  float dzNoise(vec3 x) {
-    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(dzHash(i), dzHash(i + vec3(1,0,0)), f.x), mix(dzHash(i + vec3(0,1,0)), dzHash(i + vec3(1,1,0)), f.x), f.y),
-               mix(mix(dzHash(i + vec3(0,0,1)), dzHash(i + vec3(1,0,1)), f.x), mix(dzHash(i + vec3(0,1,1)), dzHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+const curv = Array.from({ length: N + 1 }, (_, i) => {
+  // averaged over 0.23 m, so the straight, the bend and the bowl run into each other
+  let sum = 0
+  for (let j = -10; j <= 10; j++) {
+    let s = (i / N) * LEN + j * 0.0115, k = 0
+    for (const [l, c] of SEG) if (s <= l) { k = c; break } else s -= l
+    sum += k
   }
-  float dzFbm(vec3 p) { return (dzNoise(p) * 0.5 + dzNoise(p * 2.03) * 0.25 + dzNoise(p * 4.01) * 0.125) / 0.875; }
-`
-
-// Solid matte Paper "?" with a noise-threshold dissolve and a thin sun-yellow fresnel rim patched in.
-const uDissolve = { value: 1 }
-const uRim = { value: new THREE.Color(hex(SUN)).multiplyScalar(1.44) }
-function dissolvable(m: THREE.Material | null) {
-  if (!m || m.userData.dz) return
-  const base = m.onBeforeCompile.bind(m)
-  m.onBeforeCompile = (sh, r) => {
-    base(sh, r)
-    sh.uniforms.uDissolve = uDissolve
-    sh.uniforms.uRim = uRim
-    sh.vertexShader = 'varying vec3 vDzP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDzP = position;')
-    sh.fragmentShader =
-      'uniform float uDissolve; uniform vec3 uRim; varying vec3 vDzP;\n' + NOISE +
-      sh.fragmentShader
-        .replace('void main() {', 'void main() {\n  if (dzFbm(vDzP * 1.6) - mix(-0.05, 1.05, uDissolve) < 0.0) discard;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uRim * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 4.0);')
-  }
-  m.customProgramCacheKey = () => 'q-dissolve'
-  m.userData.dz = true
-  m.needsUpdate = true
-}
-
-// 400 sun-yellow dust motes in one draw call, 1–2 px at 50%, drifting in a shell behind the "?"; all tween onto the cube's edges.
-const ptsMat = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uAlpha: { value: 0 }, uSize: { value: 60 }, uDust: { value: new THREE.Color(hex(SUN)) } },
-  vertexShader: /* glsl */ `
-    uniform float uTime, uMorph, uAlpha, uSize;
-    attribute vec3 aCube; attribute float aRand, aDust;
-    varying float vA, vK;
-    void main() {
-      // cheap curl-like drift: each axis pushed by a sine of the other two
-      vec3 p = position;
-      vec3 drift = vec3(sin(uTime * 0.31 + p.y * 1.3 + aRand * 6.28), sin(uTime * 0.23 + p.z * 1.1 + aRand * 3.1),
-                        cos(uTime * 0.19 + p.x * 1.2 + aRand * 4.7)) * mix(0.025, 0.35, aDust);
-      float k = smoothstep(aRand * 0.5, aRand * 0.5 + 0.5, uMorph);
-      vec4 mv = modelViewMatrix * vec4(mix(p + drift, aCube, k), 1.0);
-      // dust is 1–2 px; on the cube the points grow to world size
-      float px = uSize * mix(0.035, 0.05, k) * (0.6 + aRand) / -mv.z;
-      gl_PointSize = mix(clamp(px, 1.0, 2.0), max(px, 1.5), k);
-      vA = uAlpha * mix(0.5, 0.9, k) * (0.5 + 0.5 * aRand) * smoothstep(1.0, 4.0, -mv.z);
-      vK = k;
-      gl_Position = projectionMatrix * mv;
-    }`,
-  fragmentShader: /* glsl */ `
-    uniform vec3 uDust;
-    varying float vA, vK;
-    void main() {
-      float d = length(gl_PointCoord - 0.5);
-      if (d > 0.5) discard;
-      gl_FragColor = vec4(uDust, smoothstep(0.5, 0.15, d) * vA);
-    }`,
-  transparent: true,
-  depthWrite: false,
+  return sum / 21
 })
 
-function particles() {
-  const start = new Float32Array(N * 3)
-  const cube = new Float32Array(N * 3)
-  const rand = new Float32Array(N)
-  const dust = new Float32Array(N)
-  const h = CUBE / 2
-  for (let i = 0; i < N; i++) {
-    rand[i] = Math.random()
-    dust[i] = 1
-    // a shell behind the "?" (local −z is away from the camera), wider than the glyph so motes ring its outline
-    const r = 1.6 + Math.sqrt(Math.random()) * 3
-    const th = Math.random() * Math.PI * 2
-    start.set([Math.cos(th) * r, Math.sin(th) * r * 0.8, -0.6 - Math.random() * 2.4], i * 3)
-    // 12 edges = 3 axes × 4 sign pairs; the point slides along its edge's axis
-    const e = i % 12, axis = e % 3, k = (e / 3) | 0
-    const v = [0, 0, 0]
-    v[axis] = (Math.random() * 2 - 1) * h
-    v[(axis + 1) % 3] = k & 1 ? h : -h
-    v[(axis + 2) % 3] = k & 2 ? h : -h
-    cube.set(v, i * 3)
-  }
+const rings = N + 1 + 2 * CAP
+const geo = (() => {
   const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.BufferAttribute(start, 3))
-  g.setAttribute('aCube', new THREE.BufferAttribute(cube, 3))
-  g.setAttribute('aRand', new THREE.BufferAttribute(rand, 1))
-  g.setAttribute('aDust', new THREE.BufferAttribute(dust, 1))
-  return g
-}
-const ptsGeo = particles()
-// the built cube: 12 matte Paper beams (they cast shadows) outlined in sun yellow
-const BEAM = 0.05
-const beamsGeo = mergeGeometries(
-  Array.from({ length: 12 }, (_, e) => {
-    const axis = e % 3, k = (e / 3) | 0, h = CUBE / 2
-    const size = [BEAM, BEAM, BEAM]; size[axis] = CUBE + BEAM
-    const at = [0, 0, 0]; at[(axis + 1) % 3] = k & 1 ? h : -h; at[(axis + 2) % 3] = k & 2 ? h : -h
-    return new THREE.BoxGeometry(...(size as [number, number, number])).translate(...(at as [number, number, number]))
-  }),
-)
-const beamsMat = new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.85, transparent: true, opacity: 0 })
-// The "?"'s dot (cut from the font file) as a plinth in its exact box (glyph x 218-501, y 0-242 at 3 mm/unit, + the
-// 4 cm text bevel): two blocks chamfered 5 cm on every edge, and in the V-groove between them a glowing core in the
-// home arch's panel colour, the arches' light strip in miniature.
-function block(w: number, h: number, d: number, y: number, b = 0.05) {
-  const [x, t, c] = [w / 2 - b, h / 2 - b, b * 0.6]
-  const s = new THREE.Shape().moveTo(-x + c, -t).lineTo(x - c, -t).lineTo(x, -t + c).lineTo(x, t - c).lineTo(x - c, t).lineTo(-x + c, t).lineTo(-x, t - c).lineTo(-x, -t + c)
-  return new THREE.ExtrudeGeometry(s, { depth: d - 2 * b, bevelSize: b, bevelThickness: b, bevelSegments: 1 }).translate(1.0785, y, 0.25 - (d - 2 * b) / 2)
-}
-const [PW, PD, GAP_Y, GAP] = [0.929, 0.58, 0.54, 0.024] // plinth spans y -0.04 to 0.766
-const plinthGeo = mergeGeometries([block(PW, GAP_Y + 0.04, PD, (GAP_Y - 0.04) / 2), block(PW, 0.766 - GAP_Y - GAP, PD, (0.766 + GAP_Y + GAP) / 2)])
-const seamGeo = new THREE.BoxGeometry(PW - 0.05, GAP + 0.05, PD - 0.05).translate(1.0785, GAP_Y + GAP / 2, 0.25)
-const seamMat = new THREE.MeshBasicMaterial({ color: panel(roomOwn(0)), toneMapped: false })
-const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(CUBE + BEAM, CUBE + BEAM, CUBE + BEAM))
-const edgesMat = new THREE.LineBasicMaterial({ color: hex(SUN), transparent: true, opacity: 0 })
-// a setting-sun glow disc behind the "?": radial falloff, 40% at the core
-const glowMat = new THREE.ShaderMaterial({
-  uniforms: { uC: { value: new THREE.Color(hex(SUN)) }, uA: { value: 0 } },
-  vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform vec3 uC; uniform float uA; varying vec2 vU; void main() { float d = length(vU - 0.5) * 2.0; gl_FragColor = vec4(uC, uA * 0.4 * smoothstep(1.0, 0.55, d)); }',
-  transparent: true,
-  depthWrite: false,
-  toneMapped: false,
-})
+  const idx: number[] = []
+  for (let i = 0; i < rings - 1; i++)
+    for (let j = 0; j < SIDES; j++) {
+      const a = i * (SIDES + 1) + j, b = a + SIDES + 1
+      idx.push(a, a + 1, b, b, a + 1, b + 1)
+    }
+  for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(rings * (SIDES + 1) * 3), 3).setUsage(THREE.DynamicDrawUsage))
+  return g.setIndex(idx)
+})()
 
-const mouse = { x: 0, y: 0 }
-const tan = new THREE.Vector3()
+// k 0: the standing "?"; 1: a straight thin bar on the floor, pointing down the line. Local +z faces the camera.
+const px = new Float32Array(N + 1), py = new Float32Array(N + 1), th = new Float32Array(N + 1)
+function shape(k: number, sway = 0) {
+  const bend = 1 - ss(k, 0, 0.75), lean = (Math.PI / 2) * ss(k, 0.12, 0.92), r = THREE.MathUtils.lerp(TUBE, LINE, ss(k, 0.45, 1))
+  const foot = THREE.MathUtils.lerp(FOOT, LINE * 0.5, ss(k, 0.2, 0.95)), ds = LEN / N
+  let a = Math.PI / 2 + sway * 0.35, x = 0, y = 0
+  for (let i = 0; i <= N; i++) {
+    px[i] = x, py[i] = y, th[i] = a
+    a += curv[i] * bend * (1 + sway * 0.45) * ds
+    x += Math.cos(a) * ds, y += Math.sin(a) * ds
+  }
+  const P = geo.getAttribute('position') as THREE.BufferAttribute, Q = geo.getAttribute('normal') as THREE.BufferAttribute
+  const c = Math.cos(lean), s = Math.sin(lean) // the stroke's plane: x across, "up" leaning from +y to −z, plane normal (0, s, c)
+  for (let i = 0, v = 0; i < rings; i++) {
+    const n = THREE.MathUtils.clamp(i - CAP, 0, N)
+    // Round ends whose curvature starts at zero: a plain half-sphere on a tube makes every reflection snap at the join.
+    const out = i < CAP ? CAP - i : Math.max(0, i - N - CAP), z = 1 - (1 - out / CAP) ** 2, side = i < CAP ? -1 : 1
+    const f = Math.sqrt(1 - z ** 2.6), e = side * z * HEAD, [tx, ty] = [Math.cos(th[n]), Math.sin(th[n])]
+    const na = side * 1.3 * z ** 1.6, nr = HEAD * f, nl = Math.hypot(na, nr) // the normal: along the stroke, and out from it
+    for (let j = 0; j <= SIDES; j++, v++) {
+      const q = (j / SIDES) * Math.PI * 2, u = Math.cos(q) * f, w = Math.sin(q) * f
+      const nx = -ty * u + tx * e, nu = tx * u + ty * e // in the plane; w is along its normal
+      P.setXYZ(v, px[n] + nx * r, foot + (py[n] + nu * r) * c + w * r * s, -(py[n] + nu * r) * s + w * r * c)
+      const gu = (Math.cos(q) * nr) / nl, gw = (Math.sin(q) * nr) / nl, ga = na / nl
+      const gx = -ty * gu + tx * ga, gy = tx * gu + ty * ga
+      Q.setXYZ(v, gx, gy * c + gw * s, -gy * s + gw * c)
+    }
+  }
+  P.needsUpdate = Q.needsUpdate = true
+}
 
-// p 0–0.10: the "?" (question) dissolves while its haze assembles a wireframe cube (build).
+// Struck by a thrown crab (Play.tsx) it wobbles like jelly: one soft spring bends the whole stroke.
+const jelly = { x: 0, v: 0 }
+const local = new THREE.Vector3(), at = new THREE.Vector3()
+export function knock(b: { p: THREE.Vector3; v: THREE.Vector3; r: number }, bounce: (b: never, depth: number) => number, n: THREE.Vector3) {
+  const root = probes.hero?.root.current
+  if (!root?.visible || rig.t > 0.03) return 0
+  root.worldToLocal(local.copy(b.p))
+  let best = Infinity
+  for (let i = 0; i <= N; i += 3) {
+    const d = (local.x - px[i]) ** 2 + (local.y - FOOT - py[i]) ** 2 + local.z ** 2
+    if (d < best) (best = d), at.set(px[i], FOOT + py[i], 0)
+  }
+  const d = Math.sqrt(best), depth = TUBE + b.r - d
+  if (depth <= 0 || d < 1e-4) return 0
+  n.subVectors(local, at).divideScalar(d).transformDirection(root.matrixWorld)
+  const push = -Math.sign(local.x - at.x || 1), hit = bounce(b as never, depth)
+  jelly.v = THREE.MathUtils.clamp(jelly.v + push * hit * 0.45, -7, 7)
+  return hit
+}
+
 export function Hero() {
   const root = useRef<THREE.Group>(null!)
-  const tilt = useRef<THREE.Group>(null!)
-  const q = useRef<THREE.Group>(null!)
+  const q = useRef<THREE.Mesh>(null!)
   probes.hero = { root, q }
-  const cube = useRef<THREE.Group>(null!)
-  const beams = useRef<THREE.Mesh>(null!)
-  const rim = useRef<THREE.PointLight>(null!)
-  const solid = useCallback((m: unknown) => dissolvable(m as THREE.Material | null), [])
-
+  const st = useMemo(() => ({ k: -1, x: 0, yaw: 0, tan: new THREE.Vector3() }), [])
   useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      mouse.x = (e.clientX / innerWidth) * 2 - 1
-      mouse.y = -((e.clientY / innerHeight) * 2 - 1)
-    }
+    const onMove = (e: PointerEvent) => void (st.x = (e.clientX / innerWidth) * 2 - 1)
     addEventListener('pointermove', onMove, { passive: true })
     return () => removeEventListener('pointermove', onMove)
-  }, [])
+  }, [st])
 
-  useFrame(({ camera, size, clock }, dt) => {
+  useFrame((_, dt) => {
     const t = rig.t
-    root.current.visible = t < 0.12
-    const u = Math.min(t, PARK) + AHEAD_M / LINE_LENGTH_M
-    lineAt(u, root.current.position, tan).setY(2.5)
-    root.current.rotation.y = Math.atan2(tan.x, tan.z) + Math.PI
-    // sun-yellow rim from behind and above the "?"; fades by intensity (hiding a light recompiles every shader)
-    rim.current.position.copy(root.current.position).addScaledVector(tan, 2.2).setY(4.4)
-    rim.current.intensity = 30 * (1 - ss(t, 0.06, 0.12))
-
-    // mouse parallax: first-order damp, λ 3
-    const tr = tilt.current.rotation
-    tr.y = THREE.MathUtils.damp(tr.y, mouse.x * TILT, 3, dt)
-    tr.x = THREE.MathUtils.damp(tr.x, -mouse.y * TILT * 0.8, 3, dt) // 4.8° + Float's ~1.1° stays inside the ±6° pitch guard
-
-    const morph = ss(t, 0, 0.08)
-    const dissolve = Math.max(1 - handoff.intro, ss(t, 0, 0.07))
-    const time = clock.elapsedTime
-    uDissolve.value = dissolve
-    q.current.visible = dissolve < 1
-    glowMat.uniforms.uA.value = handoff.intro * (1 - dissolve)
-    ptsMat.uniforms.uTime.value = time
-    ptsMat.uniforms.uMorph.value = morph
-    ptsMat.uniforms.uAlpha.value = handoff.intro
-    // world-size points: px per metre at 1 m
-    ptsMat.uniforms.uSize.value = (size.height * Math.min(devicePixelRatio, 1.5)) / (2 * Math.tan(THREE.MathUtils.degToRad(25)))
-    // follow the "?"'s mouse tilt while the points still sit on it, then turn into the cube's pose
-    cube.current.rotation.set(0.35 * morph + tilt.current.rotation.x * (1 - morph), 0.6 * morph + tilt.current.rotation.y * (1 - morph), 0)
-
-    const dist = camera.position.distanceTo(root.current.position)
-    edgesMat.opacity = beamsMat.opacity = ss(morph, 0.8, 1) * ss(dist, 1.5, 5)
-    beams.current.visible = beamsMat.opacity > 0.01 // a transparent mesh still casts a full shadow
+    root.current.visible = t < 0.11
+    if (!root.current.visible) return
+    // it gets up off the floor as the loader hands over, and lies down again as the walk begins
+    const up = Math.min(1, handoff.intro / 0.6)
+    const k = Math.max(1 - ss(up, 0, 1), ss(t, 0.003, 0.056))
+    const h = Math.min(dt, 1 / 30), live = Math.abs(jelly.x) + Math.abs(jelly.v) > 1e-3
+    if (live) (jelly.v += (-150 * jelly.x - 3.2 * jelly.v) * h), (jelly.x += jelly.v * h)
+    if (k !== st.k || live) shape((st.k = k), jelly.x)
+    lineAt(strokeM(t) / L, root.current.position, st.tan).setY(0)
+    st.yaw = THREE.MathUtils.damp(st.yaw, st.x * 0.16, 3, dt) // it turns a little toward the pointer
+    root.current.rotation.y = Math.atan2(st.tan.x, st.tan.z) + Math.PI + st.yaw * (1 - k)
   })
-
   return (
-    <>
-    <pointLight ref={rim} color={hex(SUN)} intensity={0} distance={9} decay={2} />
     <group ref={root}>
-      <group ref={tilt}>
-        <Float speed={1} rotationIntensity={0.15} floatIntensity={0.3}>
-          <group ref={q}>
-            <Center>
-              <Text3D font="/fonts/sora-800-q.typeface.json" size={3} height={0.5} bevelEnabled bevelSize={0.04} bevelThickness={0.04} curveSegments={16} castShadow>
-                ?
-                <meshStandardMaterial ref={solid} color={PAPER} emissive={PAPER} emissiveIntensity={0.55} roughness={0.9} />
-              </Text3D>
-              <mesh geometry={plinthGeo} castShadow>
-                <meshStandardMaterial ref={solid} color={PAPER} emissive={PAPER} emissiveIntensity={0.55} roughness={0.9} />
-              </mesh>
-              <mesh geometry={seamGeo} material={seamMat} ref={(m) => dissolvable(m?.material as THREE.Material)} />
-            </Center>
-          </group>
-        </Float>
-      </group>
-      <mesh material={glowMat} position-z={-1.2} renderOrder={-1}>
-        <planeGeometry args={[6.4, 6.4]} />
-      </mesh>
-      <group ref={cube}>
-        <points geometry={ptsGeo} material={ptsMat} frustumCulled={false} />
-        <mesh ref={beams} geometry={beamsGeo} material={beamsMat} castShadow />
-        <lineSegments geometry={edgesGeo} material={edgesMat} />
-      </group>
+      <mesh ref={q} geometry={geo} material={lacquer} castShadow receiveShadow frustumCulled={false} />
     </group>
-    </>
   )
 }
