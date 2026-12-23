@@ -136,6 +136,19 @@
         {
           "key": "Content-Disposition",
           "value": "attachment; filename=\"Deepanshu-Lathar-Resume.pdf\""
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/ai-ops-cv.pdf",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
         }
       ]
     },

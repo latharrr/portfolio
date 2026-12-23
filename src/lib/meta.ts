@@ -1,5 +1,5 @@
 import { stations } from '../data/content'
-import { catLine, complete, filled } from '../data/projects'
+import { caseTitle, catLine, complete, filled } from '../data/projects'
 import { useStore } from '../store/useStore'
 
 // Document title + description follow the station hash and the open case study; closing a case restores the station's.
@@ -18,7 +18,7 @@ function apply(title: string, desc: string) {
 
 const sync = ({ caseSlug, activeStation }: { caseSlug: string | null; activeStation: number }) => {
   const p = caseSlug && complete.find((x) => x.slug === caseSlug)
-  if (p) return apply(`${p.name} — ${NAME}`, filled(p.built) || `${p.name}: ${catLine(p)}.`)
+  if (p) return apply(caseTitle(p), filled(p.built) || `${p.name}: ${catLine(p)}.`)
   const label = stations[activeStation].label
   apply(activeStation ? `${label[0]}${label.slice(1).toLowerCase()} — ${NAME}` : HOME, HOME_DESC)
 }

@@ -22,7 +22,9 @@ export const stations = [
 
 // The contact CTA mails and copies this. While it holds TODO the CTA falls back to LinkedIn, and `npm run build` refuses to run.
 export const EMAIL = 'deepanshu@143.lat'
-export const ROLE = "Founder's Office & Product Builder"
+export const ROLE = 'Full-Stack AI Engineer'
+// What the site is found for: the home page's meta description, share card, structured data and llms.txt. 155 characters at most.
+export const PITCH = `Full-stack AI engineer in Delhi NCR building internal tools, AI agents and automations for startups. 15+ tools in 8 weeks, ${SHIPPED_COUNT} products shipped.`
 export const WORK_TITLE = 'Selected work'
 
 export const contact = {
@@ -33,7 +35,7 @@ export const contact = {
     { label: 'Resume', href: '/resume' },
     { label: 'Freelance', href: 'https://143.lat' },
   ],
-  note: "Delhi NCR. Open to founder's office and product roles. I reply within 24 hours.",
+  note: 'Delhi NCR. Open to AI engineer and founding engineer roles. I reply within 24 hours.',
   mail: `Email ${EMAIL}`,
   copy: 'Copy email',
   copyDone: 'Copied',
@@ -46,7 +48,7 @@ export const contact = {
 
 export const hero = {
   title: 'From product question to shipped software.',
-  sub: "Founder's office and product builder in Delhi NCR. I work across product, growth and AI automation.",
+  sub: 'Full-stack AI engineer in Delhi NCR. I build internal tools, AI agents and automations for startups.',
   work: 'See the work',
   resume: 'Resume',
   mail: 'Email me',
@@ -87,16 +89,37 @@ export const chrome = {
 
 // ---------- Step 6: station content ----------
 export const about = {
-  title: 'An operator who builds.',
-  body: "I work in the founder's office. I find the product question, build the tool, and keep shipping until people use it.",
+  title: "An engineer in the founder's office.",
+  body: 'I find the product question, build the tool myself, from the database to the screen, and keep shipping until people use it.',
   stats: [
     { value: SHIPPED_COUNT, plus: false, label: 'products shipped' },
     { value: 15, plus: true, label: 'internal tools in 8 weeks' },
-    { value: 3000, plus: true, label: 'users acquired in 2 months' },
+    { value: 3000, plus: true, label: 'students reached in 2 months' },
     { value: 1000, plus: true, label: 'submissions in 72 hours' },
   ],
   worked: 'Worked with Picapool, Unilyf, LPU and freelance clients.',
 }
+
+// What I'm hired for: on the quick read, the static home page and llms.txt. `id` is its section on /expertise.
+export const services = [
+  { id: 'tools', label: 'Internal tools', link: { label: 'Picapool Ops Suite', href: '/work/picapool-ops' },
+    body: 'CRMs, dashboards and onboarding flows for teams that have outgrown spreadsheets. I shipped 15+ for Picapool in 8 weeks.' },
+  { id: 'ai', label: 'AI agents', link: { label: 'Saathi', href: '/work/saathi' },
+    body: 'Agents that answer from your own data and wait for a yes before they change anything. Mine won 1st Rank, AI for Education, at the NextGen AI Hackathon 2026.' },
+  { id: 'automations', label: 'Automations', link: { label: 'AI receptionist demo', href: '/labs/whatsapp-receptionist' },
+    body: 'Replies, reports and data entry that run without anyone chasing them, built with n8n, Python and AI, in the tools your team already uses.' },
+]
+export const servicesTitle = 'What I do for startups.'
+
+// The pages outside the walk: the quick read and the case studies link them, llms.txt describes them, the sitemap lists them.
+export const pages = [
+  { href: '/expertise', label: 'What I build', about: 'Internal tools, AI agents, automations and attribution for startups, with the proof behind each.' },
+  { href: '/labs', label: 'Lathar Labs', about: 'My one-person software studio.' },
+  { href: '/labs/whatsapp-receptionist', label: 'WhatsApp receptionist', about: 'An AI receptionist for small businesses, with a demo you can message.' },
+  { href: '/sidequests', label: 'Sidequests', about: 'Essays from a 30-day writing challenge, and a live count of my open-source work.' },
+  { href: '/support', label: 'Support', about: 'How to chip in for the servers behind the demos.' },
+  { href: '/privacy', label: 'Privacy', about: 'What this site measures and how to turn it off.' },
+]
 
 // Chips filter the STACK tag cloud. `chips` on a tag = ids it lights up for.
 export const stack = {
@@ -144,10 +167,10 @@ export const experience: Exp[] = [
     body: 'Shipped 15+ production internal tools in 8 weeks: a CRM with role-based access, a WhatsApp API dashboard, attribution and an AI analytics engine.' },
   { id: 'unilyf', org: 'Unilyf (UK)', role: "Growth & Marketing, Founder's Office", when: 'Jan – May 2026', type: '', place: '',
     body: 'Led a team of 6. Validated demand with 200+ beta users and built a 100+ member pre-launch community.' },
-  { id: 'lpu-admissions', org: 'LPU Admissions', role: 'Intern, SEO content', when: 'Jan 2026 – now', type: '', place: '',
+  { id: 'nextgen', org: 'NextGen AI Hackathon', role: '1st Rank, AI for Education', when: '2026', type: '', place: '',
+    body: "Won with Saathi, a WhatsApp AI agent that reads a student's own university account and acts only after a tap." },
+  { id: 'lpu-admissions', org: 'LPU Admissions', role: 'SEO content', when: 'Jan 2026 – now', type: '', place: '',
     body: 'SEO-optimised admissions content.' },
-  { id: 'lpu-orgs', org: 'LPU Student Organisations', role: 'HR Coordinator', when: 'Mar 2025 – now', type: '', place: '',
-    body: 'Promoted from Event Coordinator in 4 months.' },
   { id: 'freelance', org: 'Freelance', role: 'Websites, Shopify, automation', when: 'Ongoing', type: '', place: '',
     body: 'Client builds for D2C brands, local businesses and startups.', link: { label: '143.lat', href: 'https://143.lat' } },
   { id: 'help-trust', org: 'The Help Charitable Trust', role: 'Project Officer (volunteer)', when: 'Jun – Jul 2025', type: '', place: '',
@@ -186,7 +209,7 @@ export const palSays = {
     proofmart: 'ProofMart checks bank statements for tampering.',
     gapl: 'Gapl reads your resume like a recruiter.',
     spraykart: 'Spraykart sells perfume by scroll.',
-    lputv: 'LpuTV: ten-minute calls with strangers.',
+    lputv: 'LpuTV: say hi to a stranger.',
     saathi: 'Saathi answers college stuff on WhatsApp.',
     'picapool-ops': 'This one replaced a pile of spreadsheets.',
     sola: 'Sola saves your tax the moment you get paid.',

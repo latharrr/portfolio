@@ -188,7 +188,7 @@ export default function CaseStudy() {
             {row('Result', p.result)}
             {p.stack.length > 0 && <ul className="case-chips">{p.stack.map((s) => <li key={s}>{s}</li>)}</ul>}
             {p.links.length > 0 && (
-              <p className="case-links">{p.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label}</a>)}</p>
+              <p className="case-links"><a href={`/work/${p.slug}?view=read`} target="_blank">Full case study</a>{p.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer">{l.label}</a>)}</p>
             )}
           </aside>
           <nav className="pager" aria-label="Projects">

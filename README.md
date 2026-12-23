@@ -1,25 +1,28 @@
-# Deepanshu Lathar Portfolio
+# deepanshulathar.com
 
-Personal portfolio of Deepanshu Lathar, B.Tech CSE student at Lovely Professional University (class of 2028) building AI agents, RAG systems and evals. Open to AI intern roles.
+The portfolio of Deepanshu Lathar, a full-stack AI engineer in Delhi NCR. I build internal tools, AI agents and automations for startups.
 
-Live: https://deepanshulathar.com · Work: https://143.lat · CV: https://cv.143.lat
+Live: https://deepanshulathar.com · What I build: https://deepanshulathar.com/expertise · Freelance: https://143.lat
 
-## Selected work
+## Case studies
 
-- [Gapl](https://gapl.143.lat): resume review in recruiter style, backed by a fixed eval set
-- [Saathi](https://saathi.143.lat): WhatsApp AI agent for students with human approval, hackathon winner
-- [ProofMart](https://proofmart.shop): edited bank statement detection with deterministic checks
-- [LpuTV](https://tv.143.lat): anonymous campus chat with React, Socket.IO and WebRTC
+- [Picapool Ops Suite](https://deepanshulathar.com/work/picapool-ops): 15+ internal tools shipped in 8 weeks, including an AI analyst that can only read the database
+- [Saathi](https://deepanshulathar.com/work/saathi): a WhatsApp AI agent that acts only after a tap. 1st Rank, AI for Education, NextGen AI Hackathon 2026
+- [ProofMart](https://deepanshulathar.com/work/proofmart): a document forensics API that re-adds every row of a bank statement, with no AI in the verdict
+- [Gapl](https://deepanshulathar.com/work/gapl): an AI resume checker, and the 44-document test set that caught its worst bug
+- [LpuTV](https://deepanshulathar.com/work/lputv): student video chat on WebRTC, load-tested to 10,000 simulated users
 
-## Stack
+## How this site works
 
-TypeScript, Vite, React, Node.js, Python, PostgreSQL, Supabase, Docker, Vercel, RAG with pgvector, LLM evals.
+React, React Three Fiber, GSAP and Lenis draw a 3D walk through the work. Visitors without WebGL or with reduced motion get a plain page instead, and so do crawlers. The build writes each `/work/<slug>` as a complete HTML page (`src/prerender.ts`), along with the sitemap, structured data and `llms.txt`.
 
-## Run locally
+## Run it
 
 ```
 npm install
 npm run dev
+npm run build
+npm test
 ```
 
 ## Contact

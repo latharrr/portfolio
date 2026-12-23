@@ -7,6 +7,9 @@ import { css, hex, roomAt, textOn } from './styles/palette'
 import { useStore } from './store/useStore'
 import './lib/meta'
 import './lib/analytics'
+import { lite, wantsRead } from './lib/device'
+import { lenis, loop } from './lib/lenis'
+import { deep } from './lib/route'
 
 if (import.meta.env.DEV) import('./data/check')
 
@@ -53,7 +56,16 @@ class AppBoundary extends Component<{ children: ReactNode }, { failed: boolean }
   }
 }
 
-createRoot(document.getElementById('root')!).render(
+// A case study opened without the 3D walk (no WebGL, reduced motion, ?view=read, Google's crawler): the page the build wrote into
+// #root is already complete, so it is shown as it stands. Mounting the app here put the whole home page in its place.
+if (lite && deep) {
+  loop.paused = true
+  lenis.destroy()
+  history.scrollRestoration = 'auto'
+  document.documentElement.classList.add('case-page')
+  if (wantsRead) for (const a of document.querySelectorAll<HTMLAnchorElement>('.q-page :is(a[href="/"], a[href^="/#"], a[href^="/work/"])')) a.search = 'view=read'
+  addEventListener('popstate', () => location.pathname.includes(deep!) || location.reload()) // Back after a reload lands on the app's own entry
+} else createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppBoundary>
       <App />

@@ -447,7 +447,7 @@ fieldset.field{border:0;padding:0;margin:0}
 footer{padding:72px 0 40px;border-top:1px solid var(--white-05)}
 .foot{display:grid;gap:40px;grid-template-columns:1fr}
 @media(min-width:900px){.foot{grid-template-columns:1.4fr 1fr 1fr 1fr}}
-.foot h4{margin:0 0 16px;font:600 13px/1 var(--body);color:var(--muted)}
+.foot .foot-h{margin:0 0 16px;font:600 13px/1 var(--body);color:var(--muted)}
 .foot ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .foot a,.legal a{text-decoration:none;background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:color .27s ease-out,background-size .3s ease-out}
 .foot a:hover,.legal a:hover{color:var(--lime);background-size:100% 1px}
@@ -511,7 +511,7 @@ footer{padding:72px 0 40px;border-top:1px solid var(--white-05)}
 .menu nav a,.marquee li,.statement p,.logo{text-transform:none}
 .marquee li{font-weight:600;letter-spacing:-.02em}
 /* labels */
-.eyebrow,.card-n,.proj .meta,.foot h4,.tile span,.panel h3,.facts dt,.fgroup span,.pill,.chip,.legal{font-family:var(--mono);font-weight:500}
+.eyebrow,.card-n,.proj .meta,.foot .foot-h,.tile span,.panel h3,.facts dt,.fgroup span,.pill,.chip,.legal{font-family:var(--mono);font-weight:500}
 /* pills and hairlines */
 .btn,.btn::before{border-radius:7px}
 .btn{height:52px}
