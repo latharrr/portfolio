@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { ROLE } from '../src/data/content'
 import { caseTitle, complete, projects } from '../src/data/projects'
 
-const HOME = `Deepanshu Lathar — ${ROLE} | Delhi NCR`
+const HOME = `Deepanshu Lathar — ${ROLE} | India`
 
 // Production broke this: the case opened, then the visitor's Enter landed on its auto-focused ✕ and closed it to /#work.
 test('deep link: /work/saathi → the Saathi case opens and keeps the URL', async ({ page }) => {

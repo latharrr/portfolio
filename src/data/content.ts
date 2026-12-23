@@ -24,7 +24,7 @@ export const stations = [
 export const EMAIL = 'deepanshu@143.lat'
 export const ROLE = 'Full-Stack AI Engineer'
 // What the site is found for: the home page's meta description, share card, structured data and llms.txt. 155 characters at most.
-export const PITCH = `Full-stack AI engineer in Delhi NCR building internal tools, AI agents and automations for startups. 15+ tools in 8 weeks, ${SHIPPED_COUNT} products shipped.`
+export const PITCH = `Full-stack AI engineer in India building internal tools, AI agents and automations for startups. 15+ tools in 8 weeks, ${SHIPPED_COUNT} products shipped.`
 export const WORK_TITLE = 'Selected work'
 
 export const contact = {
@@ -35,7 +35,7 @@ export const contact = {
     { label: 'Resume', href: '/resume' },
     { label: 'Freelance', href: 'https://143.lat' },
   ],
-  note: 'Delhi NCR. Open to AI engineer and founding engineer roles. I reply within 24 hours.',
+  note: 'Phagwara, Punjab, India. Open to AI engineer and founding engineer roles. I reply within 24 hours.',
   mail: `Email ${EMAIL}`,
   copy: 'Copy email',
   copyDone: 'Copied',
@@ -48,7 +48,7 @@ export const contact = {
 
 export const hero = {
   title: 'From product question to shipped software.',
-  sub: 'Full-stack AI engineer in Delhi NCR. I build internal tools, AI agents and automations for startups.',
+  sub: 'Full-stack AI engineer in India. I build internal tools, AI agents and automations for startups.',
   work: 'See the work',
   resume: 'Resume',
   mail: 'Email me',
@@ -97,7 +97,7 @@ export const about = {
     { value: 3000, plus: true, label: 'students reached in 2 months' },
     { value: 1000, plus: true, label: 'submissions in 72 hours' },
   ],
-  worked: 'Worked with Picapool, Unilyf, LPU and freelance clients.',
+  worked: 'At Picapool now, plus LPU and freelance clients.',
 }
 
 // What I'm hired for: on the quick read, the static home page and llms.txt. `id` is its section on /expertise.
@@ -163,7 +163,7 @@ export const stack = {
 type Exp = { id: string; org: string; role: string; when: string; type?: string; place: string; body: string
   link?: { label: string; href: string } }
 export const experience: Exp[] = [
-  { id: 'picapool', org: 'Picapool', role: "Founder's Office", when: 'Jul 2025 – Jul 2026', type: '', place: 'Delhi',
+  { id: 'picapool', org: 'Picapool', role: "Founder's Office", when: 'Jul 2025 – now', type: '', place: 'Delhi',
     body: 'Shipped 15+ production internal tools in 8 weeks: a CRM with role-based access, a WhatsApp API dashboard, attribution and an AI analytics engine.' },
   { id: 'unilyf', org: 'Unilyf (UK)', role: "Growth & Marketing, Founder's Office", when: 'Jan – May 2026', type: '', place: '',
     body: 'Led a team of 6. Validated demand with 200+ beta users and built a 100+ member pre-launch community.' },

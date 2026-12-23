@@ -18,7 +18,7 @@ test('nobody touches anything: the gate opens by itself, sound stays off, the pa
 test('titles follow the station; Reduce motion swaps in the static page live and is remembered', async ({ page }) => {
   await page.goto('/')
   await inside(page)
-  await expect(page).toHaveTitle(`Deepanshu Lathar — ${ROLE} | Delhi NCR`)
+  await expect(page).toHaveTitle(`Deepanshu Lathar — ${ROLE} | India`)
   await expect(page.locator('h1')).toContainText(['Deepanshu Lathar'])
   await page.keyboard.press('2')
   await expect(page).toHaveTitle('About — Deepanshu Lathar', { timeout: 5_000 })

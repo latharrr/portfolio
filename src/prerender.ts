@@ -45,7 +45,7 @@ export function caseHtml(p: Project) {
 <h1 id="q-h">${esc(p.name)}${p.what ? ` <span>${esc(p.what)}</span>` : ''}</h1>
 <p class="q-big">${esc(c.intro)}</p>
 <p class="q-links">${links.join('')}</p>
-<p class="q-cat">By <a href="/" rel="author">${NAME}</a>, full-stack AI engineer in Delhi NCR. Updated <time datetime="${UPDATED}">${day}</time>.</p>
+<p class="q-cat">By <a href="/" rel="author">${NAME}</a>, full-stack AI engineer in India. Updated <time datetime="${UPDATED}">${day}</time>.</p>
 <img src="${media(p.slug, 'poster.avif')}" srcset="${posterSmall(p.slug)} 640w, ${media(p.slug, 'poster.avif')} 1280w, ${media(p.slug, 'poster-2048.avif')} 2048w" sizes="(max-width: 1280px) 94vw, 1216px" width="1280" height="800" alt="${esc(c.alt)}" fetchpriority="high">
 </section>
 <section class="q-split"><h2>At a glance</h2><dl class="q-rows">${[['Result', p.result], ['Status', c.status], ['Built with', p.stack.join(', ')], ['Type', catLine(p)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>
@@ -67,7 +67,7 @@ ${c.sections.map((s) => split(s.h, s.body)).join('\n')}
 const PERSON = `${SITE}/#person`
 const person = {
   '@type': 'Person', '@id': PERSON, name: NAME, url: `${SITE}/`, image: `${SITE}/assets/portrait.webp`, jobTitle: ROLE, description: PITCH,
-  email: `mailto:${EMAIL}`, address: { '@type': 'PostalAddress', addressLocality: 'Delhi NCR', addressCountry: 'IN' },
+  email: `mailto:${EMAIL}`, address: { '@type': 'PostalAddress', addressLocality: 'Phagwara', addressRegion: 'Punjab', addressCountry: 'IN' }, worksFor: { '@type': 'Organization', name: 'Picapool' },
   knowsAbout: [...services.map((s) => s.label), ...stack.tags.filter((t) => t.chips.includes('ai') || t.chips.includes('tools')).map((t) => t.name)],
   award: '1st Rank, AI for Education, NextGen AI Hackathon 2026',
   sameAs: ['https://www.linkedin.com/in/deepanshulathar', 'https://github.com/latharrr', 'https://143.lat'],

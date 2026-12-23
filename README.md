@@ -1,6 +1,6 @@
 # deepanshulathar.com
 
-The portfolio of Deepanshu Lathar, a full-stack AI engineer in Delhi NCR. I build internal tools, AI agents and automations for startups.
+The portfolio of Deepanshu Lathar, a full-stack AI engineer in India. I build internal tools, AI agents and automations for startups.
 
 Live: https://deepanshulathar.com · What I build: https://deepanshulathar.com/expertise · Freelance: https://143.lat
 
