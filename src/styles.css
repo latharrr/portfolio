@@ -52,6 +52,8 @@ html::-webkit-scrollbar { display: none; }
 }
 .boot-enter:hover { background: var(--accent); }
 .boot-enter:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+/* the same screen from the static HTML (prerender.ts) before the main chunk lands: the bar has no progress yet */
+.boot-static .boot-bar { --p: 0; }
 
 /* Hero copy: bottom-left, ink on the pale forecourt */
 .hero-copy { position: fixed; z-index: 2; left: var(--gutter); bottom: var(--gutter); max-width: min(560px, 42vw); pointer-events: none; color: var(--ink); }
