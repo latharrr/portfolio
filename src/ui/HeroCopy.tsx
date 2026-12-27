@@ -38,7 +38,9 @@ export function HeroCopy() {
   )
 
   return (
-    <div ref={root} className="hero-copy" style={{ visibility: entered ? 'visible' : 'hidden' }}>
+    // Never visibility:hidden: the h1 is the largest thing on a phone, so hiding it until the loader hands off made
+    // the 3D's boot time the LCP. The boot screen is opaque and sits over it, so it is painted, not seen.
+    <div ref={root} className="hero-copy">
       <h1><b className="sr-only">Deepanshu Lathar</b><span aria-hidden>Deepanshu<br />Lathar</span></h1>
       <p className="tagline">{hero.title}</p>
       <p className="sub">{hero.sub}</p>
