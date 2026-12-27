@@ -1,4 +1,4 @@
-import { EMAIL, PITCH, ROLE, about, contact, experience, hero, pages, quick, services, servicesTitle, stack } from './data/content'
+import { EMAIL, PITCH, ROLE, about, boot, contact, experience, hero, pages, quick, services, servicesTitle, stack } from './data/content'
 import { cases } from './data/cases'
 import { caseTitle, catLine, complete, filled, media, posterSmall, projects, type Project } from './data/projects'
 
@@ -22,7 +22,12 @@ const row = (p: Project) => {
   const link = p.links[0], own = complete.includes(p)
   return `<h3>${own ? a({ label: p.name, href: `/work/${p.slug}` }) : esc(p.name)}</h3><p>${esc(p.what ?? catLine(p))}, ${p.year}. ${esc(filled(p.built))} ${esc(filled(p.result))}${link ? ` ${a({ label: link.href.replace('https://', ''), href: link.href })}` : ''}</p>`
 }
-export const homeHtml = `<main class="prerender"><h1>${NAME} — ${esc(ROLE)}</h1><p>${esc(hero.title)}</p><p>${esc(hero.sub)}</p>
+// The boot screen, in the static HTML: without it nothing paints until the main chunk has parsed (1.4 s on a slow
+// phone), so the first paint was a blank page. BootLoader replaces it the moment React mounts; /work/<slug> swaps this
+// whole block for its case page, and the noscript rule in index.html hides it.
+const bootHtml = `<div class="boot boot-static" aria-hidden="true"><div class="boot-bg"></div><div class="boot-center"><p class="boot-name">${esc(boot.name)}</p><div class="boot-bar"><span>${esc(boot.from)}</span><i></i><span>${esc(boot.to)}</span></div></div></div>`
+
+export const homeHtml = `${bootHtml}<main class="prerender"><h1>${NAME} — ${esc(ROLE)}</h1><p>${esc(hero.title)}</p><p>${esc(hero.sub)}</p>
 <h2>${esc(servicesTitle)}</h2>${li(services, (s) => `<h3>${a({ label: s.label, href: `/expertise#${s.id}` })}</h3><p>${esc(s.body)} ${a(s.link)}</p>`)}
 <h2>Work</h2>${li([...work, ...projects.filter((p) => !complete.includes(p))], row)}
 <h2>About</h2><p>${esc(about.title)} ${esc(about.body)} ${esc(about.worked)}</p>${li(about.stats, (s) => `${s.value.toLocaleString('en-US')}${s.plus ? '+' : ''} ${esc(s.label)}`)}

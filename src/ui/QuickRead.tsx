@@ -54,7 +54,7 @@ export function QuickRead() {
           </div>
         </div>
         <div className="q-walk">
-          <img src="/assets/walk.jpg" alt="" width={900} height={760} />
+          <img src="/assets/walk.jpg" srcSet="/assets/walk-450.avif 450w, /assets/walk-900.avif 900w" sizes="(max-width: 767px) 92vw, 560px" alt="" width={900} height={760} decoding="async" />
           {canMotion && <button className="pill go" onClick={toggleMotion}>{quick.walk}</button>}
         </div>
         <dl className="q-stats">
